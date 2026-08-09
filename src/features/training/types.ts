@@ -1,0 +1,86 @@
+import type { DirectionNotation } from '../../lib/eddieinput'
+import type { EddienputConfiguration } from '../../../schemas/eddienput-config.generated'
+import { PLAYBACK_BLOCK_KIND } from './constants'
+import type { BINDING_LAYOUT, BUTTON_INPUT_ACTION, CONTROLLER_NOTATION, GAME_STATE, INPUT_HISTORY_ORDER, PLAYER_SIDE } from './constants'
+
+export type GameState = typeof GAME_STATE[keyof typeof GAME_STATE]
+export type PlayerSide = typeof PLAYER_SIDE[keyof typeof PLAYER_SIDE]
+export type InputHistoryOrder = typeof INPUT_HISTORY_ORDER[keyof typeof INPUT_HISTORY_ORDER]
+
+declare const GAME_ID: unique symbol
+declare const SCHEME_ID: unique symbol
+declare const SCHEME_SETTINGS_KEY: unique symbol
+
+export type GameId = string & { readonly [GAME_ID]: 'GameId' }
+export type SchemeId = string & { readonly [SCHEME_ID]: 'SchemeId' }
+export type SchemeSettingsKey = string & { readonly [SCHEME_SETTINGS_KEY]: 'SchemeSettingsKey' }
+export type SparseRecord<Key extends PropertyKey, Value> = Partial<Record<Key, Value>>
+
+export function toGameId(value: string) { return value as GameId }
+export function toSchemeId(value: string) { return value as SchemeId }
+export function toSchemeSettingsKey(value: string) { return value as SchemeSettingsKey }
+
+export type Game = {
+  id: GameId
+  order?: number
+  state?: GameState
+  name: string
+  shortName: string
+  description: string
+  characters: string[]
+  inputSchemes?: InputScheme[]
+  configs?: SparseRecord<SchemeId, EddienputConfig>
+}
+
+export type EddienputConfig = EddienputConfiguration
+
+export type InputScheme = {
+  id: SchemeId
+  name: string
+  icon?: string
+  color?: string
+  actions: string[]
+  styleId?: string
+  actionRows?: string[][]
+  specialActions?: string[]
+  directionNotation: DirectionNotation
+  bindableActions: BindableActionDefinition[]
+  configurableMacros?: ConfigurableMacro[]
+}
+
+export type BindableActionDefinition = string | { id: string; label: string; fallbackMacros?: string[] }
+export type ConfigurableMacro = { id: string; options: ConfigurableMacroOption[] }
+export type ConfigurableMacroOption = { id: string; actions: string[] }
+
+export type InputSequence = { id: number; description: string; source: string; loops: number }
+export type MixupOption = { id: number; weight: number; sequence: InputSequence }
+
+export type SequenceBlock = { kind: typeof PLAYBACK_BLOCK_KIND.sequence; sequence: InputSequence }
+export type MixupBlock = { kind: typeof PLAYBACK_BLOCK_KIND.mixup; id: number; description: string; options: MixupOption[] }
+export type PlaybackBlock = SequenceBlock | MixupBlock
+export type InputSection = {
+  id: number
+  description: string
+  loopCount: number
+  blocks: PlaybackBlock[]
+}
+export type ButtonInputAction = typeof BUTTON_INPUT_ACTION[keyof typeof BUTTON_INPUT_ACTION]
+
+export type BindingAction = { key: string; label: string; selectionLabel: string; fallbackMacros?: string[] }
+export type BindingLayout = typeof BINDING_LAYOUT[keyof typeof BINDING_LAYOUT]
+export type ControllerNotation = typeof CONTROLLER_NOTATION[keyof typeof CONTROLLER_NOTATION]
+export type ControllerButtonColor = 'blue' | 'yellow' | 'green' | 'red' | 'pink'
+
+export type ControllerButton = {
+  id: string
+  xboxLabel: string
+  playstationLabel: string
+  pcLabel: string
+  switchLabel: string
+  xboxColor?: ControllerButtonColor
+  playstationColor?: ControllerButtonColor
+  pcColor?: ControllerButtonColor
+  switchColor?: ControllerButtonColor
+}
+
+export type Character = { id: string; name: string }

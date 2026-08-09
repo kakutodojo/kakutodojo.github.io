@@ -1,0 +1,76 @@
+.training-page { place-content: start; grid-template-columns: minmax(0, 1fr); padding-block: 4rem; }
+
+.training-header { display: grid; position: relative; justify-self: stretch; justify-items: center; gap: 1rem; text-align: center; }
+
+.training-header .back-link { justify-self: start; }
+
+.generator {
+  display: grid;
+  justify-self: center;
+  width: min(100%, 43rem);
+  min-width: 0;
+  gap: 1.5rem;
+  margin-top: 2rem;
+  padding: 1.5rem;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 1rem;
+  background: var(--color-surface);
+  text-align: left;
+}
+
+.generator > *, .section-list, .input-section, .sequence-list, .sequence-panel, .mixup-panel, .action-input-builder, .virtual-controller, .controller-buttons, .playback-config, .game-config, .upload-config { min-width: 0; max-width: 100%; }
+
+label, fieldset { display: grid; gap: 0.65rem; border: 0; margin: 0; padding: 0; color: var(--color-text); font-weight: 700; }
+
+select {
+  width: 100%;
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  color: var(--color-text);
+  background: var(--color-background);
+  font: inherit;
+}
+
+textarea {
+  width: 100%;
+  min-height: 5rem;
+  resize: vertical;
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  color: var(--color-text);
+  background: var(--color-background);
+  font: inherit;
+}
+
+.side-options { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; }
+
+.side-option, .generate-button {
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  color: var(--color-text);
+  background: var(--color-background);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+
+.side-option.selected { border-color: var(--color-accent); color: var(--color-accent); }
+
+.preview { display: grid; gap: 0.25rem; padding: 1rem; border-radius: 0.5rem; background: var(--color-background); color: var(--color-text-muted); }
+
+.preview strong { color: var(--color-text); font-size: 1.25rem; }
+
+.generate-button { border: 0; color: var(--color-background); background: var(--color-accent); }
+
+.generate-button:hover { background: var(--color-accent-hover); }
+
+.input-help { margin: -0.5rem 0 0; color: var(--color-text-subtle); font-size: 0.875rem; line-height: 1.5; }
+
+@media (max-width: 43rem) {
+  .dojo { padding: 1rem; }
+
+  .generator { width: 100%; min-width: 0; }
+}

@@ -1,0 +1,217 @@
+id: sf6
+order: 1
+state: enabled
+name: Street Fighter 6
+shortName: SF6
+description: Build an Eddienput sequence for SF6.
+inputSchemes:
+  - id: classic
+    name: Classic
+    icon: C
+    color: "#a855f7"
+    directionNotation: &sf6Directions
+      neutral: "5"
+      directions:
+        - { id: "7", label: Up-back, symbol: "↖", mirror: "9" }
+        - { id: "8", label: Up, symbol: "↑", mirror: "8" }
+        - { id: "9", label: Up-forward, symbol: "↗", mirror: "7" }
+        - { id: "4", label: Back, symbol: "←", mirror: "6" }
+        - { id: "5", label: Neutral, symbol: "○", mirror: "5" }
+        - { id: "6", label: Forward, symbol: "→", mirror: "4" }
+        - { id: "1", label: Down-back, symbol: "↙", mirror: "3" }
+        - { id: "2", label: Down, symbol: "↓", mirror: "2" }
+        - { id: "3", label: Down-forward, symbol: "↘", mirror: "1" }
+    bindableActions: [LP, MP, HP, LK, MK, HK, { id: LPK, label: LP+LK, fallbackMacros: [TH] }, { id: MPK, label: MP+MK, fallbackMacros: [DP] }, { id: HPK, label: HP+HK, fallbackMacros: [DI] }, { id: LMP, label: LP+MP, fallbackMacros: [LMP] }, { id: LHP, label: LP+HP, fallbackMacros: [LHP] }, { id: MHP, label: MP+HP, fallbackMacros: [MHP] }, { id: PPP, label: LP+MP+HP, fallbackMacros: [PPP] }, { id: LMK, label: LK+MK, fallbackMacros: [LMK] }, { id: LHK, label: LK+HK, fallbackMacros: [LHK] }, { id: MHK, label: MK+HK, fallbackMacros: [MHK] }, { id: KKK, label: LK+MK+HK, fallbackMacros: [KKK] }, FN]
+    specialActions: [FN]
+    actions:
+      - LP
+      - MP
+      - HP
+      - LK
+      - MK
+      - HK
+    actionRows: [[LP, MP, HP], [LK, MK, HK]]
+    styleId: c
+    configurableMacros:
+      - id: PP
+        options:
+          - id: LMP
+            actions: [LP, MP]
+          - id: LHP
+            actions: [LP, HP]
+          - id: MHP
+            actions: [MP, HP]
+      - id: KK
+        options:
+          - id: LMK
+            actions: [LK, MK]
+          - id: LHK
+            actions: [LK, HK]
+          - id: MHK
+            actions: [MK, HK]
+  - id: modern
+    name: Modern
+    icon: M
+    color: "#f97316"
+    directionNotation: *sf6Directions
+    bindableActions: [L, M, H, SP, DP, DI, { id: A, label: Assist }, { id: TH, label: Throw }, { id: LM, label: L+M, fallbackMacros: [LM] }, { id: LH, label: L+H, fallbackMacros: [LH] }, { id: MH, label: M+H, fallbackMacros: [MH] }, { id: LMH, label: L+M+H, fallbackMacros: [LMH] }, { id: HSP, label: H+SP, fallbackMacros: [HSP] }, FN]
+    specialActions: [FN]
+    actions:
+      - DI
+      - DP
+      - SP
+      - A
+      - L
+      - M
+      - H
+      - TH
+    actionRows: [[DI, DP, SP, A], [L, M, H, TH]]
+    styleId: m
+configs:
+  classic:
+    FPS: 60
+    Symbols:
+      LK: BtnA
+      LP: BtnX
+      MP: BtnY
+      HP: BtnShoulderR
+      HK: TriggerR
+      MK: BtnB
+      START: BtnStart
+      BEEP: sounds\beep.wav
+      BEEP1: sounds\beep_low.wav
+      BEEP2: sounds\beep.wav
+      BEEP3: sounds\beep_high.wav
+    P1_directions:
+      "2": { Dpad: down }
+      "4": { Dpad: left }
+      "6": { Dpad: right }
+      "8": { Dpad: up }
+      "1": { Dpad: down_left }
+      "3": { Dpad: down_right }
+      "7": { Dpad: up_left }
+      "9": { Dpad: up_right }
+    P2_directions:
+      "2": { Dpad: down }
+      "4": { Dpad: right }
+      "6": { Dpad: left }
+      "8": { Dpad: up }
+      "1": { Dpad: down_right }
+      "3": { Dpad: down_left }
+      "7": { Dpad: up_right }
+      "9": { Dpad: up_left }
+    Macros:
+      "[5]": "]1["
+      "]5[": "]1["
+      "5": "]1["
+      CLEAR: "5+]LP[+]MP[+]HP[+]LK[+]MK[+]HK["
+      "[PP]": "[LP]+[MP]"
+      "]PP[": "]LP[+]MP["
+      PP: "LP+MP"
+      "[PPP]": "[LP]+[MP]+[HP]"
+      "]PPP[": "]LP[+]MP[+]HP["
+      PPP: "LP+MP+HP"
+      "[LMP]": "[LP]+[MP]"
+      "]LMP[": "]LP[+]MP["
+      LMP: "LP+MP"
+      "[LHP]": "[LP]+[HP]"
+      "]LHP[": "]LP[+]HP["
+      LHP: "LP+HP"
+      "[MHP]": "[MP]+[HP]"
+      "]MHP[": "]MP[+]HP["
+      MHP: "MP+HP"
+      "[KK]": "[LK]+[MK]"
+      "]KK[": "]LK[+]MK["
+      KK: "LK+MK"
+      "[KKK]": "[LK]+[MK]+[HK]"
+      "]KKK[": "]LK[+]MK[+]HK["
+      KKK: "LK+MK+HK"
+      "[LMK]": "[LK]+[MK]"
+      "]LMK[": "]LK[+]MK["
+      LMK: "LK+MK"
+      "[LHK]": "[LK]+[HK]"
+      "]LHK[": "]LK[+]HK["
+      LHK: "LK+HK"
+      "[MHK]": "[MK]+[HK]"
+      "]MHK[": "]MK[+]HK["
+      MHK: "MK+HK"
+      "[DI]": "[HP]+[HK]"
+      "]DI[": "]HP[+]HK["
+      DI: "HP+HK"
+      "[DP]": "[MP]+[MK]"
+      "]DP[": "]MP[+]MK["
+      DP: "MP+MK"
+      "[TH]": "[LP]+[LK]"
+      "]TH[": "]LP[+]LK["
+      TH: "LP+LK"
+  modern:
+    FPS: 60
+    Symbols:
+      DI: BtnShoulderL
+      DP: BtnShoulderR
+      SP: BtnY
+      A: TriggerR
+      L: BtnX
+      M: BtnA
+      H: BtnB
+      TH: TriggerL
+      START: BtnStart
+      BEEP: sounds\beep.wav
+      BEEP1: sounds\beep_low.wav
+      BEEP2: sounds\beep.wav
+      BEEP3: sounds\beep_high.wav
+    P1_directions:
+      "2": { Dpad: down }
+      "4": { Dpad: left }
+      "6": { Dpad: right }
+      "8": { Dpad: up }
+      "1": { Dpad: down_left }
+      "3": { Dpad: down_right }
+      "7": { Dpad: up_left }
+      "9": { Dpad: up_right }
+    P2_directions:
+      "2": { Dpad: down }
+      "4": { Dpad: right }
+      "6": { Dpad: left }
+      "8": { Dpad: up }
+      "1": { Dpad: down_right }
+      "3": { Dpad: down_left }
+      "7": { Dpad: up_right }
+      "9": { Dpad: up_left }
+    Macros:
+      "[5]": "]1["
+      "]5[": "]1["
+      "5": "]1["
+      CLEAR: "5+]DI[+]DP[+]SP[+]A[+]L[+]M[+]H[+]TH["
+characters:
+  - luke
+  - jamie
+  - manon
+  - kimberly
+  - marisa
+  - lily
+  - jp
+  - juri
+  - dee-jay
+  - cammy
+  - ryu
+  - e-honda
+  - blanka
+  - guile
+  - ken
+  - chun-li
+  - zangief
+  - dhalsim
+  - rashid
+  - aki
+  - ed
+  - akuma
+  - m-bison
+  - terry
+  - mai
+  - elena
+  - sagat
+  - c-viper
+  - alex
+  - ingrid
+  - yasmine

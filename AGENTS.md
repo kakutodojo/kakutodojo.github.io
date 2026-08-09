@@ -1,0 +1,30 @@
+# Dojo Agent Guide
+
+## Commands
+
+- Generate game data: `npm run generate:data`
+- Type check: `npm run check`
+- Lint: `npm run lint`
+- Unit and schema tests: `npm test`
+- Coverage: `npm run test:coverage`
+- Browser tests: `npm run test:e2e`
+- Production build: `npm run build`
+
+## Data
+
+- Treat `data/games/**/*.yaml` as the source of truth.
+- Do not edit generated files in `public/data/` or `public/configs/`.
+- Run `npm run generate:data` after changing game YAML.
+
+## Code Conventions
+
+- Keep generic training code game-agnostic; define game-specific actions, macros, notation, and styles in game data.
+- Centralize Eddienput syntax in `src/lib/`.
+- Prefer typed constants and keyed mappings over repeated literals or condition chains.
+- Keep feature components focused; extract pure transformations and add focused tests.
+
+## Validation
+
+- Run the most focused relevant test first.
+- Before handing off changes, run `npm run check`, `npm run lint`, `npm test`, and `npm run build`.
+- Run `npm run test:e2e` for UI or routing changes.

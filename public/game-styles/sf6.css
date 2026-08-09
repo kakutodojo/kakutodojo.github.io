@@ -1,0 +1,27 @@
+.binding-action-sf6-c-lp, .binding-action-sf6-c-lk, .binding-action-sf6-c-lpk { --binding-color: #93c5fd; }
+.binding-action-sf6-c-mp, .binding-action-sf6-c-mk, .binding-action-sf6-c-mpk { --binding-color: #facc15; }
+.binding-action-sf6-c-hp, .binding-action-sf6-c-hk, .binding-action-sf6-c-hpk { --binding-color: #f87171; }
+.binding-action-sf6-c-sp { --binding-color: #c4b5fd; }
+.binding-action-sf6-c-di { --binding-color: #fb923c; }
+.binding-action-sf6-c-dp { --binding-color: #67e8f9; }
+.binding-action-sf6-c-th { --binding-color: #f9a8d4; }
+.binding-action-sf6-m-l { --binding-color: #93c5fd; }
+.binding-action-sf6-m-m { --binding-color: #facc15; }
+.binding-action-sf6-m-h { --binding-color: #f87171; }
+.binding-action-sf6-m-sp { --binding-color: #c4b5fd; }
+.binding-action-sf6-m-a { --binding-color: #86efac; }
+.binding-action-sf6-m-di { --binding-color: #fb923c; }
+.binding-action-sf6-m-dp { --binding-color: #67e8f9; }
+.binding-action-sf6-m-th { --binding-color: #f9a8d4; }
+
+.action-sf6-c-lp, .action-sf6-c-lk { color: #0f172a; background: #93c5fd; }
+.action-sf6-c-mp, .action-sf6-c-mk { color: #0f172a; background: #facc15; }
+.action-sf6-c-hp, .action-sf6-c-hk { color: #0f172a; background: #f87171; }
+.action-sf6-m-l { color: #0f172a; background: #93c5fd; }
+.action-sf6-m-m { color: #0f172a; background: #facc15; }
+.action-sf6-m-h { color: #0f172a; background: #f87171; }
+.action-sf6-m-sp { color: #0f172a; background: #c4b5fd; }
+.action-sf6-m-a { color: #0f172a; background: #86efac; }
+.action-sf6-m-di { color: #0f172a; background: #fb923c; }
+.action-sf6-m-dp { color: #0f172a; background: #67e8f9; }
+.action-sf6-m-th { color: #0f172a; background: #f9a8d4; }

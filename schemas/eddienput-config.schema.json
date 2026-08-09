@@ -1,0 +1,46 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://kakutodojo.github.io/schemas/eddienput-config.schema.json",
+  "title": "Eddienput configuration",
+  "type": "object",
+  "properties": {
+    "FPS": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "Symbols": { "$ref": "#/$defs/stringMap" },
+    "Macros": { "$ref": "#/$defs/stringMap" },
+    "P1_directions": { "$ref": "#/$defs/playerDirections" },
+    "P2_directions": { "$ref": "#/$defs/playerDirections" }
+  },
+  "required": ["FPS", "Symbols", "Macros", "P1_directions", "P2_directions"],
+  "additionalProperties": false,
+  "$defs": {
+    "stringMap": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "playerDirections": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "Dpad": {
+            "enum": [
+              "down",
+              "down_left",
+              "down_right",
+              "left",
+              "right",
+              "up",
+              "up_left",
+              "up_right"
+            ]
+          }
+        },
+        "required": ["Dpad"],
+        "additionalProperties": false
+      }
+    }
+  }
+}

@@ -1,0 +1,50 @@
+export const SIMULTANEOUS_INPUT_SEPARATOR = '+'
+export const INPUT_CHANGE_KIND = {
+  tap: 'tap',
+  hold: 'hold',
+  release: 'release',
+} as const
+
+export type InputChange = {
+  kind: typeof INPUT_CHANGE_KIND[keyof typeof INPUT_CHANGE_KIND]
+  value: string
+}
+
+const HOLD_PATTERN = /^\[(.+)]$/
+const RELEASE_PATTERN = /^](.+)\[$/
+const WAIT_PATTERN = /^W(\d+)$/i
+
+export function parseInputChange(value: string): InputChange {
+  const holdMatch = value.match(HOLD_PATTERN)
+  if (holdMatch) return { kind: INPUT_CHANGE_KIND.hold, value: holdMatch[1] ?? '' }
+
+  const releaseMatch = value.match(RELEASE_PATTERN)
+  if (releaseMatch) return { kind: INPUT_CHANGE_KIND.release, value: releaseMatch[1] ?? '' }
+
+  return { kind: INPUT_CHANGE_KIND.tap, value }
+}
+
+export function getHeldInput(input: string) {
+  return `[${input}]`
+}
+
+export function getReleasedInput(input: string) {
+  return `]${input}[`
+}
+
+export function getInputChangeSource(change: InputChange) {
+  if (change.kind === INPUT_CHANGE_KIND.hold) return getHeldInput(change.value)
+  if (change.kind === INPUT_CHANGE_KIND.release) return getReleasedInput(change.value)
+
+  return change.value
+}
+
+export function parseWait(value: string) {
+  const waitMatch = value.match(WAIT_PATTERN)
+  if (!waitMatch) return undefined
+
+  const frames = Number(waitMatch[1])
+  if (frames < 1) throw new Error('Waits must be at least one frame.')
+
+  return frames
+}

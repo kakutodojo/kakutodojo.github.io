@@ -1,0 +1,114 @@
+.default-press-length { justify-self: start; }
+
+.game-setting-control, .controller-notation-setting { display: flex; align-items: center; gap: 0.5rem; justify-self: start; }
+
+.game-setting-control select { width: auto; min-width: 7.5rem; padding: 0.4rem 0.5rem; }
+
+.checkbox-setting { display: inline-flex; align-items: center; gap: 0.3rem; justify-self: start; color: var(--color-text-muted); cursor: pointer; font-size: 0.875rem; font-weight: 700; }
+
+.checkbox-setting:hover { color: var(--color-text); }
+
+.checkbox-setting input { width: 1rem; height: 1rem; margin: 0; accent-color: var(--color-accent); }
+
+.default-press-length { display: flex; align-items: center; gap: 0.5rem; color: var(--color-text-muted); font-size: 0.875rem; }
+
+.default-press-length input { width: 3.5rem; border: 1px solid var(--color-border); border-radius: 0.4rem; padding: 0.4rem; color: var(--color-text); background: var(--color-background); font: inherit; }
+
+.playback-config { display: grid; gap: 0.65rem; margin-top: 0.5rem; }
+
+.collapsible-panel { display: grid; gap: 0.75rem; padding: 1rem; border: 1px solid var(--color-border-subtle); border-radius: 0.75rem; background: var(--color-surface-raised); }
+
+.collapsible-summary { display: flex; align-items: baseline; gap: 0.4rem; cursor: pointer; color: var(--color-text); font-size: 1.15rem; font-weight: 700; list-style: none; }
+
+.collapsible-summary:hover { color: var(--color-accent); }
+
+.path-probability { color: var(--color-accent); font-size: 0.875rem; }
+
+.collapsible-summary::before { color: var(--color-text-subtle); content: '▾'; font-size: 1rem; }
+
+.collapsible-panel:not([open]) > .collapsible-summary::before { content: '▸'; }
+
+.collapsible-summary::-webkit-details-marker { display: none; }
+
+.playback-history-content, .mixup-preview, .mixup-options, .playback-history .input-history { min-width: 0; max-width: 100%; }
+
+.playback-history-content { display: grid; gap: 0.75rem; }
+
+.playback-history:not([open]) .playback-history-content { display: none; }
+
+.collapsible-panel:not([open]) { gap: 0; }
+
+.mixup-preview { display: grid; gap: 0.4rem; padding-left: 0.75rem; border-left: 0.25rem solid var(--color-accent); color: var(--color-text-muted); font-size: 0.875rem; font-weight: 700; }
+
+.mixup-options { display: flex; gap: 0.5rem; overflow-x: auto; padding-bottom: 0.15rem; }
+
+.sequence-list .mixup-options { flex-wrap: wrap; overflow-x: visible; }
+
+.mixup-option { flex: 0 0 auto; border: 1px solid var(--color-border); border-radius: 0.4rem; padding: 0.4rem 0.55rem; color: var(--color-text-muted); background: var(--color-background); cursor: pointer; font: inherit; font-size: 0.8rem; font-weight: 700; white-space: nowrap; }
+
+.mixup-option.selected { border-color: var(--color-accent); color: var(--color-accent); background: var(--color-surface); }
+
+.playback-history .input-history { padding-top: 0.25rem; border-top: 1px solid var(--color-border-subtle); }
+
+.collapsible-input-history:not([open]) .input-history { display: none; }
+
+
+.game-config { display: grid; gap: 0.65rem; margin: 0; color: var(--color-text); font-weight: 700; }
+
+.game-config summary, .game-config-json-preview summary { cursor: pointer; }
+
+.game-config-json-preview { display: grid; gap: 0.5rem; }
+
+.game-settings-link { position: absolute; top: 0; right: 0; display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.65rem; border: 1px solid var(--color-border); border-radius: 0.5rem; color: var(--color-text-muted); background: var(--color-surface-raised); font-size: 0.9rem; font-weight: 700; text-decoration: none; }
+
+.game-settings-link span:first-child { font-size: 1.35rem; line-height: 1; }
+
+.game-settings-link:hover { border-color: var(--color-accent); color: var(--color-accent); }
+
+.settings-page .generator > :not(.game-config):not(.game-setting-control) { display: none; }
+
+.configurable-macros { display: flex; flex-direction: column; align-items: flex-start; gap: 0.4rem; min-height: 7rem; padding: 0.4rem 0 0.5rem; font-size: 1rem; }
+
+.game-config > fieldset > legend { color: var(--color-accent); font-size: 0.8rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
+
+.configurable-macro { display: flex; align-items: center; gap: 0.5rem; }
+
+.configurable-macro > label { display: inline-flex; align-items: center; gap: 0.3rem; }
+
+.configurable-macros select { width: auto; min-width: 5.5rem; min-height: 2.35rem; padding: 0.4rem 0.5rem; font-size: 1rem; }
+
+.configurable-macros .keep-macro { color: var(--color-text-muted); font-weight: 400; cursor: pointer; }
+
+.configurable-macros .keep-macro input { width: 1rem; height: 1rem; margin: 0; accent-color: var(--color-accent); }
+
+.no-configurable-macros { margin: 0; color: var(--color-text-subtle); font-weight: 400; }
+
+.binding-remap { display: grid; gap: 0.5rem; }
+
+.binding-remap legend { margin-bottom: 0.5rem; }
+
+.binding-remap-controls { display: flex; align-items: end; flex-wrap: wrap; gap: 0.5rem; }
+
+.game-config-actions { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+
+.restore-scheme-settings { border: 1px solid var(--color-border-muted); border-radius: 0.4rem; padding: 0.45rem 0.7rem; color: var(--color-text-muted); background: var(--color-surface-raised); cursor: pointer; font: inherit; font-weight: 700; }
+
+.restore-scheme-settings:hover { border-color: var(--color-accent); color: var(--color-accent); }
+
+.playback-config textarea { min-height: 0; color: var(--color-accent); overflow: hidden; resize: none; }
+
+.save-config { justify-self: start; border: 1px solid var(--color-border); border-radius: 0.5rem; padding: 0.55rem 0.75rem; color: var(--color-accent); background: transparent; cursor: pointer; font: inherit; font-weight: 700; }
+
+.save-config:hover { border-color: var(--color-accent); background: var(--color-background); }
+
+.playback-actions { display: flex; align-items: flex-start; gap: 0.65rem; flex-wrap: wrap; }
+
+.save-json-config { color: var(--color-success); }
+
+.game-config-preview { max-width: 100%; margin: 0; overflow: auto; border: 1px solid var(--color-border); border-radius: 0.5rem; padding: 0.75rem; color: var(--color-success); background: var(--color-background); font: 0.8rem/1.5 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; white-space: pre-wrap; }
+
+.upload-config { display: grid; gap: 0.5rem; }
+
+.upload-config input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+.upload-error, .playback-error { margin: 0; color: var(--color-danger); font-weight: 700; }

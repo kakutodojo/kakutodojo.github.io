@@ -1,0 +1,8 @@
+id: avatar-legends
+order: 2
+state: disabled
+name: "Avatar Legends: The Fighting Game"
+shortName: Avatar Legends
+description: Build an Eddienput sequence for Avatar Legends.
+characters:
+  - aang

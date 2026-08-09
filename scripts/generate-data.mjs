@@ -1,0 +1,61 @@
+import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { parse } from 'yaml'
+import { validateCharacterData, validateGameData } from '../src/lib/game-data-validation.js'
+import { validateEddienputConfig } from './validate-eddienput-config.mjs'
+
+const rootDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const sourceDirectory = path.join(rootDirectory, 'data')
+const outputDirectory = path.join(rootDirectory, 'public', 'data')
+const configDirectory = path.join(rootDirectory, 'public', 'configs')
+const games = []
+
+async function writeGameConfigs(game, sourcePath) {
+  await Promise.all(Object.entries(game.configs ?? {}).map(async ([configName, config]) => {
+    validateEddienputConfig(config, `${sourcePath} (configs.${configName})`)
+    const configPath = path.join(configDirectory, `dojo-${game.id}-${configName}.json`)
+    await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`)
+  }))
+}
+
+async function convertDirectory(directory, relativeDirectory = '') {
+  const entries = await readdir(directory, { withFileTypes: true })
+
+  await Promise.all(entries.map(async (entry) => {
+    const sourcePath = path.join(directory, entry.name)
+    const relativePath = path.join(relativeDirectory, entry.name)
+
+    if (entry.isDirectory()) {
+      await convertDirectory(sourcePath, relativePath)
+      return
+    }
+
+    if (!entry.isFile() || !entry.name.endsWith('.yaml')) return
+
+    const outputPath = path.join(outputDirectory, relativePath.replace(/\.yaml$/, '.json'))
+    await mkdir(path.dirname(outputPath), { recursive: true })
+    const contents = await readFile(sourcePath, 'utf8')
+    const data = parse(contents)
+
+    if (entry.name === 'game.yaml') validateGameData(data, sourcePath)
+    if (relativeDirectory.includes('characters')) validateCharacterData(data, sourcePath)
+
+    await writeFile(outputPath, `${JSON.stringify(data, null, 2)}\n`)
+
+    if (entry.name === 'game.yaml') {
+      games.push(data)
+      await writeGameConfigs(data, sourcePath)
+    }
+  }))
+}
+
+await rm(outputDirectory, { recursive: true, force: true })
+await rm(configDirectory, { recursive: true, force: true })
+await mkdir(outputDirectory, { recursive: true })
+await mkdir(configDirectory, { recursive: true })
+await convertDirectory(sourceDirectory)
+await writeFile(
+  path.join(outputDirectory, 'games', 'index.json'),
+  `${JSON.stringify(games.sort((first, second) => (first.order ?? Number.MAX_SAFE_INTEGER) - (second.order ?? Number.MAX_SAFE_INTEGER)), null, 2)}\n`,
+)

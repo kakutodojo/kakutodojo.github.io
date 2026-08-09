@@ -1,0 +1,85 @@
+.binding-layout { display: grid; width: 100%; justify-content: stretch; gap: 0.5rem; padding: 0.5rem; border: 1px solid var(--color-border); border-radius: 0.75rem; background: var(--color-surface); }
+
+.binding-layout-controller { justify-content: stretch; width: 100%; }
+
+.binding-row { display: grid; gap: 0.5rem; }
+
+.wasd-select-start, .wasd-stick-buttons { grid-template-columns: repeat(2, minmax(5rem, 1fr)); }
+
+.wasd-action-row, .gamepad-shoulders, .gamepad-face-single, .gamepad-face-pair, .gamepad-bottom-controls { grid-template-columns: repeat(4, minmax(5rem, 1fr)); }
+
+.gamepad-shoulders, .gamepad-face-single, .gamepad-face-pair, .gamepad-bottom-controls { grid-template-columns: repeat(8, minmax(2.5rem, 1fr)); }
+
+.gamepad-shoulders .controller-button { grid-column: span 2; }
+
+.gamepad-shoulders .controller-button:first-child { grid-column: 1 / span 2; }
+
+.gamepad-shoulders .controller-button:last-child { grid-column: 7 / span 2; }
+
+.gamepad-face-single .controller-button { grid-column: 5 / span 2; }
+
+.gamepad-face-pair .controller-button:first-child { grid-column: 3 / span 2; }
+
+.gamepad-face-pair .controller-button:last-child { grid-column: 5 / span 2; }
+
+.gamepad-bottom-controls .controller-button { grid-column: span 2; }
+
+.binding-layout-toggle { display: flex; gap: 0.5rem; }
+
+.binding-layout-setting { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
+
+.binding-layout-option { border: 1px solid var(--color-border); border-radius: 0.4rem; padding: 0.35rem 0.6rem; color: var(--color-text-muted); background: var(--color-surface-raised); cursor: pointer; font: inherit; font-weight: 700; }
+
+.binding-layout-option.selected { border-color: var(--color-accent); color: var(--color-accent); }
+
+.binding-layout-option:disabled { border-color: var(--color-border); color: var(--color-border-muted); cursor: not-allowed; opacity: 0.7; }
+
+.control-scheme-icon { margin-right: 0.3rem; }
+
+.controller-button { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.4rem; padding: 0.4rem; border: 1px solid var(--color-border); border-radius: 0.4rem; background: var(--color-surface-raised); color: var(--color-accent); }
+
+.controller-button:has(.binding-select[open]) { z-index: 3; }
+
+.controller-button select { min-width: 0; padding: 0.35rem; }
+
+.controller-button[class*="binding-action-"] select, .controller-button[class*="binding-action-"] .binding-select summary { color: var(--binding-color, var(--color-text)); }
+
+.binding-select { position: relative; width: 100%; min-width: 0; padding: 0; }
+
+.binding-select summary { display: block; width: 100%; min-width: 0; height: 100%; padding: 0.35rem; overflow: hidden; border: 1px solid var(--color-border); border-radius: 0.3rem; color: var(--color-text); background: var(--color-background); cursor: pointer; list-style: none; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+
+.binding-select summary::-webkit-details-marker { display: none; }
+
+.binding-select-options { position: absolute; z-index: 2; right: 0; display: grid; width: max-content; min-width: min(6.5rem, calc(100vw - 2rem)); max-width: calc(100vw - 2rem); max-height: 12rem; overflow-x: hidden; overflow-y: auto; border: 1px solid var(--color-border); border-radius: 0.3rem; background: var(--color-background); box-shadow: 0 0.5rem 1rem rgb(0 0 0 / 35%); }
+
+.binding-select-options button { padding: 0.35rem; border: 0; color: var(--color-text); background: transparent; cursor: pointer; font: inherit; text-align: left; white-space: nowrap; }
+
+.binding-select-options button:hover { background: var(--color-surface); }
+
+.binding-select-disabled { width: 100%; min-width: 4rem; appearance: none; color: var(--color-text-subtle); background: var(--color-background); opacity: 0.65; text-align: center; }
+.wasd-binding-layout .controller-button, .leverless-binding-layout .controller-button, .gamepad-binding-layout .controller-button { grid-template-columns: 1fr; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 0.2rem; padding: 0.35rem; }
+
+.wasd-binding-layout .controller-platform-label, .leverless-binding-layout .controller-platform-label, .gamepad-binding-layout .controller-platform-label { align-self: end; justify-content: center; }
+
+.wasd-binding-layout .controller-button select, .leverless-binding-layout .controller-button select, .gamepad-binding-layout .controller-button select { align-self: start; height: 100%; padding: 0.2rem; font-size: 0.8rem; }
+
+.wasd-binding-layout .binding-select, .leverless-binding-layout .binding-select, .gamepad-binding-layout .binding-select { align-self: start; height: 100%; font-size: 0.8rem; }
+.controller-platform-label { display: inline-flex; align-items: center; gap: 0.2rem; color: var(--color-text); white-space: nowrap; }
+
+.controller-label-divider { color: var(--color-text-subtle); }
+
+.controller-notation-label { color: var(--color-text); }
+
+.controller-notation-label.blue { color: #60a5fa; }
+
+.controller-notation-label.yellow { color: #facc15; }
+
+.controller-notation-label.green { color: #4ade80; }
+
+.controller-notation-label.red { color: #f87171; }
+
+.controller-notation-label.pink { color: #f9a8d4; }
+@media (max-width: 43rem) {
+  .controller-button { grid-template-columns: 1fr; gap: 0.2rem; padding: 0.25rem; font-size: 0.7rem; }
+  .controller-button select { padding: 0.2rem; font-size: 0.7rem; }
+}

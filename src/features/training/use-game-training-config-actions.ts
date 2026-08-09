@@ -1,0 +1,94 @@
+import { useCallback, useMemo } from 'react'
+import { useShallow } from 'zustand/shallow'
+import { useGeneratorStore } from '../../store/generator-store'
+import { selectGameTrainingConfigActions } from '../../store/generator-store-selectors'
+import { getUpdatedBindings } from './game-bindings'
+import { omitRecordKey } from './record-utils'
+import type { ResolvedGameTrainingConfig } from './game-training-config'
+import { toSchemeId, type BindingLayout, type ControllerNotation, type Game, type PlayerSide } from './types'
+
+const MAXIMUM_DEFAULT_PRESS_LENGTH = 8
+
+export type GameTrainingConfigActions = {
+  setCharacter: (character: string) => void
+  setSide: (side: PlayerSide) => void
+  setSchemeId: (schemeId: string) => void
+  updateBinding: (buttonId: string, action: string) => void
+  restoreSchemeSettings: () => void
+  setDefaultPressLength: (value: number) => void
+  setControllerNotation: (notation: ControllerNotation) => void
+  setBindingLayout: (layout: BindingLayout) => void
+  setMacroSelection: (macroId: string, optionId: string) => void
+  setKeptMacro: (macroId: string, keep: boolean) => void
+}
+
+export function useGameTrainingConfigActions(game: Game | undefined, config: ResolvedGameTrainingConfig | undefined): GameTrainingConfigActions {
+  const gameId = game?.id
+  const { setCharacter, setSchemeId, setDefaultPressLengths, setButtonBindings, setBindingLayouts, setControllerNotations, setMacroSelections, setKeptMacros, setSide } = useGeneratorStore(useShallow(selectGameTrainingConfigActions))
+
+  const setSelectedCharacter = useCallback((character: string) => {
+    if (gameId) setCharacter(gameId, character)
+  }, [gameId, setCharacter])
+
+  const setSelectedScheme = useCallback((schemeId: string) => {
+    if (gameId) setSchemeId(gameId, toSchemeId(schemeId))
+  }, [gameId, setSchemeId])
+
+  const updateBinding = useCallback((buttonId: string, action: string) => {
+    if (!config) return
+    const { schemeSettingsKey, bindingActions, bindings } = config
+    setButtonBindings((current) => {
+      const currentBindings = current[schemeSettingsKey] ?? bindings
+      return { ...current, [schemeSettingsKey]: getUpdatedBindings(currentBindings, buttonId, action, bindingActions) }
+    })
+  }, [config, setButtonBindings])
+
+  const restoreSchemeSettings = useCallback(() => {
+    if (!config) return
+    const { schemeSettingsKey } = config
+    setDefaultPressLengths((current) => omitRecordKey(current, schemeSettingsKey))
+    setButtonBindings((current) => omitRecordKey(current, schemeSettingsKey))
+    setBindingLayouts((current) => omitRecordKey(current, schemeSettingsKey))
+    setControllerNotations((current) => omitRecordKey(current, schemeSettingsKey))
+    setMacroSelections((current) => omitRecordKey(current, schemeSettingsKey))
+    setKeptMacros((current) => omitRecordKey(current, schemeSettingsKey))
+  }, [config, setBindingLayouts, setButtonBindings, setControllerNotations, setDefaultPressLengths, setKeptMacros, setMacroSelections])
+
+  const setDefaultPressLength = useCallback((value: number) => {
+    if (!config) return
+    setDefaultPressLengths((current) => ({ ...current, [config.schemeSettingsKey]: Math.min(MAXIMUM_DEFAULT_PRESS_LENGTH, Math.max(1, value)) }))
+  }, [config, setDefaultPressLengths])
+
+  const setControllerNotation = useCallback((notation: ControllerNotation) => {
+    if (!config) return
+    setControllerNotations((current) => ({ ...current, [config.schemeSettingsKey]: notation }))
+  }, [config, setControllerNotations])
+
+  const setBindingLayout = useCallback((layout: BindingLayout) => {
+    if (!config) return
+    setBindingLayouts((current) => ({ ...current, [config.schemeSettingsKey]: layout }))
+  }, [config, setBindingLayouts])
+
+  const setMacroSelection = useCallback((macroId: string, optionId: string) => {
+    if (!config) return
+    setMacroSelections((current) => ({ ...current, [config.schemeSettingsKey]: { ...current[config.schemeSettingsKey], [macroId]: optionId } }))
+  }, [config, setMacroSelections])
+
+  const setKeptMacro = useCallback((macroId: string, keep: boolean) => {
+    if (!config) return
+    setKeptMacros((current) => ({ ...current, [config.schemeSettingsKey]: { ...current[config.schemeSettingsKey], [macroId]: keep } }))
+  }, [config, setKeptMacros])
+
+  return useMemo(() => ({
+    setCharacter: setSelectedCharacter,
+    setSide,
+    setSchemeId: setSelectedScheme,
+    updateBinding,
+    restoreSchemeSettings,
+    setDefaultPressLength,
+    setControllerNotation,
+    setBindingLayout,
+    setMacroSelection,
+    setKeptMacro,
+  }), [restoreSchemeSettings, setBindingLayout, setControllerNotation, setDefaultPressLength, setKeptMacro, setMacroSelection, setSelectedCharacter, setSelectedScheme, setSide, updateBinding])
+}

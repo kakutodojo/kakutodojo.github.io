@@ -11,7 +11,13 @@
     "strict": true,
     "module": "ESNext",
     "moduleResolution": "Bundler",
+    "noFallthroughCasesInSwitch": true,
     "resolveJsonModule": true,
+    "noImplicitOverride": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "types": ["vite/client"],
     "isolatedModules": true,
     "noEmit": true,
     "jsx": "react-jsx"

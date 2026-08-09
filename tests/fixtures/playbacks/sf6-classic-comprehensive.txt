@@ -1,0 +1,47 @@
+configs\dojo-sf6-classic.json
+# Root sequence
+# Directions, actions, and special actions
+1 2 3 4 5 6 7 8 9
+LP+MP+HP+LK+MK+HK+FN+START+BEEP
+[4]+[LP] W2 6+]LP[
+[5] ]5[ 5
+PP PPP LMP LHP MHP KK KKK LMK LHK MHK DI DP TH
+[PP] ]PP[ [PPP] ]PPP[ [LMP] ]LMP[ [LHP] ]LHP[ [MHP] ]MHP[ [KK] ]KK[ [KKK] ]KKK[ [LMK] ]LMK[ [LHK] ]LHK[ [MHK] ]MHK[ [DI] ]DI[ [DP] ]DP[ [TH] ]TH[
+CLEAR
+
+# Loop with nested mixups
+loop 2
+  # Before mixups
+  2 3 6+TH W3
+  # Strike mixup
+  startmix
+  option 3
+    PP PPP
+    # Punch macros
+    LMP LHP MHP
+  # Kick macros
+  option 2
+    KK KKK LMK LHK MHK
+  # Hold and release macros
+  option 1
+    [DI]+[DP]+[TH] W1 ]DI[+]DP[+]TH[
+  endmix
+  # Mixup with a looped option
+  startmix
+  # Repeated option
+  option 2
+    loop 3
+      [PP]+[KK] W2 ]PP[+]KK[
+    endloop
+  # Special actions
+  option 1
+    5+START+BEEP W1 FN
+  endmix
+  # After mixups
+  [PPP]+[KKK] W1 ]PPP[+]KKK[
+endloop
+
+# Final sequence
+2 3 6 LP W1 5+]LP[+]MP[+]HP[+]LK[+]MK[+]HK[
+
+# Empty trailing sequence

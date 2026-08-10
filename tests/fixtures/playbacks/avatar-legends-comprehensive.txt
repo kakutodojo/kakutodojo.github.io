@@ -1,0 +1,50 @@
+configs\dojo-avatar-legends-standard.json
+# Root sequence
+# Directions, actions, aliases, and special actions
+1 2 3 4 5 6 7 8 9
+A+B+C+Flow+START+BEEP
+[4]+[A] W2 6+]A[
+[5] ]5[ 5
+D F [D] ]D[ [F] ]F[
+Dash [Dash] ]Dash[
+Super S [Super] ]Super[ [S] ]S[
+Throw TH [Throw] ]Throw[ [TH] ]TH[
+GR [GR] ]GR[
+CLEAR
+
+# Loop with nested mixups
+loop 2
+  # Before mixups
+  2 3 6+TH W3
+  # Combat mixup
+  startmix
+  option 3
+    A B C
+    # Primary controls
+    Flow D F
+  # Dash option
+  option 2
+    Dash W1 Throw
+  # Hold and release macros
+  option 1
+    [Super]+[GR] W1 ]Super[+]GR[
+  endmix
+  # Mixup with a looped option
+  startmix
+  # Repeated option
+  option 2
+    loop 3
+      [Dash] W2 ]Dash[
+    endloop
+  # Special actions
+  option 1
+    5+START+BEEP W1 F
+  endmix
+  # After mixups
+  [Throw]+[GR] W1 ]Throw[+]GR[
+endloop
+
+# Final sequence
+2 3 6 A W1 5+]A[+]B[+]C[+]Flow[
+
+# Empty trailing sequence

@@ -7,6 +7,7 @@ const SCHEME: InputScheme = {
   name: 'Default',
   actions: ['LP', 'MP', 'HP'],
   bindableActions: ['LP'],
+  defaultBindings: { default: {} },
   directionNotation: { neutral: 'n', directions: [{ id: 'n', label: 'Neutral', symbol: '○', mirror: 'n' }] },
   configurableMacros: [{
     id: 'PP',

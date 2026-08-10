@@ -6,7 +6,7 @@ import '../styles/gamepad-binding-layout.css'
 import '../styles/binding-layout-mobile.css'
 
 export { BindingStyleContext, ControllerNotationContext } from './binding-context'
-export { ControllerBindingLayout } from './gamepad-binding-layout'
+export { GamepadBindingLayout } from './gamepad-binding-layout'
 export { LeverlessBindingLayout } from './leverless-binding-layout'
 export { StickBindingLayout } from './stick-binding-layout'
 export { WasdBindingLayout } from './wasd-binding-layout'

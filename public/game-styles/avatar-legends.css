@@ -1,0 +1,9 @@
+.binding-action-avatar-legends-standard-a { --binding-color: #93c5fd; }
+.binding-action-avatar-legends-standard-b { --binding-color: #facc15; }
+.binding-action-avatar-legends-standard-c { --binding-color: #f87171; }
+.binding-action-avatar-legends-standard-flow { --binding-color: #67e8f9; }
+
+.action-avatar-legends-standard-a { color: #0f172a; background: #93c5fd; }
+.action-avatar-legends-standard-b { color: #0f172a; background: #facc15; }
+.action-avatar-legends-standard-c { color: #0f172a; background: #f87171; }
+.action-avatar-legends-standard-flow { color: #0f172a; background: #67e8f9; }

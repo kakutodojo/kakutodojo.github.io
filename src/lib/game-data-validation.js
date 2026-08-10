@@ -46,7 +46,19 @@ function validateBindableActions(value, source, path) {
     const actionRecord = getRecord(action, source, actionPath)
     requireString(actionRecord, 'id', source, actionPath)
     requireString(actionRecord, 'label', source, actionPath)
+    if (actionRecord.bindingLabel !== undefined) requireString(actionRecord, 'bindingLabel', source, actionPath)
     if (actionRecord.fallbackMacros !== undefined) validateStringArray(actionRecord.fallbackMacros, source, `${actionPath}.fallbackMacros`)
+  }
+}
+
+function validateDefaultBindings(value, source, path) {
+  const defaults = getRecord(value, source, path)
+  if (defaults.default === undefined) fail(source, `${path}.default`, 'must be an object')
+  for (const [layout, bindings] of Object.entries(defaults)) {
+    const bindingRecord = getRecord(bindings, source, `${path}.${layout}`)
+    for (const [buttonId, action] of Object.entries(bindingRecord)) {
+      if (typeof action !== 'string' || action.length === 0) fail(source, `${path}.${layout}.${buttonId}`, 'must be a non-empty string')
+    }
   }
 }
 
@@ -57,6 +69,8 @@ function validateInputScheme(value, source, path) {
   validateStringArray(scheme.actions, source, `${path}.actions`)
   validateBindableActions(scheme.bindableActions, source, `${path}.bindableActions`)
   validateDirectionNotation(scheme.directionNotation, source, `${path}.directionNotation`)
+  if (scheme.defaultBindings === undefined) fail(source, `${path}.defaultBindings`, 'must be an object')
+  validateDefaultBindings(scheme.defaultBindings, source, `${path}.defaultBindings`)
   if (scheme.specialActions !== undefined) validateStringArray(scheme.specialActions, source, `${path}.specialActions`)
   if (scheme.actionRows !== undefined) {
     if (!Array.isArray(scheme.actionRows)) fail(source, `${path}.actionRows`, 'must be an array')

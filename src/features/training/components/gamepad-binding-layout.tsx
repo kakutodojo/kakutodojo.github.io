@@ -8,7 +8,7 @@ const DIRECTIONS = [
   { id: 'dl', symbol: '↙' }, { id: 'd', symbol: '↓' }, { id: 'dr', symbol: '↘' },
 ]
 
-export function ControllerBindingLayout({ actions, bindings, onChange }: BindingLayoutProps) {
+export function GamepadBindingLayout({ actions, bindings, onChange }: BindingLayoutProps) {
   const buttons = CONTROLLER_BUTTONS_BY_ID
   return <div className="gamepad-binding-layout" aria-label="Gamepad button layout">
     <span className="gamepad-shoulder-group gamepad-shoulder-group-left" aria-hidden="true" /><span className="gamepad-shoulder-group gamepad-shoulder-group-right" aria-hidden="true" />

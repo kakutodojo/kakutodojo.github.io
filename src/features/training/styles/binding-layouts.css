@@ -4,7 +4,7 @@
 
 .gamepad-dpad { display: contents; }
 
-.binding-layout-controller { justify-content: stretch; width: 100%; }
+.binding-layout-gamepad { justify-content: stretch; width: 100%; }
 
 .gamepad-binding-layout, .leverless-binding-layout, .wasd-binding-layout, .stick-binding-layout { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0.5rem; width: 100%; }
 

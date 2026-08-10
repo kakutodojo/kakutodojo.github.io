@@ -7,6 +7,7 @@ const SCHEME: InputScheme = {
   name: 'Default',
   actions: ['P', 'K'],
   bindableActions: ['P'],
+  defaultBindings: { default: {} },
   specialActions: ['FN'],
   directionNotation: { neutral: 'n', directions: [{ id: 'n', label: 'Neutral', symbol: '○', mirror: 'n' }] },
 }

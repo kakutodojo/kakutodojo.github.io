@@ -36,10 +36,10 @@ export const BINDING_LAYOUT = {
   leverless: 'leverless',
   wasd: 'wasd',
   stick: 'stick',
-  controller: 'controller',
+  gamepad: 'gamepad',
   keyboard: 'keyboard',
 } as const
-export const BINDING_LAYOUTS = [BINDING_LAYOUT.leverless, BINDING_LAYOUT.wasd, BINDING_LAYOUT.stick, BINDING_LAYOUT.controller, BINDING_LAYOUT.keyboard] as const
+export const BINDING_LAYOUTS = [BINDING_LAYOUT.leverless, BINDING_LAYOUT.wasd, BINDING_LAYOUT.stick, BINDING_LAYOUT.gamepad, BINDING_LAYOUT.keyboard] as const
 export const GAME_DATA_KIND = {
   character: 'character',
   scheme: 'scheme',
@@ -51,6 +51,7 @@ export const PLAYBACK_BLOCK_KIND = {
 export const DEFAULT_PLAYBACK_LOOP_COUNT = 1
 export const DEFAULT_MIXUP_WEIGHT = 1
 export const DEFAULT_BINDING_LAYOUT = BINDING_LAYOUT.leverless
+export const DEFAULT_BINDING_PROFILE = 'default'
 export const DEFAULT_CONTROLLER_NOTATION = CONTROLLER_NOTATION.pc
 
 export const CONTROLLER_NOTATION_LABELS = {
@@ -64,7 +65,7 @@ export const BINDING_LAYOUT_LABELS = {
   leverless: 'Leverless',
   wasd: 'WASD',
   stick: 'Stick',
-  controller: 'Gamepad',
+  gamepad: 'Gamepad',
   keyboard: 'Keyboard',
 } as const
 

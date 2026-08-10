@@ -1,13 +1,13 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { INPUT_HISTORY_ORDER, PLAYER_SIDE } from '../features/training/constants'
-import type { SchemeSettingsKey, BindingLayout, ControllerNotation, GameId, InputHistoryOrder, InputSection, PlayerSide, SchemeId, SparseRecord } from '../features/training/types'
+import type { BindingSettingsKey, SchemeSettingsKey, BindingLayout, ControllerNotation, GameId, InputHistoryOrder, InputSection, PlayerSide, SchemeId, SparseRecord } from '../features/training/types'
 
 export type GeneratorStore = {
   characters: SparseRecord<GameId, string>
   schemeIds: SparseRecord<GameId, SchemeId>
   defaultPressLengths: SparseRecord<SchemeSettingsKey, number>
-  buttonBindings: SparseRecord<SchemeSettingsKey, Record<string, string>>
+  buttonBindings: SparseRecord<BindingSettingsKey, Record<string, string>>
   bindingLayouts: SparseRecord<SchemeSettingsKey, BindingLayout>
   controllerNotations: SparseRecord<SchemeSettingsKey, ControllerNotation>
   macroSelections: SparseRecord<SchemeSettingsKey, Record<string, string>>
@@ -18,7 +18,7 @@ export type GeneratorStore = {
   setCharacter: (gameId: GameId, character: string) => void
   setSchemeId: (gameId: GameId, schemeId: SchemeId) => void
   setDefaultPressLengths: (update: (current: SparseRecord<SchemeSettingsKey, number>) => SparseRecord<SchemeSettingsKey, number>) => void
-  setButtonBindings: (update: (current: SparseRecord<SchemeSettingsKey, Record<string, string>>) => SparseRecord<SchemeSettingsKey, Record<string, string>>) => void
+  setButtonBindings: (update: (current: SparseRecord<BindingSettingsKey, Record<string, string>>) => SparseRecord<BindingSettingsKey, Record<string, string>>) => void
   setBindingLayouts: (update: (current: SparseRecord<SchemeSettingsKey, BindingLayout>) => SparseRecord<SchemeSettingsKey, BindingLayout>) => void
   setControllerNotations: (update: (current: SparseRecord<SchemeSettingsKey, ControllerNotation>) => SparseRecord<SchemeSettingsKey, ControllerNotation>) => void
   setMacroSelections: (update: (current: SparseRecord<SchemeSettingsKey, Record<string, string>>) => SparseRecord<SchemeSettingsKey, Record<string, string>>) => void

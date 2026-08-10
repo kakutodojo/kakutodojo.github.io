@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { getBindingActions, getRemappedConfig, getUpdatedBindings } from './game-bindings'
+import { BINDING_LAYOUT } from './constants'
+import { getBindingActions, getDefaultBindings, getRemappedConfig, getUpdatedBindings } from './game-bindings'
 import { toSchemeId, type BindingAction, type EddienputConfig, type InputScheme } from './types'
 
 const SCHEME: InputScheme = {
@@ -11,12 +12,13 @@ const SCHEME: InputScheme = {
     'LP',
     { id: 'TH', label: 'Throw', fallbackMacros: ['TH'] },
   ],
+  defaultBindings: { default: { BtnX: 'LP' } },
   configurableMacros: [{ id: 'PP', options: [{ id: 'LMP', actions: ['LP', 'MP'] }] }],
 }
 
 const CONFIG: EddienputConfig = {
   FPS: 60,
-  Symbols: { LP: 'BtnX', Legacy: 'BtnBack' },
+  Symbols: { Legacy: 'BtnBack' },
   Macros: {
     TH: 'LP+LK',
     '[TH]': '[LP]+[LK]',
@@ -31,6 +33,10 @@ const CONFIG: EddienputConfig = {
 }
 
 describe('game bindings', () => {
+  it('uses scheme defaults instead of Eddienput symbols', () => {
+    expect(getDefaultBindings(getBindingActions(SCHEME), SCHEME, BINDING_LAYOUT.leverless)).toEqual({ BtnX: 'LP' })
+  })
+
   it('replaces conflicting bindings by button, action, and label', () => {
     const actions: BindingAction[] = [
       { key: 'LP', label: 'LP', selectionLabel: 'LP' },

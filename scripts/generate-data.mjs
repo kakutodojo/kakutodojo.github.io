@@ -11,11 +11,19 @@ const outputDirectory = path.join(rootDirectory, 'public', 'data')
 const configDirectory = path.join(rootDirectory, 'public', 'configs')
 const games = []
 
+function getDefaultEddienputConfig(config, scheme) {
+  const defaultSymbols = Object.fromEntries(Object.entries(scheme.defaultBindings.default).map(([buttonId, action]) => [action, buttonId]))
+  return { ...config, Symbols: { ...defaultSymbols, ...config.Symbols } }
+}
+
 async function writeGameConfigs(game, sourcePath) {
   await Promise.all(Object.entries(game.configs ?? {}).map(async ([configName, config]) => {
-    validateEddienputConfig(config, `${sourcePath} (configs.${configName})`)
+    const scheme = game.inputSchemes?.find((inputScheme) => inputScheme.id === configName)
+    if (!scheme) throw new Error(`Invalid game data in ${sourcePath}: configs.${configName} must reference an input scheme.`)
+    const generatedConfig = getDefaultEddienputConfig(config, scheme)
+    validateEddienputConfig(generatedConfig, `${sourcePath} (configs.${configName})`)
     const configPath = path.join(configDirectory, `dojo-${game.id}-${configName}.json`)
-    await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`)
+    await writeFile(configPath, `${JSON.stringify(generatedConfig, null, 2)}\n`)
   }))
 }
 

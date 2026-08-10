@@ -10,15 +10,18 @@ export type InputHistoryOrder = typeof INPUT_HISTORY_ORDER[keyof typeof INPUT_HI
 declare const GAME_ID: unique symbol
 declare const SCHEME_ID: unique symbol
 declare const SCHEME_SETTINGS_KEY: unique symbol
+declare const BINDING_SETTINGS_KEY: unique symbol
 
 export type GameId = string & { readonly [GAME_ID]: 'GameId' }
 export type SchemeId = string & { readonly [SCHEME_ID]: 'SchemeId' }
 export type SchemeSettingsKey = string & { readonly [SCHEME_SETTINGS_KEY]: 'SchemeSettingsKey' }
+export type BindingSettingsKey = string & { readonly [BINDING_SETTINGS_KEY]: 'BindingSettingsKey' }
 export type SparseRecord<Key extends PropertyKey, Value> = Partial<Record<Key, Value>>
 
 export function toGameId(value: string) { return value as GameId }
 export function toSchemeId(value: string) { return value as SchemeId }
 export function toSchemeSettingsKey(value: string) { return value as SchemeSettingsKey }
+export function toBindingSettingsKey(value: string) { return value as BindingSettingsKey }
 
 export type Game = {
   id: GameId
@@ -45,10 +48,12 @@ export type InputScheme = {
   specialActions?: string[]
   directionNotation: DirectionNotation
   bindableActions: BindableActionDefinition[]
+  defaultBindings: BindingDefaults
   configurableMacros?: ConfigurableMacro[]
 }
 
-export type BindableActionDefinition = string | { id: string; label: string; fallbackMacros?: string[] }
+export type BindableActionDefinition = string | { id: string; label: string; bindingLabel?: string; fallbackMacros?: string[] }
+export type BindingDefaults = { default: Record<string, string> } & Partial<Record<BindingLayout, Record<string, string>>>
 export type ConfigurableMacro = { id: string; options: ConfigurableMacroOption[] }
 export type ConfigurableMacroOption = { id: string; actions: string[] }
 

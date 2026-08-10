@@ -12,6 +12,7 @@ const VALID_GAME = {
     name: 'Default',
     actions: ['P'],
     bindableActions: ['P'],
+    defaultBindings: { default: { BtnX: 'P' } },
     directionNotation: {
       neutral: 'n',
       directions: [
@@ -50,6 +51,22 @@ describe('game data validation', () => {
     }, 'test-game.yaml')).toThrow('game.inputSchemes[0].bindableActions[0].label must be a non-empty string')
   })
 
+  it('requires default bindings for every input scheme', () => {
+    const game = structuredClone(VALID_GAME)
+    Reflect.deleteProperty(game.inputSchemes[0]!, 'defaultBindings')
+
+    expect(() => validateGameData(game, 'test-game.yaml')).toThrow('game.inputSchemes[0].defaultBindings must be an object')
+  })
+
+  it('allows fixed Eddienput symbols in default bindings', () => {
+    const game = {
+      ...VALID_GAME,
+      inputSchemes: [{ ...VALID_GAME.inputSchemes[0], defaultBindings: { default: { BtnStart: 'START' } } }],
+    }
+
+    expect(() => validateGameData(game, 'test-game.yaml')).not.toThrow()
+  })
+
   it('validates optional scheme action rows and game lists', () => {
     const game = {
       ...VALID_GAME,
@@ -59,6 +76,23 @@ describe('game data validation', () => {
     expect(validateGameListData([game], 'games.json')).toEqual([game])
     expect(() => validateGameData({ ...game, inputSchemes: [{ ...game.inputSchemes[0], actionRows: [['P', 1]] }] }, 'test-game.yaml')).toThrow('game.inputSchemes[0].actionRows[0] must be an array of strings')
     expect(() => validateGameListData({}, 'games.json')).toThrow('games must be an array')
+  })
+
+  it('validates layout-specific default bindings', () => {
+    const game = {
+      ...VALID_GAME,
+      inputSchemes: [{ ...VALID_GAME.inputSchemes[0], defaultBindings: { default: { BtnX: 'P' }, gamepad: { BtnA: 'P' } } }],
+    }
+
+    expect(validateGameData(game, 'test-game.yaml')).toBe(game)
+    const invalidGame = {
+      ...game,
+      inputSchemes: [{
+        ...game.inputSchemes[0],
+        defaultBindings: { default: { BtnX: 1 } },
+      }],
+    }
+    expect(() => validateGameData(invalidGame, 'test-game.yaml')).toThrow('game.inputSchemes[0].defaultBindings.default.BtnX must be a non-empty string')
   })
 
 })

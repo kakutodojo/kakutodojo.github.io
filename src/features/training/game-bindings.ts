@@ -1,29 +1,23 @@
-import { CONTROLLER_BUTTONS } from './constants'
+import { CONTROLLER_BUTTONS, DEFAULT_BINDING_PROFILE } from './constants'
 import { getConfigMacros, getHoldMacroKey, getReleaseMacroKey } from './game-config-macros'
 import { SIMULTANEOUS_INPUT_SEPARATOR } from '../../lib/eddieinput'
-import type { BindingAction, EddienputConfig, InputScheme } from './types'
+import type { BindingAction, BindingLayout, EddienputConfig, InputScheme } from './types'
 
 export function getBindingActions(scheme: InputScheme) {
   return scheme.bindableActions.map((action): BindingAction => {
     if (typeof action === 'string') return { key: action, label: action, selectionLabel: action }
     return {
       key: action.id,
-      label: action.id,
+      label: action.bindingLabel ?? action.id,
       selectionLabel: action.label,
       ...(action.fallbackMacros === undefined ? {} : { fallbackMacros: action.fallbackMacros }),
     }
   })
 }
 
-export function getDefaultBindings(actions: BindingAction[], config: EddienputConfig) {
-  const symbols = config.Symbols ?? {}
-  const actionKeys = new Set(actions.map((action) => action.key))
-  return CONTROLLER_BUTTONS.reduce<Record<string, string>>((bindings, button) => {
-    const symbol = Object.entries(symbols).find(([key, value]) => actionKeys.has(key) && value === button.id)?.[0]
-    const action = actions.find((item) => item.key === symbol)?.key
-    if (action) bindings[button.id] = action
-    return bindings
-  }, {})
+export function getDefaultBindings(actions: BindingAction[], scheme: InputScheme, layout: BindingLayout) {
+  const layoutDefaults = scheme.defaultBindings[layout] ?? scheme.defaultBindings[DEFAULT_BINDING_PROFILE]
+  return Object.fromEntries(Object.entries(layoutDefaults).filter(([, action]) => actions.some((item) => item.key === action)))
 }
 
 export function getUpdatedBindings(bindings: Record<string, string>, buttonId: string, action: string, actions: BindingAction[]) {

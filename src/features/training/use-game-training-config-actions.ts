@@ -3,7 +3,7 @@ import { useShallow } from 'zustand/shallow'
 import { useGeneratorStore } from '../../store/generator-store'
 import { selectGameTrainingConfigActions } from '../../store/generator-store-selectors'
 import { getUpdatedBindings } from './game-bindings'
-import { omitRecordKey } from './record-utils'
+import { omitRecordKey, omitRecordKeysWithPrefix } from './record-utils'
 import type { ResolvedGameTrainingConfig } from './game-training-config'
 import { toSchemeId, type BindingLayout, type ControllerNotation, type Game, type PlayerSide } from './types'
 
@@ -36,10 +36,10 @@ export function useGameTrainingConfigActions(game: Game | undefined, config: Res
 
   const updateBinding = useCallback((buttonId: string, action: string) => {
     if (!config) return
-    const { schemeSettingsKey, bindingActions, bindings } = config
+    const { bindingSettingsKey, bindingActions, bindings } = config
     setButtonBindings((current) => {
-      const currentBindings = current[schemeSettingsKey] ?? bindings
-      return { ...current, [schemeSettingsKey]: getUpdatedBindings(currentBindings, buttonId, action, bindingActions) }
+      const currentBindings = current[bindingSettingsKey] ?? bindings
+      return { ...current, [bindingSettingsKey]: getUpdatedBindings(currentBindings, buttonId, action, bindingActions) }
     })
   }, [config, setButtonBindings])
 
@@ -47,7 +47,7 @@ export function useGameTrainingConfigActions(game: Game | undefined, config: Res
     if (!config) return
     const { schemeSettingsKey } = config
     setDefaultPressLengths((current) => omitRecordKey(current, schemeSettingsKey))
-    setButtonBindings((current) => omitRecordKey(current, schemeSettingsKey))
+    setButtonBindings((current) => omitRecordKeysWithPrefix(current, `${schemeSettingsKey}-`))
     setBindingLayouts((current) => omitRecordKey(current, schemeSettingsKey))
     setControllerNotations((current) => omitRecordKey(current, schemeSettingsKey))
     setMacroSelections((current) => omitRecordKey(current, schemeSettingsKey))

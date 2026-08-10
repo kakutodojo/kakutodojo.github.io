@@ -2,7 +2,8 @@ import { expect, test, type Page } from 'playwright/test'
 import { expectNoHorizontalOverflow, RESPONSIVE_VIEWPORTS } from './responsive-assertions'
 
 const SF6_PATH = '/training/sf6'
-const RESPONSIVE_PAGE_PATHS = ['/', '/training', SF6_PATH, `${SF6_PATH}/settings`]
+const AVATAR_LEGENDS_PATH = '/training/avatar-legends'
+const RESPONSIVE_PAGE_PATHS = ['/', '/training', SF6_PATH, `${SF6_PATH}/settings`, AVATAR_LEGENDS_PATH, `${AVATAR_LEGENDS_PATH}/settings`]
 const SECTION_LOOP_COUNT = '2'
 const SEQUENCE_LOOP_COUNT = '3'
 const WAIT_FRAME_COUNT = '4'
@@ -35,7 +36,30 @@ test('opens the SF6 generator from the home page', async ({ page }) => {
   await expect(page.getByLabel('Eddieinput playback')).toBeVisible()
   await page.getByRole('link', { name: 'Change game' }).click()
   await expect(page.getByRole('heading', { name: 'Select your game' })).toBeVisible()
-  await expect(page.locator('.game-card-disabled')).toHaveAttribute('aria-disabled', 'true')
+  await expect(page.getByRole('link', { name: /choose avatar legends/i })).toBeVisible()
+})
+
+test('opens the Avatar Legends generator with Flow controls', async ({ page }) => {
+  await page.goto('/training')
+
+  await page.getByRole('link', { name: /choose avatar legends/i }).click()
+  await expect(page).toHaveURL(new RegExp(`${AVATAR_LEGENDS_PATH}/?$`))
+  await expect(page.getByRole('heading', { name: 'Eddienput generator' })).toBeVisible()
+  await expect(page.getByLabel('Character').locator('option')).toHaveCount(12)
+  await expect(page.getByLabel('Character')).toContainText('Nightmare Korra')
+
+  await page.getByRole('button', { name: '+ Add input' }).click()
+  await expect(page.getByLabel('Flow action')).toBeVisible()
+  await expect(page.getByLabel('Eddieinput playback')).toContainText('configs\\dojo-avatar-legends-standard.json')
+
+  await page.getByRole('link', { name: 'Game settings' }).click()
+  await expect(page.getByLabel('Control scheme')).toHaveCount(0)
+  await expect(page.getByLabel('Bind RB')).toHaveText('C')
+  await expect(page.getByLabel('Bind B', { exact: true })).toHaveText('Dash')
+  await page.getByRole('button', { name: 'Gamepad', exact: true }).click()
+  await expect(page.getByLabel('gamepad button layout', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('Bind B', { exact: true })).toHaveText('C')
+  await expect(page.getByLabel('Bind RT')).toHaveText('Dash')
 })
 
 test('opens settings and returns to the generator', async ({ page }) => {
@@ -76,6 +100,20 @@ test('renders the comprehensive SF6 Classic playback within the viewport', async
   await openSf6Generator(page)
 
   await page.locator('input[type="file"]').setInputFiles('tests/fixtures/playbacks/sf6-classic-comprehensive.txt')
+
+  await expect(page.getByLabel('Eddieinput playback')).toContainText('# Loop with nested mixups')
+  await expect(page.locator('.playback-history .mixup-options')).toHaveCount(4)
+  for (const viewport of RESPONSIVE_VIEWPORTS) {
+    await page.setViewportSize(viewport)
+    await expectNoHorizontalOverflow(page)
+  }
+})
+
+test('renders the comprehensive Avatar Legends playback within the viewport', async ({ page }) => {
+  await page.goto(AVATAR_LEGENDS_PATH)
+  await expect(page.getByRole('heading', { name: 'Eddienput generator' })).toBeVisible()
+
+  await page.locator('input[type="file"]').setInputFiles('tests/fixtures/playbacks/avatar-legends-comprehensive.txt')
 
   await expect(page.getByLabel('Eddieinput playback')).toContainText('# Loop with nested mixups')
   await expect(page.locator('.playback-history .mixup-options')).toHaveCount(4)
@@ -216,6 +254,14 @@ test('edits generator controls without file actions', async ({ page }) => {
 test('edits game settings without config downloads', async ({ page }) => {
   await page.goto(`${SF6_PATH}/settings`)
 
+  const [controlSchemeBounds, controllerNotationBounds] = await Promise.all([
+    page.getByLabel('Control scheme').locator('..').boundingBox(),
+    page.getByLabel('Controller notation').locator('..').boundingBox(),
+  ])
+  expect(controlSchemeBounds).not.toBeNull()
+  expect(controllerNotationBounds).not.toBeNull()
+  expect(controllerNotationBounds?.y ?? 0).toBeGreaterThan(controlSchemeBounds?.y ?? 0)
+
   const pressLength = page.locator('.default-press-length input')
   await pressLength.fill(SEQUENCE_LOOP_COUNT)
   await expect(pressLength).toHaveValue(SEQUENCE_LOOP_COUNT)
@@ -230,7 +276,7 @@ test('edits game settings without config downloads', async ({ page }) => {
     await page.getByRole('button', { name: notation, exact: true }).click()
     await expect(page.getByRole('button', { name: notation, exact: true })).toHaveClass(/selected/)
   }
-  for (const [label, layout] of [['Leverless', 'leverless'], ['WASD', 'wasd'], ['Stick', 'stick'], ['Gamepad', 'controller']] as const) {
+  for (const [label, layout] of [['Leverless', 'leverless'], ['WASD', 'wasd'], ['Stick', 'stick'], ['Gamepad', 'gamepad']] as const) {
     await page.getByRole('button', { name: label, exact: true }).click()
     await expect(page.getByLabel(`${layout} button layout`, { exact: true })).toBeVisible()
   }

@@ -1,14 +1,14 @@
 import { getBindingActions, getDefaultBindings, getRemappedConfig } from './game-bindings'
 import { getConfigMacros, getConfiguredGameConfig } from './game-config-macros'
-import { DEFAULT_BINDING_LAYOUT, DEFAULT_CONTROLLER_NOTATION, GAME_DATA_KIND } from './constants'
-import { getGameConfigPath, getSchemeSettingsKey } from './game-scheme'
-import type { BindingAction, SchemeSettingsKey, BindingLayout, Character, ControllerNotation, EddienputConfig, Game, GameId, InputHistoryOrder, InputScheme, PlayerSide, SchemeId, SparseRecord } from './types'
+import { BINDING_LAYOUTS, DEFAULT_BINDING_LAYOUT, DEFAULT_CONTROLLER_NOTATION, GAME_DATA_KIND } from './constants'
+import { getBindingSettingsKey, getGameConfigPath, getSchemeSettingsKey } from './game-scheme'
+import type { BindingAction, BindingSettingsKey, SchemeSettingsKey, BindingLayout, Character, ControllerNotation, EddienputConfig, Game, GameId, InputHistoryOrder, InputScheme, PlayerSide, SchemeId, SparseRecord } from './types'
 
 export type TrainingConfigPreferences = {
   characters: SparseRecord<GameId, string>
   schemeIds: SparseRecord<GameId, SchemeId>
   defaultPressLengths: SparseRecord<SchemeSettingsKey, number>
-  buttonBindings: SparseRecord<SchemeSettingsKey, Record<string, string>>
+  buttonBindings: SparseRecord<BindingSettingsKey, Record<string, string>>
   bindingLayouts: SparseRecord<SchemeSettingsKey, BindingLayout>
   controllerNotations: SparseRecord<SchemeSettingsKey, ControllerNotation>
   macroSelections: SparseRecord<SchemeSettingsKey, Record<string, string>>
@@ -26,6 +26,7 @@ export type ResolvedGameTrainingConfig = {
   side: PlayerSide
   inputHistoryOrder: InputHistoryOrder
   schemeSettingsKey: SchemeSettingsKey
+  bindingSettingsKey: BindingSettingsKey
   configPath: string
   defaultPressLength: number
   gameConfig: EddienputConfig | undefined
@@ -39,6 +40,10 @@ export type ResolvedGameTrainingConfig = {
   keptMacros: Record<string, boolean>
 }
 
+function getBindingLayout(value: BindingLayout | undefined) {
+  return value && BINDING_LAYOUTS.includes(value) ? value : DEFAULT_BINDING_LAYOUT
+}
+
 export function deriveGameTrainingConfig(game: Game | undefined, gameCharacters: Character[], preferences: TrainingConfigPreferences): ResolvedGameTrainingConfig | MissingGameTrainingConfig | undefined {
   if (!game) return undefined
 
@@ -48,10 +53,12 @@ export function deriveGameTrainingConfig(game: Game | undefined, gameCharacters:
   if (!scheme) return { missing: GAME_DATA_KIND.scheme }
 
   const schemeSettingsKey = getSchemeSettingsKey(game.id, scheme.id)
+  const bindingLayout = getBindingLayout(preferences.bindingLayouts[schemeSettingsKey])
+  const bindingSettingsKey = getBindingSettingsKey(schemeSettingsKey, bindingLayout)
   const gameConfig = game.configs?.[scheme.id]
   const configuredGameConfig = gameConfig ? getConfiguredGameConfig(gameConfig, scheme, preferences.macroSelections[schemeSettingsKey] ?? {}) : undefined
   const bindingActions = getBindingActions(scheme)
-  const bindings = preferences.buttonBindings[schemeSettingsKey] ?? (configuredGameConfig ? getDefaultBindings(bindingActions, configuredGameConfig) : {})
+  const bindings = preferences.buttonBindings[bindingSettingsKey] ?? getDefaultBindings(bindingActions, scheme, bindingLayout)
 
   return {
     gameCharacters,
@@ -60,6 +67,7 @@ export function deriveGameTrainingConfig(game: Game | undefined, gameCharacters:
     side: preferences.side,
     inputHistoryOrder: preferences.inputHistoryOrder,
     schemeSettingsKey,
+    bindingSettingsKey,
     configPath: getGameConfigPath(game.id, scheme.id),
     defaultPressLength: preferences.defaultPressLengths[schemeSettingsKey] ?? 1,
     gameConfig: configuredGameConfig,
@@ -67,7 +75,7 @@ export function deriveGameTrainingConfig(game: Game | undefined, gameCharacters:
     macros: getConfigMacros(configuredGameConfig),
     bindingActions,
     bindings,
-    bindingLayout: preferences.bindingLayouts[schemeSettingsKey] ?? DEFAULT_BINDING_LAYOUT,
+    bindingLayout,
     controllerNotation: preferences.controllerNotations[schemeSettingsKey] ?? DEFAULT_CONTROLLER_NOTATION,
     macroSelections: preferences.macroSelections[schemeSettingsKey] ?? {},
     keptMacros: preferences.keptMacros[schemeSettingsKey] ?? {},

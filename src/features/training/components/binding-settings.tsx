@@ -1,4 +1,4 @@
-import { BindingStyleContext, ControllerBindingLayout, ControllerNotationContext, LeverlessBindingLayout, StickBindingLayout, WasdBindingLayout } from './binding-layouts'
+import { BindingStyleContext, ControllerNotationContext, GamepadBindingLayout, LeverlessBindingLayout, StickBindingLayout, WasdBindingLayout } from './binding-layouts'
 import { BINDING_LAYOUT, BINDING_LAYOUT_LABELS, BINDING_LAYOUTS, CONTROLLER_NOTATION_LABELS, CONTROLLER_NOTATIONS } from '../constants'
 import type { ComponentType } from 'react'
 import type { BindingAction, BindingLayout, ControllerNotation, Game, InputScheme } from '../types'
@@ -10,7 +10,7 @@ type BindingLayoutComponentProps = {
 }
 
 const BINDING_LAYOUT_COMPONENTS: Record<BindingLayout, ComponentType<BindingLayoutComponentProps>> = {
-  [BINDING_LAYOUT.controller]: ControllerBindingLayout,
+  [BINDING_LAYOUT.gamepad]: GamepadBindingLayout,
   [BINDING_LAYOUT.wasd]: WasdBindingLayout,
   [BINDING_LAYOUT.stick]: StickBindingLayout,
   [BINDING_LAYOUT.leverless]: LeverlessBindingLayout,
@@ -39,7 +39,7 @@ export function BindingSettings({ game, scheme, actions, bindings, layout, notat
     <fieldset className="binding-remap">
       <legend>Button bindings</legend>
       <div className="binding-remap-controls">
-        <div className="game-setting-control">
+        {(game.inputSchemes?.length ?? 0) > 1 && <div className="game-setting-control">
           <span>Control scheme</span>
           <div className="binding-layout-toggle" aria-label="Control scheme">
             {game.inputSchemes?.map((item) => <button className={scheme.id === item.id ? SELECTED_BINDING_LAYOUT_OPTION_CLASS : BINDING_LAYOUT_OPTION_CLASS} key={item.id} type="button" onClick={() => onSchemeChange(item.id)}>
@@ -47,7 +47,7 @@ export function BindingSettings({ game, scheme, actions, bindings, layout, notat
               {item.name}
             </button>)}
           </div>
-        </div>
+        </div>}
         <div className="controller-notation-setting">
           <span>Notation</span>
           <div className="binding-layout-toggle" aria-label="Controller notation">

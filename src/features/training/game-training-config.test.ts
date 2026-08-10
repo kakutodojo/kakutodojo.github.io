@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { INPUT_HISTORY_ORDER, PLAYER_SIDE } from './constants'
+import { BINDING_LAYOUT, INPUT_HISTORY_ORDER, PLAYER_SIDE } from './constants'
 import { deriveGameTrainingConfig, type TrainingConfigPreferences } from './game-training-config'
-import { toSchemeSettingsKey, toGameId, toSchemeId, type Game } from './types'
+import { toBindingSettingsKey, toSchemeSettingsKey, toGameId, toSchemeId, type Game } from './types'
 
 const GAME: Game = {
   id: toGameId('demo'),
@@ -10,8 +10,8 @@ const GAME: Game = {
   description: 'A test game.',
   characters: ['ryu', 'ken'],
   inputSchemes: [
-    { id: toSchemeId('classic'), name: 'Classic', actions: ['LP'], bindableActions: ['LP'], directionNotation: { neutral: '5', directions: [{ id: '5', label: 'Neutral', symbol: '○', mirror: '5' }] } },
-    { id: toSchemeId('modern'), name: 'Modern', actions: ['M'], bindableActions: ['M'], directionNotation: { neutral: '5', directions: [{ id: '5', label: 'Neutral', symbol: '○', mirror: '5' }] } },
+    { id: toSchemeId('classic'), name: 'Classic', actions: ['LP'], bindableActions: ['LP'], defaultBindings: { default: { BtnX: 'LP' } }, directionNotation: { neutral: '5', directions: [{ id: '5', label: 'Neutral', symbol: '○', mirror: '5' }] } },
+    { id: toSchemeId('modern'), name: 'Modern', actions: ['M'], bindableActions: ['M'], defaultBindings: { default: { BtnY: 'M' } }, directionNotation: { neutral: '5', directions: [{ id: '5', label: 'Neutral', symbol: '○', mirror: '5' }] } },
   ],
   configs: {
     [toSchemeId('classic')]: { FPS: 60, Symbols: { LP: 'BtnX' }, Macros: { TH: 'LP+LK' }, P1_directions: {}, P2_directions: {} },
@@ -53,7 +53,7 @@ describe('deriveGameTrainingConfig', () => {
       characters: { [toGameId('demo')]: 'ken' },
       schemeIds: { [toGameId('demo')]: toSchemeId('modern') },
       defaultPressLengths: { [toSchemeSettingsKey('demo-modern')]: 3 },
-      buttonBindings: { [toSchemeSettingsKey('demo-modern')]: { Btn3: 'M' } },
+      buttonBindings: { [toBindingSettingsKey('demo-modern-leverless')]: { Btn3: 'M' } },
     })
 
     expect(state).toMatchObject({
@@ -62,6 +62,40 @@ describe('deriveGameTrainingConfig', () => {
       schemeSettingsKey: 'demo-modern',
       defaultPressLength: 3,
       bindings: { Btn3: 'M' },
+    })
+  })
+
+  it('uses bindings for the active layout', () => {
+    const game: Game = {
+      ...GAME,
+      inputSchemes: [{
+        ...GAME.inputSchemes![0]!,
+        defaultBindings: {
+          default: { BtnX: 'LP' },
+          [BINDING_LAYOUT.gamepad]: { BtnB: 'LP' },
+        },
+      }],
+    }
+    const gamepadSchemeKey = toSchemeSettingsKey('demo-classic')
+    const defaultState = deriveGameTrainingConfig(game, [{ id: 'ryu', name: 'Ryu' }], {
+      ...DEFAULT_PREFERENCES,
+      bindingLayouts: { [gamepadSchemeKey]: BINDING_LAYOUT.gamepad },
+    })
+    const preferences: TrainingConfigPreferences = {
+      ...DEFAULT_PREFERENCES,
+      bindingLayouts: { [gamepadSchemeKey]: BINDING_LAYOUT.gamepad },
+      buttonBindings: { [toBindingSettingsKey('demo-classic-gamepad')]: { BtnY: 'LP' } },
+    }
+
+    const state = deriveGameTrainingConfig(game, [{ id: 'ryu', name: 'Ryu' }], preferences)
+
+    if (!defaultState || 'missing' in defaultState) throw new Error('Expected resolved game training config')
+    expect(defaultState).toMatchObject({ bindingLayout: BINDING_LAYOUT.gamepad })
+    expect(defaultState.bindings).toEqual({ BtnB: 'LP' })
+    expect(state).toMatchObject({
+      bindingLayout: BINDING_LAYOUT.gamepad,
+      bindingSettingsKey: 'demo-classic-gamepad',
+      bindings: { BtnY: 'LP' },
     })
   })
 

@@ -31,6 +31,15 @@ inputSchemes:
       - MK
       - HK
     actionRows: [[LP, MP, HP], [LK, MK, HK]]
+    defaultBindings:
+      default:
+        BtnX: LP
+        BtnY: MP
+        BtnShoulderR: HP
+        BtnA: LK
+        BtnB: MK
+        TriggerR: HK
+        BtnStart: START
     styleId: c
     configurableMacros:
       - id: PP
@@ -66,18 +75,22 @@ inputSchemes:
       - H
       - TH
     actionRows: [[DI, DP, SP, A], [L, M, H, TH]]
+    defaultBindings:
+      default:
+        BtnShoulderL: DI
+        BtnShoulderR: DP
+        BtnY: SP
+        TriggerR: A
+        BtnX: L
+        BtnA: M
+        BtnB: H
+        TriggerL: TH
+        BtnStart: START
     styleId: m
 configs:
   classic:
     FPS: 60
     Symbols:
-      LK: BtnA
-      LP: BtnX
-      MP: BtnY
-      HP: BtnShoulderR
-      HK: TriggerR
-      MK: BtnB
-      START: BtnStart
       BEEP: sounds\beep.wav
       BEEP1: sounds\beep_low.wav
       BEEP2: sounds\beep.wav
@@ -147,15 +160,6 @@ configs:
   modern:
     FPS: 60
     Symbols:
-      DI: BtnShoulderL
-      DP: BtnShoulderR
-      SP: BtnY
-      A: TriggerR
-      L: BtnX
-      M: BtnA
-      H: BtnB
-      TH: TriggerL
-      START: BtnStart
       BEEP: sounds\beep.wav
       BEEP1: sounds\beep_low.wav
       BEEP2: sounds\beep.wav

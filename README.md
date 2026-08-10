@@ -62,11 +62,11 @@ npm run generate:data
 Generation also runs automatically before development and production builds. It produces:
 
 ```text
-public/data/games/
+public/data/<version>/games/
 public/configs/
 ```
 
-These directories are generated outputs, served as static files, and intentionally ignored by Git. YAML files under `data/games/` are the source of truth.
+The version is the deployment commit SHA (or `local` outside CI). These directories are generated outputs, served as static files, and intentionally ignored by Git. YAML files under `data/games/` are the source of truth.
 
 Game `state` values are:
 

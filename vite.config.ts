@@ -6,6 +6,7 @@ import { tanstackRouter } from '@tanstack/router-plugin/vite'
 
 const repository = process.env.GITHUB_REPOSITORY?.split('/')[1]
 const isUserSite = repository?.endsWith('.github.io')
+const gameDataVersion = process.env.GITHUB_SHA ?? process.env.GAME_DATA_VERSION ?? 'local'
 
 function generateData() {
   execFileSync(process.execPath, ['scripts/generate-data.mjs'], { stdio: 'inherit' })
@@ -34,6 +35,9 @@ function gameDataPlugin(): Plugin {
 
 export default defineConfig({
   base: repository && !isUserSite ? `/${repository}/` : '/',
+  define: {
+    __GAME_DATA_VERSION__: JSON.stringify(gameDataVersion),
+  },
   plugins: [gameDataPlugin(), tanstackRouter(), react()],
   test: {
     include: ['src/**/*.test.{ts,tsx}'],

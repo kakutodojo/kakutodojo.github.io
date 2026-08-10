@@ -2,7 +2,7 @@ import { toGameId, toSchemeId, type Character, type EddienputConfig, type Game, 
 import { GAME_STATE } from './constants'
 import { validateCharacterData, validateGameListData } from '../../lib/game-data-validation.js'
 
-const DATA_BASE_URL = `${import.meta.env.BASE_URL}data/games/`
+const DATA_BASE_URL = `${import.meta.env.BASE_URL}data/${__GAME_DATA_VERSION__}/games/`
 let gamesPromise: Promise<Game[]> | undefined
 const characterPromises = new Map<string, Promise<Character[]>>()
 

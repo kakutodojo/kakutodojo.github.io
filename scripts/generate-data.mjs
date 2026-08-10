@@ -8,6 +8,8 @@ import { validateEddienputConfig } from './validate-eddienput-config.mjs'
 const rootDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const sourceDirectory = path.join(rootDirectory, 'data')
 const outputDirectory = path.join(rootDirectory, 'public', 'data')
+const dataVersion = process.env.GITHUB_SHA ?? process.env.GAME_DATA_VERSION ?? 'local'
+const versionedOutputDirectory = path.join(outputDirectory, dataVersion)
 const configDirectory = path.join(rootDirectory, 'public', 'configs')
 const games = []
 
@@ -41,7 +43,7 @@ async function convertDirectory(directory, relativeDirectory = '') {
 
     if (!entry.isFile() || !entry.name.endsWith('.yaml')) return
 
-    const outputPath = path.join(outputDirectory, relativePath.replace(/\.yaml$/, '.json'))
+    const outputPath = path.join(versionedOutputDirectory, relativePath.replace(/\.yaml$/, '.json'))
     await mkdir(path.dirname(outputPath), { recursive: true })
     const contents = await readFile(sourcePath, 'utf8')
     const data = parse(contents)
@@ -60,10 +62,10 @@ async function convertDirectory(directory, relativeDirectory = '') {
 
 await rm(outputDirectory, { recursive: true, force: true })
 await rm(configDirectory, { recursive: true, force: true })
-await mkdir(outputDirectory, { recursive: true })
+await mkdir(versionedOutputDirectory, { recursive: true })
 await mkdir(configDirectory, { recursive: true })
 await convertDirectory(sourceDirectory)
 await writeFile(
-  path.join(outputDirectory, 'games', 'index.json'),
+  path.join(versionedOutputDirectory, 'games', 'index.json'),
   `${JSON.stringify(games.sort((first, second) => (first.order ?? Number.MAX_SAFE_INTEGER) - (second.order ?? Number.MAX_SAFE_INTEGER)), null, 2)}\n`,
 )

@@ -1,6 +1,6 @@
 # Dojo
 
-Dojo is a static web app for creating [Eddienput](https://github.com/eddienput/eddienput) training playbacks for fighting games. It provides input-history previews, weighted mixup sections, configurable controller bindings, and downloadable game configs.
+Dojo is a static web app for creating [Eddienput](https://github.com/nirgoren/Eddienput) training playbacks for fighting games. It provides input-history previews, weighted mixup sections, configurable controller bindings, and downloadable game configs.
 
 Built with TypeScript, React, Vite, Zustand, and TanStack Router.
 

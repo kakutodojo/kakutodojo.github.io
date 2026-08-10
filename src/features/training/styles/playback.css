@@ -59,11 +59,13 @@
 
 .game-config-json-preview { display: grid; gap: 0.5rem; }
 
-.game-settings-link { position: absolute; top: 0; right: 0; display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.65rem; border: 1px solid var(--color-border); border-radius: 0.5rem; color: var(--color-text-muted); background: var(--color-surface-raised); font-size: 0.9rem; font-weight: 700; text-decoration: none; }
+.training-header-actions { position: absolute; top: 0; right: 0; display: flex; align-items: center; gap: 0.5rem; }
+
+.eddienput-link, .game-settings-link { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.65rem; border: 1px solid var(--color-border); border-radius: 0.5rem; color: var(--color-text-muted); background: var(--color-surface-raised); font-size: 0.9rem; font-weight: 700; text-decoration: none; }
 
 .game-settings-link span:first-child { font-size: 1.35rem; line-height: 1; }
 
-.game-settings-link:hover { border-color: var(--color-accent); color: var(--color-accent); }
+.eddienput-link:hover, .game-settings-link:hover { border-color: var(--color-accent); color: var(--color-accent); }
 
 .settings-page .generator > :not(.game-config):not(.game-setting-control) { display: none; }
 

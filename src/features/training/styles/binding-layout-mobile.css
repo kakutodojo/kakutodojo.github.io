@@ -1,0 +1,5 @@
+@media (max-width: 43rem) {
+  .gamepad-binding-layout, .leverless-binding-layout, .wasd-binding-layout, .stick-binding-layout { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: auto; gap: 0.35rem; }
+
+  .gamepad-direction, .leverless-direction, .wasd-direction { font-size: 0.9rem; }
+}

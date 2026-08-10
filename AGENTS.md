@@ -23,6 +23,13 @@
 - Prefer typed constants and keyed mappings over repeated literals or condition chains.
 - Keep feature components focused; extract pure transformations and add focused tests.
 
+## Responsive UI
+
+- Use named semantic groups for mobile control layouts instead of relying on desktop grid placement to wrap.
+- Keep grid and flex children shrinkable with `min-width: 0`; use `max-width: 100%` for controls that may otherwise exceed their container.
+- Extend the viewport-matrix E2E tests when adding a route or controller layout.
+- Keep mobile layouts usable at `320px` and `360px`; retain desktop coverage at `1440px`.
+
 ## Validation
 
 - Run the most focused relevant test first.

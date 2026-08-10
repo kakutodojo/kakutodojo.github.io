@@ -1,30 +1,14 @@
 .binding-layout { display: grid; width: 100%; justify-content: stretch; gap: 0.5rem; padding: 0.5rem; border: 1px solid var(--color-border); border-radius: 0.75rem; background: var(--color-surface); }
 
+.binding-button-group { display: contents; }
+
+.gamepad-dpad { display: contents; }
+
 .binding-layout-controller { justify-content: stretch; width: 100%; }
 
-.binding-row { display: grid; gap: 0.5rem; }
+.gamepad-binding-layout, .leverless-binding-layout, .wasd-binding-layout, .stick-binding-layout { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0.5rem; width: 100%; }
 
-.wasd-select-start, .wasd-stick-buttons { grid-template-columns: repeat(2, minmax(5rem, 1fr)); }
-
-.wasd-action-row, .gamepad-shoulders, .gamepad-face-single, .gamepad-face-pair, .gamepad-bottom-controls { grid-template-columns: repeat(4, minmax(5rem, 1fr)); }
-
-.gamepad-shoulders, .gamepad-face-single, .gamepad-face-pair, .gamepad-bottom-controls { grid-template-columns: repeat(8, minmax(2.5rem, 1fr)); }
-
-.gamepad-shoulders .controller-button { grid-column: span 2; }
-
-.gamepad-shoulders .controller-button:first-child { grid-column: 1 / span 2; }
-
-.gamepad-shoulders .controller-button:last-child { grid-column: 7 / span 2; }
-
-.gamepad-face-single .controller-button { grid-column: 5 / span 2; }
-
-.gamepad-face-pair .controller-button:first-child { grid-column: 3 / span 2; }
-
-.gamepad-face-pair .controller-button:last-child { grid-column: 5 / span 2; }
-
-.gamepad-bottom-controls .controller-button { grid-column: span 2; }
-
-.binding-layout-toggle { display: flex; gap: 0.5rem; }
+.binding-layout-toggle { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 
 .binding-layout-setting { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
 
@@ -57,13 +41,16 @@
 .binding-select-options button:hover { background: var(--color-surface); }
 
 .binding-select-disabled { width: 100%; min-width: 4rem; appearance: none; color: var(--color-text-subtle); background: var(--color-background); opacity: 0.65; text-align: center; }
-.wasd-binding-layout .controller-button, .leverless-binding-layout .controller-button, .gamepad-binding-layout .controller-button { grid-template-columns: 1fr; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 0.2rem; padding: 0.35rem; }
+.gamepad-binding-layout .controller-button, .leverless-binding-layout .controller-button, .wasd-binding-layout .controller-button, .stick-binding-layout .controller-button { min-width: 0; grid-template-columns: 1fr; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 0.2rem; padding: 0.35rem; }
 
-.wasd-binding-layout .controller-platform-label, .leverless-binding-layout .controller-platform-label, .gamepad-binding-layout .controller-platform-label { align-self: end; justify-content: center; }
+.gamepad-binding-layout .controller-platform-label, .leverless-binding-layout .controller-platform-label, .wasd-binding-layout .controller-platform-label, .stick-binding-layout .controller-platform-label { align-self: end; justify-content: center; }
 
-.wasd-binding-layout .controller-button select, .leverless-binding-layout .controller-button select, .gamepad-binding-layout .controller-button select { align-self: start; height: 100%; padding: 0.2rem; font-size: 0.8rem; }
+.gamepad-binding-layout .controller-button select, .leverless-binding-layout .controller-button select, .wasd-binding-layout .controller-button select, .stick-binding-layout .controller-button select { align-self: start; height: 100%; padding: 0.2rem; font-size: 0.8rem; }
 
-.wasd-binding-layout .binding-select, .leverless-binding-layout .binding-select, .gamepad-binding-layout .binding-select { align-self: start; height: 100%; font-size: 0.8rem; }
+.gamepad-binding-layout .binding-select, .leverless-binding-layout .binding-select, .wasd-binding-layout .binding-select, .stick-binding-layout .binding-select { align-self: start; height: 100%; font-size: 0.8rem; }
+.gamepad-direction, .leverless-direction, .wasd-direction { display: grid; place-items: center; min-width: 0; border: 1px solid var(--color-border); border-radius: 0.4rem; color: var(--color-text-muted); background: var(--color-surface-raised); font-size: 1.1rem; font-weight: 700; }
+
+.leverless-direction, .wasd-direction { transform: translateX(calc(50% + 0.25rem)); }
 .controller-platform-label { display: inline-flex; align-items: center; gap: 0.2rem; color: var(--color-text); white-space: nowrap; }
 
 .controller-label-divider { color: var(--color-text-subtle); }
@@ -80,6 +67,10 @@
 
 .controller-notation-label.pink { color: #f9a8d4; }
 @media (max-width: 43rem) {
+  .binding-button-group { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 4.25rem; gap: 0.35rem; }
+  .binding-button-group-center, .binding-button-group-other { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .binding-layout .binding-button-group > * { grid-column: auto; grid-row: auto; align-self: stretch; height: auto; transform: none; }
+  .binding-button-group-direction .stick-icon { grid-column: 2 / span 2; }
   .controller-button { grid-template-columns: 1fr; gap: 0.2rem; padding: 0.25rem; font-size: 0.7rem; }
   .controller-button select { padding: 0.2rem; font-size: 0.7rem; }
 }

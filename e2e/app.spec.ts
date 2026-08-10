@@ -1,12 +1,21 @@
 import { expect, test, type Page } from 'playwright/test'
+import { expectNoHorizontalOverflow, RESPONSIVE_VIEWPORTS } from './responsive-assertions'
 
 const SF6_PATH = '/training/sf6'
+const RESPONSIVE_PAGE_PATHS = ['/', '/training', SF6_PATH, `${SF6_PATH}/settings`]
 const SECTION_LOOP_COUNT = '2'
 const SEQUENCE_LOOP_COUNT = '3'
 const WAIT_FRAME_COUNT = '4'
 const SECOND_SEQUENCE_INDEX = 1
 const MULTIPLE_SEQUENCE_COUNT = 2
 const THIRD_OPTION_INDEX = 2
+const MAX_PIXEL_DELTA = 1
+const MOBILE_BINDING_LAYOUTS = [
+  { label: 'Gamepad', groups: ['binding-button-group-shoulders', 'binding-button-group-center', 'binding-button-group-primary', 'binding-button-group-other'] },
+  { label: 'Leverless', groups: ['binding-button-group-center', 'binding-button-group-direction', 'binding-button-group-actions', 'binding-button-group-other'] },
+  { label: 'WASD', groups: ['binding-button-group-center', 'binding-button-group-direction', 'binding-button-group-actions', 'binding-button-group-other'] },
+  { label: 'Stick', groups: ['binding-button-group-center', 'binding-button-group-direction', 'binding-button-group-actions', 'binding-button-group-other'] },
+] as const
 
 async function openSf6Generator(page: Page) {
   await page.goto(SF6_PATH)
@@ -40,6 +49,95 @@ test('opens settings and returns to the generator', async ({ page }) => {
   await page.getByRole('link', { name: 'Back to training' }).click()
   await expect(page).toHaveURL(/\/training\/sf6\/?$/)
   await expect(page.getByRole('heading', { name: 'Eddienput generator' })).toBeVisible()
+})
+
+test('keeps every page within standard viewport widths', async ({ page }) => {
+  for (const viewport of RESPONSIVE_VIEWPORTS) {
+    await page.setViewportSize(viewport)
+    for (const path of RESPONSIVE_PAGE_PATHS) {
+      await page.goto(path)
+      await expectNoHorizontalOverflow(page)
+    }
+  }
+})
+
+test('keeps every controller layout within standard viewport widths', async ({ page }) => {
+  for (const viewport of RESPONSIVE_VIEWPORTS) {
+    await page.setViewportSize(viewport)
+    await page.goto(`${SF6_PATH}/settings`)
+    for (const layout of MOBILE_BINDING_LAYOUTS) {
+      await page.getByRole('button', { name: layout.label, exact: true }).click()
+      await expectNoHorizontalOverflow(page)
+    }
+  }
+})
+
+test('renders the comprehensive SF6 Classic playback within the viewport', async ({ page }) => {
+  await openSf6Generator(page)
+
+  await page.locator('input[type="file"]').setInputFiles('tests/fixtures/playbacks/sf6-classic-comprehensive.txt')
+
+  await expect(page.getByLabel('Eddieinput playback')).toContainText('# Loop with nested mixups')
+  await expect(page.locator('.playback-history .mixup-options')).toHaveCount(4)
+  for (const viewport of RESPONSIVE_VIEWPORTS) {
+    await page.setViewportSize(viewport)
+    await expectNoHorizontalOverflow(page)
+  }
+})
+
+test.describe('mobile game settings', () => {
+  test.use({ viewport: { width: 360, height: 800 } })
+
+  test('keeps settings controls within the viewport', async ({ page }) => {
+    await page.goto(`${SF6_PATH}/settings`)
+
+    await expect(page.getByRole('heading', { name: 'Game settings' })).toBeVisible()
+    const nonGamepadLayoutHeights: number[] = []
+    for (const layout of MOBILE_BINDING_LAYOUTS) {
+      await page.getByRole('button', { name: layout.label, exact: true }).click()
+      await expectNoHorizontalOverflow(page)
+      const groupPositions = await Promise.all(layout.groups.map(async (group) => (await page.locator(`.${group}`).boundingBox())?.y ?? 0))
+      expect(groupPositions).not.toContain(0)
+      expect(groupPositions).toEqual([...groupPositions].sort((left, right) => left - right))
+
+      if (layout.label === 'Gamepad') {
+        const gamepad = page.getByLabel('Gamepad button layout')
+        const [primaryBounds, dpadBounds, directionBounds] = await Promise.all([
+          gamepad.locator('.binding-button-group-primary').boundingBox(),
+          gamepad.locator('.gamepad-dpad').boundingBox(),
+          gamepad.locator('.gamepad-direction').first().boundingBox(),
+        ])
+
+        expect(primaryBounds).not.toBeNull()
+        expect(dpadBounds).not.toBeNull()
+        expect(directionBounds).not.toBeNull()
+        expect(Math.abs((dpadBounds?.x ?? 0) - (primaryBounds?.x ?? 0))).toBeLessThanOrEqual(MAX_PIXEL_DELTA)
+        expect((dpadBounds?.width ?? 0) * 2).toBeLessThanOrEqual((primaryBounds?.width ?? 0) + MAX_PIXEL_DELTA)
+        expect(Math.abs((directionBounds?.width ?? 0) - (directionBounds?.height ?? 0))).toBeLessThanOrEqual(MAX_PIXEL_DELTA)
+      } else {
+        const layoutBounds = await page.locator('.binding-layout > div').boundingBox()
+        expect(layoutBounds).not.toBeNull()
+        nonGamepadLayoutHeights.push(layoutBounds?.height ?? 0)
+      }
+    }
+    expect(nonGamepadLayoutHeights).toEqual([nonGamepadLayoutHeights[0], nonGamepadLayoutHeights[0], nonGamepadLayoutHeights[0]])
+  })
+})
+
+test.describe('mobile Eddienput generator', () => {
+  test.use({ viewport: { width: 320, height: 800 } })
+
+  test('keeps expanded input controls within the viewport', async ({ page }) => {
+    await openSf6Generator(page)
+
+    await page.getByRole('button', { name: '+ Add input' }).click()
+    await expect(page.getByRole('region', { name: 'Action input builder' })).toBeVisible()
+    await expectNoHorizontalOverflow(page)
+
+    await page.getByRole('button', { name: 'Forward', exact: true }).click()
+    await page.getByLabel('LP action').selectOption('press')
+    await expectNoHorizontalOverflow(page)
+  })
 })
 
 test('edits generator controls without file actions', async ({ page }) => {

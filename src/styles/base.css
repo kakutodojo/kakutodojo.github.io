@@ -24,7 +24,7 @@
 
 body { margin: 0; min-width: 36rem; }
 
-button { font: inherit; }
+button, input, select, textarea { max-width: 100%; font: inherit; }
 
 .site-footer { padding: 1rem 2rem; color: var(--color-text-subtle); font-size: 0.8rem; text-align: center; }
 
@@ -40,6 +40,8 @@ button { font: inherit; }
   padding: 2rem;
   text-align: center;
 }
+
+.dojo > * { min-width: 0; max-width: 100%; }
 
 .eyebrow {
   margin: 0;

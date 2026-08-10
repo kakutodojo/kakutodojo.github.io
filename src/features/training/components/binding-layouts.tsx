@@ -3,6 +3,7 @@ import '../styles/leverless-binding-layout.css'
 import '../styles/wasd-binding-layout.css'
 import '../styles/stick-binding-layout.css'
 import '../styles/gamepad-binding-layout.css'
+import '../styles/binding-layout-mobile.css'
 
 export { BindingStyleContext, ControllerNotationContext } from './binding-context'
 export { ControllerBindingLayout } from './gamepad-binding-layout'

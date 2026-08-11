@@ -50,6 +50,10 @@ test('opens the Avatar Legends generator with Flow controls', async ({ page }) =
 
   await page.getByRole('button', { name: '+ Add input' }).click()
   await expect(page.getByLabel('Flow action')).toBeVisible()
+  const avatarActionRows = page.getByLabel('Available controller buttons').locator('.controller-button-row')
+  await expect(avatarActionRows).toHaveCount(2)
+  await expect(avatarActionRows.nth(0).getByRole('combobox')).toHaveCount(3)
+  await expect(avatarActionRows.nth(1).getByRole('combobox')).toHaveCount(1)
   await expect(page.getByLabel('Eddieinput playback')).toContainText('configs\\dojo-avatar-legends-standard.json')
 
   await page.getByRole('link', { name: 'Game settings' }).click()

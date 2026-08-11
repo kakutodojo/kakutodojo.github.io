@@ -27,6 +27,7 @@ describe('Avatar Legends input data', () => {
     const macros = getConfigMacros(STANDARD_CONFIG)
 
     expect(STANDARD_SCHEME.actions).toEqual(['A', 'B', 'C', 'Flow'])
+    expect(STANDARD_SCHEME.actionRows).toEqual([['A', 'B', 'C'], ['Flow']])
     expect(getBindingActions(STANDARD_SCHEME)).toEqual([
       { key: 'A', label: 'A', selectionLabel: 'A' },
       { key: 'B', label: 'B', selectionLabel: 'B' },

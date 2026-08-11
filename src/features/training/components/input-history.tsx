@@ -14,6 +14,7 @@ export type InputHistoryProps = {
   heading?: string
   showHeading?: boolean
   segments?: InputHistorySegment[]
+  validationError?: string
 }
 
 export type InputHistorySegment = { source: string; mixupLabel?: string }
@@ -36,25 +37,45 @@ function groupInputHistory(frames: InputFrame[], mixupLabels: Array<string | und
   }, [])
 }
 
-export function getInputHistoryEntries(source: string | undefined, segments: InputHistorySegment[] | undefined, scheme: InputScheme, macros: Record<string, string>) {
+function parseInputHistory(source: string | undefined, segments: InputHistorySegment[] | undefined, scheme: InputScheme, macros: Record<string, string>) {
   const inputSegments = segments ?? [{ source: source ?? '' }]
   const availableActions = getAvailableInputActions(scheme)
   const nonPhysicalActions = new Set([...SPECIAL_INPUT_ACTIONS, ...(scheme.specialActions ?? [])].map((action) => action.toUpperCase()))
-  const mixupLabels = inputSegments.flatMap((segment) => parseEddieinput(segment.source, availableActions, macros, scheme.directionNotation).map(() => segment.mixupLabel))
   const inputSource = inputSegments.map((segment) => segment.source).filter(Boolean).join('\n')
-  const frames = parseEddieinput(inputSource, availableActions, macros, scheme.directionNotation)
+  const parsedFrames = parseEddieinput(inputSource, availableActions, macros, scheme.directionNotation)
+  const mixupLabels = segments
+    ? inputSegments.flatMap((segment) => parseEddieinput(segment.source, availableActions, macros, scheme.directionNotation).map(() => segment.mixupLabel))
+    : parsedFrames.map(() => undefined)
+  const frames = parsedFrames
     .map((frame) => ({ ...frame, actions: frame.actions.filter((action) => !nonPhysicalActions.has(action)) }))
+
+  return { frames, mixupLabels }
+}
+
+export function getInputHistoryEntries(source: string | undefined, segments: InputHistorySegment[] | undefined, scheme: InputScheme, macros: Record<string, string>) {
+  const { frames, mixupLabels } = parseInputHistory(source, segments, scheme, macros)
   return groupInputHistory(frames, mixupLabels)
 }
 
-export const InputHistory = memo(function InputHistory({ gameId, source, scheme, macros, side, order, heading = 'Input history', showHeading = true, segments }: InputHistoryProps) {
-  let inputHistory: HighlightedInputHistoryEntry[] = []
-  let inputError: string | undefined
-
+export function getInputHistoryError(source: string | undefined, segments: InputHistorySegment[] | undefined, scheme: InputScheme, macros: Record<string, string>) {
   try {
-    inputHistory = getInputHistoryEntries(source, segments, scheme, macros)
+    parseInputHistory(source, segments, scheme, macros)
+    return undefined
   } catch (error) {
-    inputError = error instanceof Error ? error.message : 'The input could not be parsed.'
+    return error instanceof Error ? error.message : 'The input could not be parsed.'
+  }
+}
+
+export const InputHistory = memo(function InputHistory({ gameId, source, scheme, macros, side, order, heading = 'Input history', showHeading = true, segments, validationError }: InputHistoryProps) {
+  let inputHistory: HighlightedInputHistoryEntry[] = []
+  let inputError = validationError
+
+  if (!inputError) {
+    try {
+      inputHistory = getInputHistoryEntries(source, segments, scheme, macros)
+    } catch (error) {
+      inputError = error instanceof Error ? error.message : 'The input could not be parsed.'
+    }
   }
 
   const displayedInputHistory = order === INPUT_HISTORY_ORDER.topToBottom ? inputHistory : [...inputHistory].reverse()

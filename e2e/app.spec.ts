@@ -23,6 +23,14 @@ async function openSf6Generator(page: Page) {
   await expect(page.getByRole('heading', { name: 'Eddienput generator' })).toBeVisible()
 }
 
+async function openPlaybackFile(page: Page) {
+  const playbackFile = page.locator('.playback-file')
+  if (await playbackFile.getAttribute('open') === null) {
+    await playbackFile.locator('summary').click()
+  }
+  return page.getByLabel('Eddieinput playback')
+}
+
 test('opens the SF6 generator from the home page', async ({ page }) => {
   await page.goto('/')
 
@@ -33,7 +41,8 @@ test('opens the SF6 generator from the home page', async ({ page }) => {
   await page.getByRole('link', { name: /choose sf6/i }).click()
   await expect(page).toHaveURL(/\/training\/sf6\/?$/)
   await expect(page.getByRole('heading', { name: 'Eddienput generator' })).toBeVisible()
-  await expect(page.getByLabel('Eddieinput playback')).toBeVisible()
+  await expect(page.locator('.playback-file summary')).toBeVisible()
+  await expect(page.locator('.playback-file')).not.toHaveAttribute('open', '')
   await page.getByRole('link', { name: 'Change game' }).click()
   await expect(page.getByRole('heading', { name: 'Select your game' })).toBeVisible()
   await expect(page.getByRole('link', { name: /choose avatar legends/i })).toBeVisible()
@@ -54,7 +63,7 @@ test('opens the Avatar Legends generator with Flow controls', async ({ page }) =
   await expect(avatarActionRows).toHaveCount(2)
   await expect(avatarActionRows.nth(0).getByRole('combobox')).toHaveCount(3)
   await expect(avatarActionRows.nth(1).getByRole('combobox')).toHaveCount(1)
-  await expect(page.getByLabel('Eddieinput playback')).toContainText('configs\\dojo-avatar-legends-standard.json')
+  await expect(await openPlaybackFile(page)).toContainText('configs\\dojo-avatar-legends-standard.json')
 
   await page.getByRole('link', { name: 'Game settings' }).click()
   await expect(page.getByLabel('Control scheme')).toHaveCount(0)
@@ -105,7 +114,8 @@ test('renders the comprehensive SF6 Classic playback within the viewport', async
 
   await page.locator('input[type="file"]').setInputFiles('tests/fixtures/playbacks/sf6-classic-comprehensive.txt')
 
-  await expect(page.getByLabel('Eddieinput playback')).toContainText('# Loop with nested mixups')
+  await expect(await openPlaybackFile(page)).toContainText('# Loop with nested mixups')
+  await page.locator('.playback-config > .playback-history > summary').click()
   await expect(page.locator('.playback-history .mixup-options')).toHaveCount(4)
   for (const viewport of RESPONSIVE_VIEWPORTS) {
     await page.setViewportSize(viewport)
@@ -119,7 +129,8 @@ test('renders the comprehensive Avatar Legends playback within the viewport', as
 
   await page.locator('input[type="file"]').setInputFiles('tests/fixtures/playbacks/avatar-legends-comprehensive.txt')
 
-  await expect(page.getByLabel('Eddieinput playback')).toContainText('# Loop with nested mixups')
+  await expect(await openPlaybackFile(page)).toContainText('# Loop with nested mixups')
+  await page.locator('.playback-config > .playback-history > summary').click()
   await expect(page.locator('.playback-history .mixup-options')).toHaveCount(4)
   for (const viewport of RESPONSIVE_VIEWPORTS) {
     await page.setViewportSize(viewport)
@@ -221,9 +232,11 @@ test('edits generator controls without file actions', async ({ page }) => {
   await sequenceDescription.blur()
   await sequenceSource.fill('5 LP')
   await sequenceSource.blur()
-  await expect(page.getByLabel('Eddieinput playback')).toContainText('# Section note')
-  await expect(page.getByLabel('Eddieinput playback')).toContainText('5 LP')
+  const playbackFile = await openPlaybackFile(page)
+  await expect(playbackFile).toContainText('# Section note')
+  await expect(playbackFile).toContainText('5 LP')
   const inputHistory = page.locator('.collapsible-input-history').first()
+  await expect(inputHistory).toHaveAttribute('open', '')
   await inputHistory.locator('summary').click()
   await expect(inputHistory).not.toHaveAttribute('open', '')
   await inputHistory.locator('summary').click()
@@ -254,6 +267,7 @@ test('edits generator controls without file actions', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Mixup 1.1, option 3', exact: true })).toBeVisible()
   await page.locator('.sequence-weight input').first().fill(SEQUENCE_LOOP_COUNT)
   await expect(page.locator('.sequence-weight input').first()).toHaveValue(SEQUENCE_LOOP_COUNT)
+  await page.locator('.playback-config > .playback-history > summary').click()
   const secondMixupOption = page.locator('.mixup-options button').filter({ hasText: 'Option 2' }).first()
   await secondMixupOption.click()
   await expect(secondMixupOption).toHaveClass(/selected/)

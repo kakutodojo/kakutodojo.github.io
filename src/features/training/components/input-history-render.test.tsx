@@ -1,8 +1,11 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { INPUT_HISTORY_ORDER, PLAYER_SIDE } from '../constants'
-import { toSchemeId, type InputHistoryOrder, type InputScheme } from '../types'
+import { INPUT_HISTORY_ORDER, PLAYBACK_BLOCK_KIND, PLAYER_SIDE } from '../constants'
+import { toSchemeId, type InputHistoryOrder, type InputScheme, type InputSection } from '../types'
 import { getInputHistoryEntries, InputHistory } from './input-history'
+import { CollapsibleInputHistory } from './collapsible-input-history'
+import { MixupSelectionProvider } from './mixup-selection-context'
+import { PlaybackHistoryContent } from './playback-history-content'
 
 const SCHEME: InputScheme = {
   id: toSchemeId('test'),
@@ -52,6 +55,50 @@ describe('InputHistory rendering', () => {
   it('renders empty and invalid histories', () => {
     expect(renderHistory('')).toContain('Enter an input sequence to see its frames.')
     expect(renderHistory('UNKNOWN')).toContain('Unknown input “UNKNOWN”.')
+  })
+
+  it('marks a collapsed history invalid before rendering its contents', () => {
+    const markup = renderToStaticMarkup(<CollapsibleInputHistory
+      gameId="test"
+      source="UNKNOWN"
+      scheme={SCHEME}
+      macros={{}}
+      side={PLAYER_SIDE.playerOne}
+      order={INPUT_HISTORY_ORDER.topToBottom}
+    />)
+
+    expect(markup).toContain('input-history-invalid')
+  })
+
+  it('does not render aggregate mixup controls for invalid input', () => {
+    const sections: InputSection[] = [{
+      id: 1,
+      description: '',
+      loopCount: 1,
+      blocks: [{
+        kind: PLAYBACK_BLOCK_KIND.mixup,
+        id: 1,
+        description: '',
+        options: [
+          { id: 1, weight: 1, sequence: { id: 1, description: '', source: 'UNKNOWN', loops: 1 } },
+          { id: 2, weight: 1, sequence: { id: 2, description: '', source: 'LP', loops: 1 } },
+        ],
+      }],
+    }]
+    const markup = renderToStaticMarkup(<MixupSelectionProvider gameId="test"><PlaybackHistoryContent
+      gameId="test"
+      scheme={SCHEME}
+      sections={sections}
+      macros={{}}
+      side={PLAYER_SIDE.playerOne}
+      order={INPUT_HISTORY_ORDER.topToBottom}
+      sectionNumberOffset={0}
+      showSectionNumber
+    /></MixupSelectionProvider>)
+
+    expect(markup).toContain('Unknown input “UNKNOWN”.')
+    expect(markup).not.toContain('mixup-options')
+    expect(markup).not.toContain('path probability')
   })
 
   it('groups matching frames and supports reversed histories without headings', () => {

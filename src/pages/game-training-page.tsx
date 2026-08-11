@@ -21,9 +21,7 @@ function GameTrainingContent() {
     <PlaybackPanel
       playback={{
         configPath: state.configPath,
-        generatedPlayback: state.generatedPlayback,
         sections: state.sections,
-        playbackError: state.playbackError,
       }}
       context={{
         game,

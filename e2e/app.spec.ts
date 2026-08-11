@@ -172,13 +172,33 @@ test.describe('mobile Eddienput generator', () => {
   test('keeps expanded input controls within the viewport', async ({ page }) => {
     await openSf6Generator(page)
 
+    const [backLinkBounds, headerActionsBounds, gameEyebrowBounds, settingsBounds, eddienputBounds] = await Promise.all([
+      page.getByRole('link', { name: 'Change game' }).boundingBox(),
+      page.locator('.training-header-actions').boundingBox(),
+      page.locator('.training-header .eyebrow').boundingBox(),
+      page.getByRole('link', { name: 'Game settings' }).boundingBox(),
+      page.getByRole('link', { name: 'Eddienput ↗' }).boundingBox(),
+    ])
+    expect(backLinkBounds).not.toBeNull()
+    expect(headerActionsBounds).not.toBeNull()
+    expect(gameEyebrowBounds).not.toBeNull()
+    expect(settingsBounds).not.toBeNull()
+    expect(eddienputBounds).not.toBeNull()
+    expect((headerActionsBounds?.y ?? 0) + (headerActionsBounds?.height ?? 0)).toBeLessThanOrEqual(gameEyebrowBounds?.y ?? 0)
+    expect(Math.abs((settingsBounds?.height ?? 0) - (eddienputBounds?.height ?? 0))).toBeLessThanOrEqual(MAX_PIXEL_DELTA)
+    expect(Math.abs(((backLinkBounds?.y ?? 0) + (backLinkBounds?.height ?? 0) / 2) - ((eddienputBounds?.y ?? 0) + (eddienputBounds?.height ?? 0) / 2))).toBeLessThanOrEqual(MAX_PIXEL_DELTA)
+    await expect(page.locator('.game-settings-label')).toBeHidden()
+
     await page.getByRole('button', { name: '+ Add input' }).click()
     await expect(page.getByRole('region', { name: 'Action input builder' })).toBeVisible()
+    await expect.poll(() => page.evaluate('document.body.style.overflow')).toBe('hidden')
     await expectNoHorizontalOverflow(page)
 
     await page.getByRole('button', { name: 'Forward', exact: true }).click()
     await page.getByLabel('LP action').selectOption('press')
     await expectNoHorizontalOverflow(page)
+    await page.getByRole('button', { name: 'Close', exact: true }).click()
+    await expect.poll(() => page.evaluate('document.body.style.overflow')).toBe('')
   })
 })
 

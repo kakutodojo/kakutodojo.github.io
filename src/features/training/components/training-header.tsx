@@ -13,13 +13,13 @@ export function TrainingHeader({ game, settingsOnly }: TrainingHeaderProps) {
         {settingsOnly ? '← Back to training' : '← Change game'}
       </Link>
       <div className="training-header-actions">
-        <a className="eddienput-link" href="https://github.com/nirgoren/Eddienput" target="_blank" rel="noreferrer">About Eddienput ↗</a>
         {!settingsOnly && (
           <Link className="game-settings-link" to="/training/$gameId/settings" params={{ gameId: game.id }} aria-label="Game settings" title="Game settings">
             <span aria-hidden="true">⚙</span>
-            <span>Settings</span>
+            <span className="game-settings-label">Settings</span>
           </Link>
         )}
+        <a className="eddienput-link" href="https://github.com/nirgoren/Eddienput" target="_blank" rel="noreferrer">Eddienput ↗</a>
       </div>
       <p className="eyebrow">{game.name}</p>
       <h1>{settingsOnly ? 'Game settings' : 'Eddienput generator'}</h1>

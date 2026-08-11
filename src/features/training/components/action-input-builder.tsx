@@ -13,13 +13,17 @@ type ActionInputBuilderProps = {
   specialActions: string[]
   defaultPressLength: number
   onAdd: (input: string) => void
+  onClose: () => void
 }
 
-export const ActionInputBuilder = memo(function ActionInputBuilder({ actions, directionNotation, actionRows, actionClassPrefix, specialActions, defaultPressLength, onAdd }: ActionInputBuilderProps) {
+export const ActionInputBuilder = memo(function ActionInputBuilder({ actions, directionNotation, actionRows, actionClassPrefix, specialActions, defaultPressLength, onAdd, onClose }: ActionInputBuilderProps) {
   const draft = useInputDraft(actions, defaultPressLength, directionNotation)
 
   return <section className="action-input-builder" aria-label="Action input builder">
-    <strong>Add action input</strong>
+    <header className="action-input-builder-header">
+      <strong>Add action input</strong>
+      <button className="close-input-builder" type="button" onClick={onClose}>Close</button>
+    </header>
     <div className="virtual-controller">
       <DirectionControls directionNotation={directionNotation} selectedDirection={draft.selectedDirection} directionAction={draft.directionAction} onDirectionToggle={draft.toggleDirection} onDirectionActionChange={draft.setDirectionAction} />
       <ActionButtonGrid actions={actions} actionRows={actionRows} actionClassPrefix={actionClassPrefix} buttonActions={draft.buttonActions} onActionChange={draft.setButtonAction} />

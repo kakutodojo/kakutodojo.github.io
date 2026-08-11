@@ -28,6 +28,14 @@ export function SequenceInput({ source, onSourceChange }: {
   }, [isEditing, source])
 
   useEffect(() => {
+    if (!isInputBuilderOpen || !window.matchMedia('(max-width: 43rem)').matches) return
+
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = previousOverflow }
+  }, [isInputBuilderOpen])
+
+  useEffect(() => {
     if (!isEditing || draftSource === historySource) return
 
     const timeout = window.setTimeout(() => {
@@ -44,14 +52,12 @@ export function SequenceInput({ source, onSourceChange }: {
   }
 
   const appendInput = useCallback((input: string) => {
-    setDraftSource((currentSource) => {
-      const lastLine = currentSource.split('\n').at(-1) ?? ''
-      const separator = currentSource && lastLine.trim() ? ' ' : ''
-      const nextSource = `${currentSource}${separator}${input}`
-      onSourceChangeRef.current(nextSource)
-      return nextSource
-    })
-  }, [])
+    const lastLine = draftSource.split('\n').at(-1) ?? ''
+    const separator = draftSource && lastLine.trim() ? ' ' : ''
+    const nextSource = `${draftSource}${separator}${input}`
+    setDraftSource(nextSource)
+    onSourceChangeRef.current(nextSource)
+  }, [draftSource])
 
   const addInput = useCallback((input: string) => {
     appendInput(input)
@@ -65,16 +71,19 @@ export function SequenceInput({ source, onSourceChange }: {
       <button className="open-input-builder" type="button" aria-expanded={isInputBuilderOpen} onClick={() => setIsInputBuilderOpen((isOpen) => !isOpen)}>
         {isInputBuilderOpen ? 'Hide input controls' : '+ Add input'}
       </button>
-      {isInputBuilderOpen && <ActionInputBuilder
-        key={scheme.id}
-        actions={scheme.actions}
-        directionNotation={scheme.directionNotation}
-        actionRows={scheme.actionRows}
-        actionClassPrefix={`action-${gameId}-${scheme.styleId ?? scheme.id}`}
-        specialActions={specialActions}
-        defaultPressLength={defaultPressLength}
-        onAdd={addInput}
-      />}
+      {isInputBuilderOpen && <div className="input-builder-modal">
+        <ActionInputBuilder
+          key={scheme.id}
+          actions={scheme.actions}
+          directionNotation={scheme.directionNotation}
+          actionRows={scheme.actionRows}
+          actionClassPrefix={`action-${gameId}-${scheme.styleId ?? scheme.id}`}
+          specialActions={specialActions}
+          defaultPressLength={defaultPressLength}
+          onAdd={addInput}
+          onClose={() => setIsInputBuilderOpen(false)}
+        />
+      </div>}
       <CollapsibleInputHistory gameId={gameId} source={historySource} scheme={scheme} macros={macros} side={side} order={inputHistoryOrder} />
       <label>
         Eddieinput sequence

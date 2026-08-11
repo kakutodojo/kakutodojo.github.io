@@ -1,8 +1,8 @@
 .training-page { place-content: start; grid-template-columns: minmax(0, 1fr); padding-block: 4rem; }
 
-.training-header { display: grid; position: relative; justify-self: stretch; justify-items: center; gap: 1rem; text-align: center; }
+.training-header { display: grid; position: relative; grid-template-rows: 2.5rem auto; justify-self: stretch; justify-items: center; gap: 1rem; text-align: center; }
 
-.training-header .back-link { justify-self: start; }
+.training-header .back-link { align-self: center; justify-self: start; }
 
 .generator {
   display: grid;

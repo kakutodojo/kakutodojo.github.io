@@ -1,8 +1,10 @@
 import { memo, type ReactNode } from 'react'
 import { mirrorDirection, parseEddieinput, SIMULTANEOUS_INPUT_SEPARATOR, type InputFrame, type InputHistoryEntry } from '../../../lib/eddieinput'
+import { ACTION_STYLE_SURFACE, getActionStyleClass } from '../../../lib/action-style-class'
 import { INPUT_HISTORY_ORDER, PLAYER_SIDE, SPECIAL_INPUT_ACTIONS } from '../constants'
-import { getAvailableInputActions } from '../input-actions'
+import { getAvailableEddieinputActions } from '../input-actions'
 import type { InputHistoryOrder, InputScheme, PlayerSide } from '../types'
+import { getActionNotationLabels } from '../game-bindings'
 
 export type InputHistoryProps = {
   gameId: string
@@ -39,8 +41,8 @@ function groupInputHistory(frames: InputFrame[], mixupLabels: Array<string | und
 
 function parseInputHistory(source: string | undefined, segments: InputHistorySegment[] | undefined, scheme: InputScheme, macros: Record<string, string>) {
   const inputSegments = segments ?? [{ source: source ?? '' }]
-  const availableActions = getAvailableInputActions(scheme)
-  const nonPhysicalActions = new Set([...SPECIAL_INPUT_ACTIONS, ...(scheme.specialActions ?? [])].map((action) => action.toUpperCase()))
+  const availableActions = getAvailableEddieinputActions(scheme)
+  const nonPhysicalActions = new Set([...SPECIAL_INPUT_ACTIONS, ...(scheme.specialActions ?? [])])
   const inputSource = inputSegments.map((segment) => segment.source).filter(Boolean).join('\n')
   const parsedFrames = parseEddieinput(inputSource, availableActions, macros, scheme.directionNotation)
   const mixupLabels = segments
@@ -67,6 +69,7 @@ export function getInputHistoryError(source: string | undefined, segments: Input
 }
 
 export const InputHistory = memo(function InputHistory({ gameId, source, scheme, macros, side, order, heading = 'Input history', showHeading = true, segments, validationError }: InputHistoryProps) {
+  const actionLabels = getActionNotationLabels(scheme)
   let inputHistory: HighlightedInputHistoryEntry[] = []
   let inputError = validationError
 
@@ -95,7 +98,7 @@ export const InputHistory = memo(function InputHistory({ gameId, source, scheme,
           <span className="history-frames">{entry.frames}F</span>
           <span className="history-direction" aria-label={directionInput?.label ?? direction} title={directionInput?.label ?? direction}>{directionInput?.symbol ?? direction}</span>
           <span className="history-actions">
-            {entry.actions.length > 0 ? entry.actions.map((action, actionIndex) => <span className="action-wrap" key={`${action}-${actionIndex}`}><span className={`action action-${gameId}-${scheme.styleId ?? scheme.id}-${action.toLowerCase()}`}>{action}</span></span>) : '—'}
+            {entry.actions.length > 0 ? entry.actions.map((action, actionIndex) => <span className="action-wrap" key={`${action}-${actionIndex}`}><span className={`action ${getActionStyleClass(ACTION_STYLE_SURFACE.action, gameId, scheme.styleId ?? scheme.id, action)}`}>{actionLabels[action] ?? action}</span></span>) : '—'}
           </span>
         </li>
       })}

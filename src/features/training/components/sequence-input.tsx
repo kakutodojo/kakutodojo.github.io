@@ -4,6 +4,7 @@ import { ActionInputBuilder } from './action-input-builder'
 import { AutoResizeTextarea } from './auto-resize-textarea'
 import { CollapsibleInputHistory } from './collapsible-input-history'
 import { useTrainingInput } from './training-input-context'
+import { getActionNotationLabels } from '../game-bindings'
 
 const INPUT_HISTORY_UPDATE_DELAY_MS = 1000
 
@@ -65,6 +66,7 @@ export function SequenceInput({ source, onSourceChange }: {
   }, [appendInput])
 
   const specialActions = useMemo(() => [...SPECIAL_INPUT_ACTIONS, ...(scheme.specialActions ?? [])], [scheme.specialActions])
+  const actionLabels = useMemo(() => getActionNotationLabels(scheme), [scheme])
 
   return (
     <>
@@ -76,8 +78,9 @@ export function SequenceInput({ source, onSourceChange }: {
           key={scheme.id}
           actions={scheme.actions}
           directionNotation={scheme.directionNotation}
-          actionRows={scheme.actionRows}
-          actionClassPrefix={`action-${gameId}-${scheme.styleId ?? scheme.id}`}
+          gameId={gameId}
+          styleId={scheme.styleId ?? scheme.id}
+          actionLabels={actionLabels}
           specialActions={specialActions}
           defaultPressLength={defaultPressLength}
           onAdd={addInput}

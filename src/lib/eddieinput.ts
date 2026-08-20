@@ -9,11 +9,52 @@ export function mirrorDirection(direction: string, notation: DirectionNotation) 
   return notation.directions.find((item) => item.id === direction)?.mirror ?? direction
 }
 
-export function parseEddieinput(source: string, availableActions: string[], macros: Record<string, string>, notation: DirectionNotation): InputFrame[] {
+export type EddieinputAction = string | { id: string; notation: string }
+
+function getCanonicalActionId(action: EddieinputAction) {
+  if (typeof action !== 'string') return action.id
+  return action
+}
+
+function getActionNotation(action: EddieinputAction) {
+  if (typeof action !== 'string') return action.notation
+  return action
+}
+
+function getActionsByNotation(availableActions: EddieinputAction[]) {
+  const actionsByNotation = new Map<string, string>()
+  const definitionsByNotation = new Map<string, EddieinputAction>()
+
+  for (const action of availableActions) {
+    const notation = getActionNotation(action)
+    const existing = definitionsByNotation.get(notation)
+    if (existing !== undefined) {
+      throw new Error(`Duplicate Eddienput action notation “${notation}” for actions “${getCanonicalActionId(existing)}” and “${getCanonicalActionId(action)}”.`)
+    }
+    definitionsByNotation.set(notation, action)
+    actionsByNotation.set(notation, getCanonicalActionId(action))
+  }
+
+  return actionsByNotation
+}
+
+function getDirectionsByNotation(notation: DirectionNotation) {
+  const directionsByNotation = new Map<string, DirectionNotation['directions'][number]>()
+  for (const direction of notation.directions) {
+    if (directionsByNotation.has(direction.id)) {
+      throw new Error(`Duplicate Eddienput direction notation “${direction.id}”.`)
+    }
+    directionsByNotation.set(direction.id, direction)
+  }
+  return directionsByNotation
+}
+
+export function parseEddieinput(source: string, availableActions: EddieinputAction[], macros: Record<string, string>, notation: DirectionNotation): InputFrame[] {
   const heldActions = new Set<string>()
   let heldDirection = notation.neutral
   const frames: InputFrame[] = []
-  const allowedActions = new Set(availableActions.map((action) => action.toUpperCase()))
+  const actionsByNotation = getActionsByNotation(availableActions)
+  const directionsByNotation = getDirectionsByNotation(notation)
   const steps = expandMacroSteps(source, macros)
 
   for (const step of steps) {
@@ -31,10 +72,10 @@ export function parseEddieinput(source: string, availableActions: string[], macr
     let frameDirection = heldDirection
 
     for (const change of changes) {
-      const input = change.value.toUpperCase()
-      const direction = notation.directions.find((item) => item.id.toUpperCase() === input)
+      const direction = directionsByNotation.get(change.value)
+      const action = actionsByNotation.get(change.value)
 
-      if (!direction && !allowedActions.has(input)) {
+      if (!direction && !action) {
         throw new Error(`Unknown input “${change.value}”.`)
       }
 
@@ -54,16 +95,16 @@ export function parseEddieinput(source: string, availableActions: string[], macr
       }
 
       if (change.kind === INPUT_CHANGE_KIND.hold) {
-        heldActions.add(input)
-        actionStates.set(input, true)
+        heldActions.add(action!)
+        actionStates.set(action!, true)
       }
       if (change.kind === INPUT_CHANGE_KIND.release) {
-        heldActions.delete(input)
-        actionStates.set(input, false)
+        heldActions.delete(action!)
+        actionStates.set(action!, false)
       }
       if (change.kind === INPUT_CHANGE_KIND.tap) {
-        tappedActions.add(input)
-        actionStates.set(input, true)
+        tappedActions.add(action!)
+        actionStates.set(action!, true)
       }
     }
 

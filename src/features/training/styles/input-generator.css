@@ -31,11 +31,23 @@
 .close-input-builder { display: none; border: 1px solid var(--color-border); border-radius: 0.4rem; padding: 0.35rem 0.55rem; color: var(--color-text-muted); background: var(--color-surface-raised); cursor: pointer; font: inherit; font-weight: 700; }
 .virtual-controller { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 0.75rem; }
 .directional-controls, .controller-buttons { display: grid; align-content: start; gap: 0.5rem; }
-.directional-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.25rem; }
+.directional-pad { display: grid; width: 100%; max-width: 100%; aspect-ratio: 1; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.25rem; }
 .direction-button, .add-action-input, .open-input-builder { border: 1px solid var(--color-border); border-radius: 0.4rem; padding: 0.5rem; color: var(--color-text); background: var(--color-surface-raised); cursor: pointer; font: inherit; font-weight: 700; }
-.direction-button { aspect-ratio: 1; padding: 0; font-size: 1.25rem; }
+.direction-button { min-width: 0; aspect-ratio: 1; padding: 0; font-size: 1.25rem; }
 .direction-button.selected { border-color: var(--color-accent); color: var(--color-accent); }
-.controller-button-row { display: grid; grid-template-columns: repeat(4, 5.75rem); justify-content: start; gap: 0.5rem; }
+.controller-button-grid {
+  --controller-button-preferred-width: 5.75rem;
+  display: grid;
+  justify-self: center;
+  width: 100%;
+  max-width: 100%;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.controller-button-grid .input-action-button {
+  min-width: 0;
+  max-width: var(--controller-button-preferred-width);
+}
 .input-action-button { display: grid; gap: 0.25rem; padding: 0.4rem; border: 1px solid var(--color-border); border-radius: 0.4rem; background: var(--color-surface-raised); color: var(--color-text); font-size: 0.8rem; font-weight: 700; }
 .input-action-button > span { text-align: center; }
 .input-action-button select, .input-action-select select { border: 1px solid var(--color-border); border-radius: 0.4rem; padding: 0.3rem; color: var(--color-text); background: var(--color-background); font: inherit; }
@@ -73,11 +85,12 @@
   body { min-width: 320px; }
   .generator, .input-section, .sequence-panel, .mixup-panel { padding: 1rem; }
   .input-builder-modal { position: fixed; z-index: 10; inset: 0; display: grid; align-content: start; padding: 0.75rem; background: rgb(15 23 42 / 72%); touch-action: none; }
-  .input-builder-modal .action-input-builder { position: relative; max-height: calc(100vh - 1.5rem); max-height: calc(100dvh - 1.5rem); align-content: start; overflow-y: auto; contain: layout; box-shadow: 0 1rem 2rem rgb(0 0 0 / 45%); touch-action: pan-y; overscroll-behavior: contain; }
+  .input-builder-modal .action-input-builder { position: relative; box-sizing: border-box; max-height: calc(100vh - 1.5rem); max-height: calc(100dvh - 1.5rem); align-content: start; overflow-y: auto; contain: layout; padding-inline: 0.25rem; box-shadow: 0 1rem 2rem rgb(0 0 0 / 45%); touch-action: pan-y; overscroll-behavior: contain; }
   .close-input-builder { display: inline-flex; }
   .virtual-controller { grid-template-columns: 1fr; }
-  .controller-button-row { grid-template-columns: repeat(4, minmax(0, 1fr)); width: auto; gap: 0.25rem; }
-  .input-action-button { grid-template-columns: 1fr; gap: 0.2rem; padding: 0.25rem; font-size: 0.7rem; }
-  .input-action-button select { width: 100%; padding: 0.2rem; font-size: 0.7rem; }
+  .controller-button-grid { --controller-button-preferred-width: 5.9375rem; width: 100%; gap: 0.25rem; }
+  .input-action-button { grid-template-columns: 1fr; gap: 0.2rem; padding: 0.25rem 0.125rem; font-size: 0.75rem; }
+  .input-action-button select { width: 100%; min-width: 0; max-width: 100%; padding: 0.2rem 0.1rem; font-size: 0.75rem; }
+  .input-action-button select, .input-action-select select { min-height: 2.75rem; }
   .binding-row { gap: 0.25rem; }
 }

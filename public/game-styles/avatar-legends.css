@@ -7,3 +7,14 @@
 .action-avatar-legends-standard-b { color: #0f172a; background: #facc15; }
 .action-avatar-legends-standard-c { color: #0f172a; background: #f87171; }
 .action-avatar-legends-standard-flow { color: #0f172a; background: #67e8f9; }
+
+.action-controller-avatar-legends-standard .controller-button-grid {
+  justify-self: start;
+  max-width: calc(3 * var(--controller-button-preferred-width) + 2 * 0.5rem);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+@media (max-width: 43rem) {
+  .action-controller-avatar-legends-standard .controller-button-grid { gap: 0.25rem; }
+}

@@ -1,3 +1,7 @@
+import { normalizeActionStyleSuffix } from './action-style-normalization.js'
+
+const CONFIGURABLE_MACRO_KINDS = new Set(['macro', 'actionOverride'])
+
 function fail(source, path, message) {
   throw new Error(`Invalid game data in ${source}: ${path} ${message}.`)
 }
@@ -28,7 +32,7 @@ function validateDirectionNotation(value, source, path) {
     requireString(direction, 'label', source, directionPath)
     requireString(direction, 'symbol', source, directionPath)
     requireString(direction, 'mirror', source, directionPath)
-    if (directionIds.has(direction.id)) fail(source, `${directionPath}.id`, 'must be unique')
+    if (directionIds.has(direction.id)) fail(source, `${directionPath}.id`, `must be unique within this input scheme (${direction.id})`)
     directionIds.add(direction.id)
   }
 
@@ -40,14 +44,37 @@ function validateDirectionNotation(value, source, path) {
 
 function validateBindableActions(value, source, path) {
   if (!Array.isArray(value)) fail(source, path, 'must be an array')
+  const actionIdsByStyleKey = new Map()
+  const bindingLabels = new Set()
+  const notations = new Set()
   for (const [index, action] of value.entries()) {
-    if (typeof action === 'string') continue
     const actionPath = `${path}[${index}]`
-    const actionRecord = getRecord(action, source, actionPath)
-    requireString(actionRecord, 'id', source, actionPath)
-    requireString(actionRecord, 'label', source, actionPath)
-    if (actionRecord.bindingLabel !== undefined) requireString(actionRecord, 'bindingLabel', source, actionPath)
-    if (actionRecord.fallbackMacros !== undefined) validateStringArray(actionRecord.fallbackMacros, source, `${actionPath}.fallbackMacros`)
+    let actionId
+    let bindingLabel
+    let notation
+    if (typeof action === 'string') {
+      actionId = action
+      bindingLabel = action
+      notation = action
+    } else {
+      const actionRecord = getRecord(action, source, actionPath)
+      requireString(actionRecord, 'id', source, actionPath)
+      requireString(actionRecord, 'label', source, actionPath)
+      if (actionRecord.bindingLabel !== undefined) requireString(actionRecord, 'bindingLabel', source, actionPath)
+      if (actionRecord.notation !== undefined) requireString(actionRecord, 'notation', source, actionPath)
+      if (actionRecord.fallbackMacros !== undefined) validateStringArray(actionRecord.fallbackMacros, source, `${actionPath}.fallbackMacros`)
+      actionId = actionRecord.id
+      bindingLabel = actionRecord.bindingLabel ?? actionRecord.label
+      notation = actionRecord.notation ?? actionRecord.id
+    }
+    const actionStyleKey = normalizeActionStyleSuffix(actionId)
+    const existingActionId = actionIdsByStyleKey.get(actionStyleKey)
+    if (existingActionId !== undefined) fail(source, actionPath, `must have a unique action ID under action-style normalization within this input scheme (${actionId} collides with ${existingActionId})`)
+    actionIdsByStyleKey.set(actionStyleKey, actionId)
+    if (bindingLabels.has(bindingLabel)) fail(source, actionPath, `must have a unique effective binding label (${bindingLabel})`)
+    bindingLabels.add(bindingLabel)
+    if (notations.has(notation)) fail(source, actionPath, `must have unique exact effective notation (${notation})`)
+    notations.add(notation)
   }
 }
 
@@ -62,20 +89,50 @@ function validateDefaultBindings(value, source, path) {
   }
 }
 
+function validateConfigurableMacros(value, source, path) {
+  if (!Array.isArray(value)) fail(source, path, 'must be an array')
+  const macroIds = new Set()
+  for (const [macroIndex, macroValue] of value.entries()) {
+    const macroPath = `${path}[${macroIndex}]`
+    const macro = getRecord(macroValue, source, macroPath)
+    requireString(macro, 'id', source, macroPath)
+    if (macro.label !== undefined) requireString(macro, 'label', source, macroPath)
+    if (macro.kind !== undefined && !CONFIGURABLE_MACRO_KINDS.has(macro.kind)) fail(source, `${macroPath}.kind`, 'must be macro or actionOverride')
+    if (macroIds.has(macro.id)) fail(source, `${macroPath}.id`, 'must be unique')
+    macroIds.add(macro.id)
+    if (!Array.isArray(macro.options) || macro.options.length === 0) fail(source, `${macroPath}.options`, 'must be a non-empty array')
+    const optionIds = new Set()
+    for (const [optionIndex, optionValue] of macro.options.entries()) {
+      const optionPath = `${macroPath}.options[${optionIndex}]`
+      const option = getRecord(optionValue, source, optionPath)
+      requireString(option, 'id', source, optionPath)
+      if (option.label !== undefined) requireString(option, 'label', source, optionPath)
+      validateStringArray(option.actions, source, `${optionPath}.actions`)
+      if (option.actions.length === 0) fail(source, `${optionPath}.actions`, 'must be non-empty')
+      if (optionIds.has(option.id)) fail(source, `${optionPath}.id`, 'must be unique')
+      optionIds.add(option.id)
+    }
+  }
+}
+
 function validateInputScheme(value, source, path) {
   const scheme = getRecord(value, source, path)
   requireString(scheme, 'id', source, path)
   requireString(scheme, 'name', source, path)
   validateStringArray(scheme.actions, source, `${path}.actions`)
+  const actionIdsByStyleKey = new Map()
+  for (const [index, actionId] of scheme.actions.entries()) {
+    const actionStyleKey = normalizeActionStyleSuffix(actionId)
+    const existingActionId = actionIdsByStyleKey.get(actionStyleKey)
+    if (existingActionId !== undefined) fail(source, `${path}.actions[${index}]`, `must be unique under action-style normalization within this input scheme (${actionId} collides with ${existingActionId})`)
+    actionIdsByStyleKey.set(actionStyleKey, actionId)
+  }
   validateBindableActions(scheme.bindableActions, source, `${path}.bindableActions`)
   validateDirectionNotation(scheme.directionNotation, source, `${path}.directionNotation`)
   if (scheme.defaultBindings === undefined) fail(source, `${path}.defaultBindings`, 'must be an object')
   validateDefaultBindings(scheme.defaultBindings, source, `${path}.defaultBindings`)
   if (scheme.specialActions !== undefined) validateStringArray(scheme.specialActions, source, `${path}.specialActions`)
-  if (scheme.actionRows !== undefined) {
-    if (!Array.isArray(scheme.actionRows)) fail(source, `${path}.actionRows`, 'must be an array')
-    for (const [index, row] of scheme.actionRows.entries()) validateStringArray(row, source, `${path}.actionRows[${index}]`)
-  }
+  if (scheme.configurableMacros !== undefined) validateConfigurableMacros(scheme.configurableMacros, source, `${path}.configurableMacros`)
 }
 
 export function validateGameData(value, source = 'game data') {

@@ -83,11 +83,70 @@ describe('parseEddieinput macros', () => {
   })
 
   it('uses the game-provided directional notation and neutral input', () => {
-    expect(parseEddieinput('df LP W1', ['LP'], {}, DFBU_NOTATION)).toEqual([
+    expect(parseEddieinput('d df LP W1', ['LP'], {}, DFBU_NOTATION)).toEqual([
+      { direction: 'd', actions: [] },
       { direction: 'df', actions: [] },
       { direction: 'n', actions: ['LP'] },
       { direction: 'n', actions: [] },
     ])
+    expect(() => parseEddieinput('D', [], {}, DFBU_NOTATION)).toThrow('Unknown input “D”.')
+    expect(() => parseEddieinput('DF', [], {}, DFBU_NOTATION)).toThrow('Unknown input “DF”.')
+  })
+
+  it('preserves canonical action IDs and exact notation case', () => {
+    expect(parseEddieinput('l Flow [qa] W1 ]qa[', ['l', 'Flow', 'qa'], {}, NUMPAD_NOTATION)).toEqual([
+      { direction: '5', actions: ['l'] },
+      { direction: '5', actions: ['Flow'] },
+      { direction: '5', actions: ['qa'] },
+      { direction: '5', actions: ['qa'] },
+      { direction: '5', actions: [] },
+    ])
+    for (const input of ['L', 'flow', 'FLOW', 'QA']) {
+      expect(() => parseEddieinput(input, ['l', 'Flow', 'qa'], {}, NUMPAD_NOTATION)).toThrow(`Unknown input “${input}”.`)
+    }
+  })
+
+  it('maps explicit notation back to canonical internal action IDs', () => {
+    expect(parseEddieinput('L [QA] W1 ]QA[', [
+      { id: 'light', notation: 'L' },
+      { id: 'quick-assemble', notation: 'QA' },
+    ], {}, NUMPAD_NOTATION)).toEqual([
+      { direction: '5', actions: ['light'] },
+      { direction: '5', actions: ['quick-assemble'] },
+      { direction: '5', actions: ['quick-assemble'] },
+      { direction: '5', actions: [] },
+    ])
+  })
+
+  it('rejects duplicate exact action notations before parsing', () => {
+    expect(() => parseEddieinput('LP', ['LP', { id: 'light-punch', notation: 'LP' }], {}, NUMPAD_NOTATION)).toThrow(
+      'Duplicate Eddienput action notation “LP” for actions “LP” and “light-punch”.',
+    )
+  })
+
+  it('allows case-distinct action and direction notation', () => {
+    expect(parseEddieinput('LP lp', ['LP', 'lp'], {}, NUMPAD_NOTATION)).toEqual([
+      { direction: '5', actions: ['LP'] },
+      { direction: '5', actions: ['lp'] },
+    ])
+    const notation = { ...DFBU_NOTATION, directions: [...DFBU_NOTATION.directions, { id: 'D', label: 'Alternate down', symbol: 'D', mirror: 'D' }] }
+    expect(parseEddieinput('d D', [], {}, notation)).toEqual([
+      { direction: 'd', actions: [] },
+      { direction: 'D', actions: [] },
+    ])
+  })
+
+  it('rejects duplicate exact direction notation before lookup', () => {
+    const notation = { ...DFBU_NOTATION, directions: [...DFBU_NOTATION.directions, { id: 'd', label: 'Duplicate down', symbol: '↓', mirror: 'd' }] }
+    expect(() => parseEddieinput('d', [], {}, notation)).toThrow('Duplicate Eddienput direction notation “d”.')
+  })
+
+  it('matches macro names and expanded tokens exactly', () => {
+    expect(parseEddieinput('Alias alias', ['Flow', 'flow'], { Alias: 'Flow', alias: 'flow' }, NUMPAD_NOTATION)).toEqual([
+      { direction: '5', actions: ['Flow'] },
+      { direction: '5', actions: ['flow'] },
+    ])
+    expect(() => parseEddieinput('ALIAS', ['Flow'], { Alias: 'Flow' }, NUMPAD_NOTATION)).toThrow('Unknown input “ALIAS”.')
   })
 
   it('uses the last simultaneous directional input and mirrors game-defined directions', () => {

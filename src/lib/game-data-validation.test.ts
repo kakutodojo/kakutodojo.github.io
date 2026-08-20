@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { parse } from 'yaml'
 import { validateCharacterData, validateGameData, validateGameListData } from './game-data-validation.js'
+
+const EXISTING_GAME_FILES = import.meta.glob('../../data/games/*/game.yaml', { eager: true, import: 'default', query: '?raw' }) as Record<string, string>
 
 const VALID_GAME = {
   id: 'test-game',
@@ -44,11 +47,102 @@ describe('game data validation', () => {
     expect(() => validateGameData(game, 'test-game.yaml')).toThrow('game.inputSchemes[0].directionNotation.directions[1].mirror must reference a direction ID')
   })
 
+  it('allows case-distinct direction IDs and rejects exact duplicates', () => {
+    const game = structuredClone(VALID_GAME)
+    game.inputSchemes[0]!.directionNotation.directions.push({ id: 'F', label: 'Displayed Forward', symbol: '⇢', mirror: 'b' })
+    expect(() => validateGameData(game, 'test-game.yaml')).not.toThrow()
+
+    game.inputSchemes[0]!.directionNotation.directions.push({ id: 'f', label: 'Duplicate Forward', symbol: '→', mirror: 'b' })
+
+    expect(() => validateGameData(game, 'test-game.yaml')).toThrow(
+      'directionNotation.directions[4].id must be unique within this input scheme (f)',
+    )
+  })
+
   it('rejects incomplete bindable action records', () => {
     expect(() => validateGameData({
       ...VALID_GAME,
       inputSchemes: [{ ...VALID_GAME.inputSchemes[0], bindableActions: [{ id: 'P' }] }],
     }, 'test-game.yaml')).toThrow('game.inputSchemes[0].bindableActions[0].label must be a non-empty string')
+  })
+
+  it('requires unique effective binding labels while allowing disambiguated descriptive labels', () => {
+    const disambiguated = {
+      ...VALID_GAME,
+      inputSchemes: [{
+        ...VALID_GAME.inputSchemes[0],
+        bindableActions: [
+          { id: 'TAG', label: 'Team action', bindingLabel: 'Tag' },
+          { id: 'THROW', label: 'Team action', bindingLabel: 'Throw' },
+        ],
+      }],
+    }
+    const duplicate = {
+      ...VALID_GAME,
+      inputSchemes: [{
+        ...VALID_GAME.inputSchemes[0],
+        bindableActions: ['T', { id: 'THROW', label: 'M+H (Throw)', bindingLabel: 'T' }],
+      }],
+    }
+
+    expect(() => validateGameData(disambiguated, 'test-game.yaml')).not.toThrow()
+    expect(() => validateGameData(duplicate, 'test-game.yaml')).toThrow('game.inputSchemes[0].bindableActions[1] must have a unique effective binding label (T)')
+  })
+
+  it('rejects duplicate bindable action IDs', () => {
+    const scheme = {
+      ...VALID_GAME.inputSchemes[0],
+      bindableActions: ['P', { id: 'P', label: 'Punch', bindingLabel: 'Punch' }],
+    }
+
+    expect(() => validateGameData({ ...VALID_GAME, inputSchemes: [scheme] }, 'test-game.yaml')).toThrow('game.inputSchemes[0].bindableActions[1] must have a unique action ID under action-style normalization within this input scheme (P collides with P)')
+  })
+
+  it('rejects case-only action ID collisions within an input scheme', () => {
+    const scheme = {
+      ...VALID_GAME.inputSchemes[0],
+      bindableActions: [
+        { id: 'QA', label: 'Quick Assemble' },
+        { id: 'qa', label: 'Quick Assist' },
+      ],
+    }
+
+    expect(() => validateGameData({ ...VALID_GAME, inputSchemes: [scheme] }, 'test-game.yaml')).toThrow(
+      'game.inputSchemes[0].bindableActions[1] must have a unique action ID under action-style normalization within this input scheme (qa collides with QA)',
+    )
+  })
+
+  it('does not normalize presentation labels when checking IDs', () => {
+    const scheme = {
+      ...VALID_GAME.inputSchemes[0],
+      actions: ['P', 'K'],
+      bindableActions: [
+        { id: 'P', label: 'Attack', bindingLabel: 'Punch' },
+        { id: 'K', label: 'attack', bindingLabel: 'Kick' },
+      ],
+    }
+
+    expect(() => validateGameData({ ...VALID_GAME, inputSchemes: [scheme] }, 'test-game.yaml')).not.toThrow()
+  })
+
+  it('validates optional notation with exact, case-sensitive uniqueness', () => {
+    const validScheme = {
+      ...VALID_GAME.inputSchemes[0],
+      actions: ['light'],
+      bindableActions: [{ id: 'light', label: 'Light attack', bindingLabel: 'Lt', notation: 'L' }],
+    }
+    const caseDistinctScheme = {
+      ...VALID_GAME.inputSchemes[0],
+      bindableActions: ['L', { id: 'light', label: 'Light attack', notation: 'l' }],
+    }
+    const duplicateScheme = {
+      ...VALID_GAME.inputSchemes[0],
+      bindableActions: ['L', { id: 'light', label: 'Light attack', notation: 'L' }],
+    }
+
+    expect(() => validateGameData({ ...VALID_GAME, inputSchemes: [validScheme] }, 'test-game.yaml')).not.toThrow()
+    expect(() => validateGameData({ ...VALID_GAME, inputSchemes: [caseDistinctScheme] }, 'test-game.yaml')).not.toThrow()
+    expect(() => validateGameData({ ...VALID_GAME, inputSchemes: [duplicateScheme] }, 'test-game.yaml')).toThrow('must have unique exact effective notation (L)')
   })
 
   it('requires default bindings for every input scheme', () => {
@@ -67,15 +161,29 @@ describe('game data validation', () => {
     expect(() => validateGameData(game, 'test-game.yaml')).not.toThrow()
   })
 
-  it('validates optional scheme action rows and game lists', () => {
+  it('validates optional special actions and game lists', () => {
     const game = {
       ...VALID_GAME,
-      inputSchemes: [{ ...VALID_GAME.inputSchemes[0], specialActions: ['FN'], actionRows: [['P']] }],
+      inputSchemes: [{ ...VALID_GAME.inputSchemes[0], specialActions: ['FN'] }],
     }
 
     expect(validateGameListData([game], 'games.json')).toEqual([game])
-    expect(() => validateGameData({ ...game, inputSchemes: [{ ...game.inputSchemes[0], actionRows: [['P', 1]] }] }, 'test-game.yaml')).toThrow('game.inputSchemes[0].actionRows[0] must be an array of strings')
+    expect(() => validateGameData({ ...game, inputSchemes: [{ ...game.inputSchemes[0], specialActions: ['FN', 1] }] }, 'test-game.yaml')).toThrow('game.inputSchemes[0].specialActions must be an array of strings')
     expect(() => validateGameListData({}, 'games.json')).toThrow('games must be an array')
+  })
+
+  it('accepts all existing game YAML', () => {
+    for (const [source, contents] of Object.entries(EXISTING_GAME_FILES)) {
+      expect(() => validateGameData(parse(contents), source), source).not.toThrow()
+    }
+  })
+
+  it('validates configurable macro metadata', () => {
+    const scheme = { ...VALID_GAME.inputSchemes[0], configurableMacros: [{ id: 'QA', label: 'QA behavior', kind: 'actionOverride', options: [{ id: 'independent', label: 'Independent QA', actions: ['QA'] }] }] }
+
+    expect(() => validateGameData({ ...VALID_GAME, inputSchemes: [scheme] }, 'test-game.yaml')).not.toThrow()
+    expect(() => validateGameData({ ...VALID_GAME, inputSchemes: [{ ...scheme, configurableMacros: [{ ...scheme.configurableMacros[0], kind: 'invalid' }] }] }, 'test-game.yaml')).toThrow('game.inputSchemes[0].configurableMacros[0].kind must be macro or actionOverride')
+    expect(() => validateGameData({ ...VALID_GAME, inputSchemes: [{ ...scheme, configurableMacros: [{ ...scheme.configurableMacros[0], options: [] }] }] }, 'test-game.yaml')).toThrow('game.inputSchemes[0].configurableMacros[0].options must be a non-empty array')
   })
 
   it('validates layout-specific default bindings', () => {

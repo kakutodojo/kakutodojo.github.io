@@ -66,7 +66,7 @@ export function BindingSettings({ game, scheme, actions, bindings, layout, notat
         </div>
       </div>
       <ControllerNotationContext.Provider value={notation}>
-        <BindingStyleContext.Provider value={`${game.id}-${scheme.styleId ?? scheme.id}`}>
+        <BindingStyleContext.Provider value={{ gameId: game.id, styleId: scheme.styleId ?? scheme.id }}>
           <div className={`binding-layout binding-layout-${layout}`} aria-label={`${layout} button layout`}>
             <BindingLayoutComponent actions={actions} bindings={bindings} onChange={onBindingChange} />
           </div>

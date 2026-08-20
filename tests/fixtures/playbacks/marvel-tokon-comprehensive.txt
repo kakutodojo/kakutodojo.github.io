@@ -1,0 +1,53 @@
+configs\dojo-marvel-tokon-standard.json
+# Root sequence
+# Directions, actions, aliases, and special actions
+1 2 3 4 5 6 7 8 9
+L+M+H+A+QD+T+U+QS+QA+START+BEEP
+[4]+[L] W2 6+]L[
+[5] ]5[ 5
+Assemble [Assemble] ]Assemble[
+Tag [Tag] ]Tag[
+Unique [Unique] ]Unique[
+QuickDash QD [QuickDash] ]QuickDash[ [QD] ]QD[
+QuickSkill Skill [QuickSkill] ]QuickSkill[ [Skill] ]Skill[
+Dash L+M [Dash] ]Dash[ [L+M] ]L+M[
+Throw M+H TH [Throw] ]Throw[ [TH] ]TH[
+L+A [L+A] ]L+A[
+CLEAR
+
+# Loop with nested mixups
+loop 2
+  # Before mixups
+  2 3 6+TH W3
+  # Team mixup
+  startmix
+  # Core and dedicated controls
+  option 3
+    L M H A
+    QD T U QS QA
+  option 2
+    # Universal actions
+    Dash W1 Throw
+  option 1
+    # Hold and release macros
+    [L]+[A]+[Unique] W1 ]L[+]A[+]Unique[
+  endmix
+  # Mixup with a looped option
+  startmix
+  # Repeated option
+  option 2
+    loop 3
+      [QuickDash] W2 ]QuickDash[
+    endloop
+  # Special actions
+  option 1
+    5+START+BEEP W1 L+A
+  endmix
+  # After mixups
+  [Throw]+[QuickSkill] W1 ]Throw[+]QuickSkill[
+endloop
+
+# Final sequence
+2 3 6 L W1 5+]L[+]M[+]H[+]A[+]QD[+]T[+]U[+]QS[+]QA[
+
+# Empty trailing sequence

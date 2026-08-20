@@ -110,4 +110,24 @@ describe('InputHistory rendering', () => {
     expect(markup).not.toContain('<h3>')
     expect(markup.indexOf('>LP<')).toBeLessThan(markup.indexOf('>—<'))
   })
+
+  it('renders action notation rather than the binding UI label', () => {
+    const scheme: InputScheme = {
+      ...SCHEME,
+      actions: ['light'],
+      bindableActions: [{ id: 'light', label: 'Light attack', bindingLabel: 'Lt', notation: 'L' }],
+    }
+    const markup = renderToStaticMarkup(<InputHistory
+      gameId="test"
+      source="L"
+      scheme={scheme}
+      macros={{}}
+      side={PLAYER_SIDE.playerOne}
+      order={INPUT_HISTORY_ORDER.topToBottom}
+    />)
+
+    expect(markup).toContain('>L<')
+    expect(markup).not.toContain('>Lt<')
+    expect(markup).toContain('action-test-test-light')
+  })
 })

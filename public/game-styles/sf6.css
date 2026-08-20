@@ -25,3 +25,20 @@
 .action-sf6-m-di { color: #0f172a; background: #fb923c; }
 .action-sf6-m-dp { color: #0f172a; background: #67e8f9; }
 .action-sf6-m-th { color: #0f172a; background: #f9a8d4; }
+
+.action-controller-sf6-c .controller-button-grid {
+  justify-self: start;
+  max-width: calc(3 * var(--controller-button-preferred-width) + 2 * 0.5rem);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.action-controller-sf6-m .controller-button-grid {
+  max-width: calc(4 * var(--controller-button-preferred-width) + 3 * 0.5rem);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+@media (max-width: 43rem) {
+  :is(.action-controller-sf6-c, .action-controller-sf6-m) .controller-button-grid { gap: 0.25rem; }
+}

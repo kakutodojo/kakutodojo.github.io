@@ -2,6 +2,7 @@ import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parse } from 'yaml'
+import { getDefaultEddienputConfig } from '../src/lib/eddieinput-config-generation.js'
 import { validateCharacterData, validateGameData } from '../src/lib/game-data-validation.js'
 import { validateEddienputConfig } from './validate-eddienput-config.mjs'
 
@@ -12,11 +13,6 @@ const dataVersion = process.env.GITHUB_SHA ?? process.env.GAME_DATA_VERSION ?? '
 const versionedOutputDirectory = path.join(outputDirectory, dataVersion)
 const configDirectory = path.join(rootDirectory, 'public', 'configs')
 const games = []
-
-function getDefaultEddienputConfig(config, scheme) {
-  const defaultSymbols = Object.fromEntries(Object.entries(scheme.defaultBindings.default).map(([buttonId, action]) => [action, buttonId]))
-  return { ...config, Symbols: { ...defaultSymbols, ...config.Symbols } }
-}
 
 async function writeGameConfigs(game, sourcePath) {
   await Promise.all(Object.entries(game.configs ?? {}).map(async ([configName, config]) => {

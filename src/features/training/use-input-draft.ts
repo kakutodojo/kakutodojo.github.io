@@ -13,7 +13,7 @@ function getInputChange(input: string, action: ButtonInputAction) {
   return INPUT_CHANGE_BY_ACTION[action](input)
 }
 
-export function useInputDraft(actions: string[], defaultPressLength: number, directionNotation: DirectionNotation) {
+export function useInputDraft(actions: string[], defaultPressLength: number, directionNotation: DirectionNotation, actionLabels: Record<string, string> = {}) {
   const [selectedDirection, setSelectedDirection] = useState<string>()
   const [directionAction, setDirectionAction] = useState<ButtonInputAction>(BUTTON_INPUT_ACTION.press)
   const [buttonActions, setButtonActions] = useState<Partial<Record<string, ButtonInputAction>>>({})
@@ -48,7 +48,7 @@ export function useInputDraft(actions: string[], defaultPressLength: number, dir
     }
     const buttonInputs = actions.flatMap((button) => {
       const action = buttonActions[button]
-      return action ? [getInputChange(button, action)] : []
+      return action ? [getInputChange(actionLabels[button] ?? button, action)] : []
     })
     const input = [directionInput, ...buttonInputs].filter(Boolean).join(SIMULTANEOUS_INPUT_SEPARATOR)
     return Array.from({ length: defaultPressLength }, () => input).join(' ')

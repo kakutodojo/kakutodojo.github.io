@@ -1,0 +1,41 @@
+.binding-action-marvel-tokon-standard-l { --binding-color: #e879f9; }
+.binding-action-marvel-tokon-standard-m { --binding-color: #2dd4bf; }
+.binding-action-marvel-tokon-standard-h { --binding-color: #f87171; }
+.binding-action-marvel-tokon-standard-a { --binding-color: #38bdf8; }
+.binding-action-marvel-tokon-standard-qd { --binding-color: #c084fc; }
+.binding-action-marvel-tokon-standard-t { --binding-color: #4ade80; }
+.binding-action-marvel-tokon-standard-u { --binding-color: #fb923c; }
+.binding-action-marvel-tokon-standard-qs { --binding-color: #fde047; }
+.binding-action-marvel-tokon-standard-qa { --binding-color: #67e8f9; }
+
+.action-marvel-tokon-standard-l { color: #0f172a; background: #e879f9; }
+.action-marvel-tokon-standard-m { color: #0f172a; background: #2dd4bf; }
+.action-marvel-tokon-standard-h { color: #0f172a; background: #f87171; }
+.action-marvel-tokon-standard-a { color: #0f172a; background: #38bdf8; }
+.action-marvel-tokon-standard-qd { color: #0f172a; background: #c084fc; }
+.action-marvel-tokon-standard-t { color: #0f172a; background: #4ade80; }
+.action-marvel-tokon-standard-u { color: #0f172a; background: #fb923c; }
+.action-marvel-tokon-standard-qs { color: #0f172a; background: #fde047; }
+.action-marvel-tokon-standard-qa { color: #0f172a; background: #67e8f9; }
+
+.action-controller-marvel-tokon-standard .controller-button-grid {
+  max-width: calc(4 * var(--controller-button-preferred-width) + 3 * 0.5rem);
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  column-gap: 0.25rem;
+  row-gap: 0.5rem;
+}
+
+.action-controller-marvel-tokon-standard .input-action-button { grid-column: span 2; }
+.action-controller-marvel-tokon-standard .action-marvel-tokon-standard-qa { display: none; }
+.action-controller-marvel-tokon-standard .action-marvel-tokon-standard-t { grid-column: 1 / span 2; grid-row: 1; }
+.action-controller-marvel-tokon-standard .action-marvel-tokon-standard-m { grid-column: 4 / span 2; grid-row: 1; }
+.action-controller-marvel-tokon-standard .action-marvel-tokon-standard-qs { grid-column: 7 / span 2; grid-row: 1; }
+.action-controller-marvel-tokon-standard .action-marvel-tokon-standard-qd { grid-column: 1 / span 2; grid-row: 2; }
+.action-controller-marvel-tokon-standard .action-marvel-tokon-standard-l { grid-column: 3 / span 2; grid-row: 2; }
+.action-controller-marvel-tokon-standard .action-marvel-tokon-standard-h { grid-column: 5 / span 2; grid-row: 2; }
+.action-controller-marvel-tokon-standard .action-marvel-tokon-standard-u { grid-column: 7 / span 2; grid-row: 2; }
+.action-controller-marvel-tokon-standard .action-marvel-tokon-standard-a { grid-column: 4 / span 2; grid-row: 3; }
+
+@media (max-width: 43rem) {
+  .action-controller-marvel-tokon-standard .controller-button-grid { row-gap: 0.25rem; }
+}

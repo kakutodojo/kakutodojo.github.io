@@ -1,0 +1,146 @@
+id: marvel-tokon
+order: 3
+state: enabled
+name: "MARVEL Tōkon: Fighting Souls"
+shortName: MARVEL Tōkon
+description: "Build an Eddienput sequence for MARVEL Tōkon: Fighting Souls."
+inputSchemes:
+  - id: standard
+    name: Standard
+    directionNotation:
+      neutral: "5"
+      directions:
+        - { id: "7", label: Up-back, symbol: "↖", mirror: "9" }
+        - { id: "8", label: Up, symbol: "↑", mirror: "8" }
+        - { id: "9", label: Up-forward, symbol: "↗", mirror: "7" }
+        - { id: "4", label: Back, symbol: "←", mirror: "6" }
+        - { id: "5", label: Neutral, symbol: "○", mirror: "5" }
+        - { id: "6", label: Forward, symbol: "→", mirror: "4" }
+        - { id: "1", label: Down-back, symbol: "↙", mirror: "3" }
+        - { id: "2", label: Down, symbol: "↓", mirror: "2" }
+        - { id: "3", label: Down-forward, symbol: "↘", mirror: "1" }
+    bindableActions:
+      - { id: L, label: L, bindingLabel: L }
+      - { id: M, label: M, bindingLabel: M }
+      - { id: H, label: H, bindingLabel: H }
+      - { id: A, label: "A (Assemble)", bindingLabel: A, fallbackMacros: [Assemble] }
+      - { id: U, label: "U (Unique)", bindingLabel: U, fallbackMacros: [Unique] }
+      - { id: QS, label: "QS (Quick Skill)", bindingLabel: QS, fallbackMacros: [QuickSkill, Skill] }
+      - { id: QD, label: "QD (Quick Dash)", bindingLabel: QD, fallbackMacros: [QuickDash] }
+      - { id: T, label: "T (Tag)", bindingLabel: T, fallbackMacros: [Tag] }
+      - { id: QA, label: "QA (Quick Assemble)", bindingLabel: QA }
+      - { id: LM, label: "L+M (Dash)", bindingLabel: "L+M", notation: "L+M", fallbackMacros: [Dash] }
+      - { id: HM, label: "M+H (Throw)", bindingLabel: "M+H", notation: "M+H", fallbackMacros: [Throw, TH] }
+      - { id: LA, label: "L+A", bindingLabel: "L+A", notation: "L+A" }
+    actions: [L, M, H, A, QD, T, U, QS, QA]
+    defaultBindings:
+      default:
+        BtnX: L
+        BtnY: M
+        BtnShoulderR: H
+        BtnA: A
+        BtnB: U
+        BtnShoulderL: QD
+        TriggerR: QS
+        TriggerL: QA
+        BtnStart: START
+      gamepad:
+        BtnX: L
+        BtnY: M
+        BtnB: H
+        BtnA: A
+        BtnShoulderL: QD
+        TriggerL: QA
+        BtnShoulderR: U
+        TriggerR: QS
+        BtnStart: START
+    configurableMacros:
+      - id: QA
+        label: QA behavior
+        kind: actionOverride
+        options:
+          - { id: independent, label: Independent QA, actions: [QA] }
+          - { id: l-plus-a, label: L+A macro, actions: [L, A] }
+configs:
+  standard:
+    FPS: 60
+    Symbols:
+      BEEP: sounds\beep.wav
+      BEEP1: sounds\beep_low.wav
+      BEEP2: sounds\beep.wav
+      BEEP3: sounds\beep_high.wav
+    P1_directions:
+      "2": { Dpad: down }
+      "4": { Dpad: left }
+      "6": { Dpad: right }
+      "8": { Dpad: up }
+      "1": { Dpad: down_left }
+      "3": { Dpad: down_right }
+      "7": { Dpad: up_left }
+      "9": { Dpad: up_right }
+    P2_directions:
+      "2": { Dpad: down }
+      "4": { Dpad: right }
+      "6": { Dpad: left }
+      "8": { Dpad: up }
+      "1": { Dpad: down_right }
+      "3": { Dpad: down_left }
+      "7": { Dpad: up_right }
+      "9": { Dpad: up_left }
+    Macros:
+      "[5]": "]1["
+      "]5[": "]1["
+      "5": "]1["
+      CLEAR: "5+]L[+]M[+]H[+]A[+]QD[+]T[+]U[+]QS[+]QA["
+      Assemble: A
+      "[Assemble]": "[A]"
+      "]Assemble[": "]A["
+      Tag: T
+      "[Tag]": "[T]"
+      "]Tag[": "]T["
+      Unique: U
+      "[Unique]": "[U]"
+      "]Unique[": "]U["
+      QuickDash: QD
+      "[QuickDash]": "[QD]"
+      "]QuickDash[": "]QD["
+      QuickSkill: QS
+      Skill: QS
+      "[QuickSkill]": "[QS]"
+      "]QuickSkill[": "]QS["
+      "[Skill]": "[QS]"
+      "]Skill[": "]QS["
+      Dash: "L+M"
+      "[Dash]": "[L]+[M]"
+      "]Dash[": "]L[+]M["
+      "[L+M]": "[L]+[M]"
+      "]L+M[": "]L[+]M["
+      Throw: "M+H"
+      TH: "M+H"
+      "[Throw]": "[M]+[H]"
+      "]Throw[": "]M[+]H["
+      "[TH]": "[M]+[H]"
+      "]TH[": "]M[+]H["
+      "[L+A]": "[L]+[A]"
+      "]L+A[": "]L[+]A["
+characters:
+  - captain-america
+  - iron-man
+  - hulk
+  - black-panther
+  - spider-man
+  - ms-marvel
+  - star-lord
+  - peni-parker
+  - storm
+  - magik
+  - wolverine
+  - danger
+  - doctor-doom
+  - magneto
+  - green-goblin
+  - carnage
+  - ghost-rider
+  - blade
+  - deadpool
+  - loki

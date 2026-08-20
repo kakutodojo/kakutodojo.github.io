@@ -29,7 +29,6 @@ inputSchemes:
       - { id: "A+Flow", label: "A+Flow (Throw)", bindingLabel: Throw, fallbackMacros: [Throw, TH] }
       - { id: "C+Flow", label: "C+Flow (Guard Reversal)", bindingLabel: GR, fallbackMacros: [GR] }
     actions: [A, B, C, Flow]
-    actionRows: [[A, B, C], [Flow]]
     defaultBindings:
       default:
         BtnX: A

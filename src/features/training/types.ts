@@ -44,7 +44,6 @@ export type InputScheme = {
   color?: string
   actions: string[]
   styleId?: string
-  actionRows?: string[][]
   specialActions?: string[]
   directionNotation: DirectionNotation
   bindableActions: BindableActionDefinition[]
@@ -52,10 +51,16 @@ export type InputScheme = {
   configurableMacros?: ConfigurableMacro[]
 }
 
-export type BindableActionDefinition = string | { id: string; label: string; bindingLabel?: string; fallbackMacros?: string[] }
+export type BindableActionDefinition = string | {
+  id: string
+  label: string
+  bindingLabel?: string
+  notation?: string
+  fallbackMacros?: string[]
+}
 export type BindingDefaults = { default: Record<string, string> } & Partial<Record<BindingLayout, Record<string, string>>>
-export type ConfigurableMacro = { id: string; options: ConfigurableMacroOption[] }
-export type ConfigurableMacroOption = { id: string; actions: string[] }
+export type ConfigurableMacro = { id: string; label?: string; kind?: 'macro' | 'actionOverride'; options: ConfigurableMacroOption[] }
+export type ConfigurableMacroOption = { id: string; label?: string; actions: string[] }
 
 export type InputSequence = { id: number; description: string; source: string; loops: number }
 export type MixupOption = { id: number; weight: number; sequence: InputSequence }

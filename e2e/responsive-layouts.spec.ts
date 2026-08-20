@@ -1,0 +1,418 @@
+import { expect, test, type Locator, type Page } from 'playwright/test'
+import {
+  expectNoElementOverflow,
+  expectNoHorizontalOverflow,
+  RESPONSIVE_VIEWPORTS,
+  VIEWPORTS,
+} from './responsive-assertions'
+import {
+  BINDING_GROUP_CLASSES,
+  E2E_LABELS,
+  GAME_CASES,
+  MOBILE_BINDING_LAYOUTS,
+  openPlaybackFile,
+  openSf6Generator,
+  SF6_PATH,
+  SF6_SCHEME_CASES,
+  selectSf6Scheme,
+} from './support'
+
+const VISUAL_ALIGNMENT_TOLERANCE_PX = 3
+const MINIMUM_TOUCH_TARGET_PX = 44
+const ACTION_GRID_VIEWPORTS = [VIEWPORTS.narrowMobile, VIEWPORTS.mobile, VIEWPORTS.desktop] as const
+const MOBILE_CONTROLLER_VIEWPORTS = [VIEWPORTS.narrowMobile, VIEWPORTS.mobile] as const
+
+const RESPONSIVE_PAGE_PATHS = [
+  '/',
+  '/training',
+  SF6_PATH,
+  `${SF6_PATH}/settings`,
+  GAME_CASES.avatarLegends.path,
+  `${GAME_CASES.avatarLegends.path}/settings`,
+  GAME_CASES.marvelTokon.path,
+  `${GAME_CASES.marvelTokon.path}/settings`,
+] as const
+
+const PLAYBACK_CASES = Object.values(GAME_CASES)
+const CONTROLLER_CASES = [SF6_SCHEME_CASES.classic, GAME_CASES.avatarLegends, GAME_CASES.marvelTokon, SF6_SCHEME_CASES.modern] as const
+const LEFT_ALIGNED_ACTION_GRID_NAMES = new Set<string>([SF6_SCHEME_CASES.classic.name, GAME_CASES.avatarLegends.name])
+
+async function openControllerCase(page: Page, gameCase: (typeof CONTROLLER_CASES)[number]) {
+  if ('schemeName' in gameCase) await selectSf6Scheme(page, gameCase.schemeName)
+  await page.goto(gameCase.path)
+}
+
+async function expectMinimumTouchTargets(locator: Locator, name: string) {
+  const touchTargets = await locator.evaluateAll((controls) => controls.map((control) => {
+    const bounds = (control as unknown as { getBoundingClientRect: () => { width: number; height: number } }).getBoundingClientRect()
+    return { width: bounds.width, height: bounds.height }
+  }))
+  expect(touchTargets.length, `${name} exist`).toBeGreaterThan(0)
+  for (const [index, target] of touchTargets.entries()) {
+    expect(target.width, `${name} ${index + 1} width`).toBeGreaterThanOrEqual(MINIMUM_TOUCH_TARGET_PX)
+    expect(target.height, `${name} ${index + 1} height`).toBeGreaterThanOrEqual(MINIMUM_TOUCH_TARGET_PX)
+  }
+}
+
+async function getActionBounds(controller: Locator, action: string) {
+  const bounds = await controller.getByLabel(`${action} action`, { exact: true }).locator('..').boundingBox()
+  expect(bounds, `${action} action is visible`).not.toBeNull()
+  return bounds!
+}
+
+function expectSameRow(first: { y: number; height: number }, second: { y: number; height: number }, name: string) {
+  const firstCenter = first.y + first.height / 2
+  const secondCenter = second.y + second.height / 2
+  expect(Math.abs(firstCenter - secondCenter), name).toBeLessThanOrEqual(VISUAL_ALIGNMENT_TOLERANCE_PX)
+}
+
+function expectSameColumn(first: { x: number; width: number }, second: { x: number; width: number }, name: string) {
+  const firstCenter = first.x + first.width / 2
+  const secondCenter = second.x + second.width / 2
+  expect(Math.abs(firstCenter - secondCenter), name).toBeLessThanOrEqual(VISUAL_ALIGNMENT_TOLERANCE_PX)
+}
+
+function expectBelow(upper: { y: number; height: number }, lower: { y: number }, name: string) {
+  expect(lower.y, name).toBeGreaterThanOrEqual(upper.y + upper.height - VISUAL_ALIGNMENT_TOLERANCE_PX)
+}
+
+test('keeps every page within standard viewport widths', async ({ page }) => {
+  for (const viewport of RESPONSIVE_VIEWPORTS) {
+    await page.setViewportSize(viewport)
+    for (const path of RESPONSIVE_PAGE_PATHS) {
+      await page.goto(path)
+      await expectNoHorizontalOverflow(page)
+    }
+  }
+})
+
+test('keeps every controller layout within standard viewport widths', async ({ page }) => {
+  for (const viewport of RESPONSIVE_VIEWPORTS) {
+    await page.setViewportSize(viewport)
+    await page.goto(`${SF6_PATH}/settings`)
+    for (const layout of MOBILE_BINDING_LAYOUTS) {
+      await page.getByRole('button', { name: layout.label, exact: true }).click()
+      await expectNoHorizontalOverflow(page)
+    }
+  }
+})
+
+test('renders every comprehensive game playback within the viewport', async ({ page }) => {
+  test.slow()
+  for (const gameCase of PLAYBACK_CASES) {
+    await test.step(gameCase.name, async () => {
+      await page.goto(gameCase.path)
+      await expect(page.getByRole('heading', { name: E2E_LABELS.eddieinputGenerator })).toBeVisible()
+      await page.locator('input[type="file"]').setInputFiles(gameCase.playbackFixture)
+      await expect(await openPlaybackFile(page)).toContainText('# Loop with nested mixups')
+      await page.locator('.playback-config > .playback-history > summary').click()
+      await expect(page.locator('.playback-history .mixup-options')).toHaveCount(4)
+      for (const viewport of RESPONSIVE_VIEWPORTS) {
+        await page.setViewportSize(viewport)
+        await expectNoHorizontalOverflow(page)
+      }
+    })
+  }
+})
+
+test('uses the unified action grid semantics for every game and SF6 scheme', async ({ page }) => {
+  for (const gameCase of CONTROLLER_CASES) {
+    await test.step(gameCase.name, async () => {
+      await openControllerCase(page, gameCase)
+      await page.getByRole('button', { name: E2E_LABELS.openInputBuilder }).click()
+      const controllerButtons = page.getByLabel(E2E_LABELS.availableControllerButtons)
+      const controllerGrid = controllerButtons.locator('.controller-button-grid')
+
+      await expect(controllerGrid).toHaveCount(1)
+      await expect(controllerGrid.locator('.input-action-button')).not.toHaveCount(0)
+    })
+  }
+})
+
+test('renders game-owned action grid geometry at mobile and desktop widths', async ({ page }) => {
+  const geometryCases = [
+    { gameCase: SF6_SCHEME_CASES.classic, firstRow: ['LP', 'MP', 'HP'], secondRow: ['LK', 'MK', 'HK'] },
+    { gameCase: SF6_SCHEME_CASES.modern, firstRow: ['DI', 'DP', 'SP', 'A'], secondRow: ['L', 'M', 'H', 'TH'] },
+    { gameCase: GAME_CASES.avatarLegends, firstRow: ['A', 'B', 'C'], secondRow: ['Flow'] },
+  ] as const
+
+  for (const viewport of [VIEWPORTS.mobile, VIEWPORTS.desktop]) {
+    await page.setViewportSize(viewport)
+    for (const geometryCase of geometryCases) {
+      await test.step(`${geometryCase.gameCase.name} at ${viewport.width}px`, async () => {
+        await openControllerCase(page, geometryCase.gameCase)
+        await page.getByRole('button', { name: E2E_LABELS.openInputBuilder }).click()
+        const controller = page.getByLabel(E2E_LABELS.availableControllerButtons)
+        const controllerGrid = controller.locator('.controller-button-grid')
+        const firstRowBounds = await Promise.all(geometryCase.firstRow.map((action) => getActionBounds(controller, action)))
+        const secondRowBounds = await Promise.all(geometryCase.secondRow.map((action) => getActionBounds(controller, action)))
+        const [controllerBounds, gridBounds] = await Promise.all([controller.boundingBox(), controllerGrid.boundingBox()])
+
+        for (const bounds of firstRowBounds.slice(1)) expectSameRow(firstRowBounds[0], bounds, `${geometryCase.gameCase.name} first row aligns`)
+        for (const bounds of secondRowBounds.slice(1)) expectSameRow(secondRowBounds[0], bounds, `${geometryCase.gameCase.name} second row aligns`)
+        expectBelow(firstRowBounds[0], secondRowBounds[0], `${geometryCase.gameCase.name} second row follows first row`)
+        expectSameColumn(firstRowBounds[0], secondRowBounds[0], `${geometryCase.gameCase.name} first column aligns`)
+        if (LEFT_ALIGNED_ACTION_GRID_NAMES.has(geometryCase.gameCase.name)) {
+          expect(controllerBounds).not.toBeNull()
+          expect(gridBounds).not.toBeNull()
+          expect(
+            Math.abs((controllerBounds?.x ?? 0) - (gridBounds?.x ?? 0)),
+            `${geometryCase.gameCase.name} action grid retains its left-aligned placement`,
+          ).toBeLessThanOrEqual(VISUAL_ALIGNMENT_TOLERANCE_PX)
+        }
+      })
+    }
+  }
+})
+
+test('keeps every desktop virtual controller side-by-side', async ({ page }) => {
+  await page.setViewportSize(VIEWPORTS.desktop)
+
+  for (const gameCase of CONTROLLER_CASES) {
+    await test.step(gameCase.name, async () => {
+      await openControllerCase(page, gameCase)
+      await page.getByRole('button', { name: E2E_LABELS.openInputBuilder }).click()
+
+      const controller = page.getByRole('region', { name: E2E_LABELS.actionInputBuilder }).locator('.virtual-controller')
+      const directions = controller.locator('.directional-controls')
+      const actions = controller.locator('.controller-buttons')
+      const [directionBounds, actionBounds] = await Promise.all([
+        directions.boundingBox(),
+        actions.boundingBox(),
+      ])
+
+      expect(directionBounds).not.toBeNull()
+      expect(actionBounds).not.toBeNull()
+      expect(
+        Math.abs((directionBounds?.y ?? 0) - (actionBounds?.y ?? 0)),
+        'direction and action regions share a row',
+      ).toBeLessThanOrEqual(VISUAL_ALIGNMENT_TOLERANCE_PX)
+      expect(actionBounds?.x ?? 0, 'action region is to the right of the direction region').toBeGreaterThanOrEqual(
+        (directionBounds?.x ?? 0) + (directionBounds?.width ?? 0) - VISUAL_ALIGNMENT_TOLERANCE_PX,
+      )
+      await expectNoElementOverflow(controller, `${gameCase.name} desktop controller`)
+      await expectNoHorizontalOverflow(page)
+    })
+  }
+})
+
+test('uses one outer mobile virtual-controller contract across games', async ({ page }) => {
+  for (const viewport of MOBILE_CONTROLLER_VIEWPORTS) {
+    await page.setViewportSize(viewport)
+    let referenceGeometry: { builderX: number; builderWidth: number; controllerX: number; controllerWidth: number } | undefined
+
+    for (const gameCase of CONTROLLER_CASES) {
+      await test.step(`${gameCase.name} at ${viewport.width}px`, async () => {
+        await openControllerCase(page, gameCase)
+        await page.getByRole('button', { name: E2E_LABELS.openInputBuilder }).click()
+
+        const builder = page.getByRole('region', { name: E2E_LABELS.actionInputBuilder })
+        const header = builder.locator('.action-input-builder-header')
+        const controller = builder.locator('.virtual-controller')
+        const directions = controller.locator('.directional-controls')
+        const actions = controller.locator('.controller-buttons')
+        const controllerGrid = actions.locator('.controller-button-grid')
+        const [builderBounds, headerBounds, controllerBounds, directionBounds, actionBounds, gridBounds] = await Promise.all([
+          builder.boundingBox(),
+          header.boundingBox(),
+          controller.boundingBox(),
+          directions.boundingBox(),
+          actions.boundingBox(),
+          controllerGrid.boundingBox(),
+        ])
+
+        expect(builderBounds).not.toBeNull()
+        expect(headerBounds).not.toBeNull()
+        expect(controllerBounds).not.toBeNull()
+        expect(directionBounds).not.toBeNull()
+        expect(actionBounds).not.toBeNull()
+        expect(gridBounds).not.toBeNull()
+        const geometry = {
+          builderX: builderBounds?.x ?? 0,
+          builderWidth: builderBounds?.width ?? 0,
+          controllerX: controllerBounds?.x ?? 0,
+          controllerWidth: controllerBounds?.width ?? 0,
+        }
+        referenceGeometry ??= geometry
+        for (const key of Object.keys(geometry) as (keyof typeof geometry)[]) {
+          expect(Math.abs(geometry[key] - referenceGeometry[key]), `${gameCase.name} ${key}`).toBeLessThanOrEqual(VISUAL_ALIGNMENT_TOLERANCE_PX)
+        }
+
+        expect(Math.abs((headerBounds?.x ?? 0) - geometry.controllerX), 'header and controller left edges align').toBeLessThanOrEqual(VISUAL_ALIGNMENT_TOLERANCE_PX)
+        expect(Math.abs((headerBounds?.width ?? 0) - geometry.controllerWidth), 'header and controller widths match').toBeLessThanOrEqual(VISUAL_ALIGNMENT_TOLERANCE_PX)
+        expect(Math.abs((directionBounds?.width ?? 0) - geometry.controllerWidth), 'directions use the controller width').toBeLessThanOrEqual(VISUAL_ALIGNMENT_TOLERANCE_PX)
+        expect(Math.abs((actionBounds?.width ?? 0) - geometry.controllerWidth), 'actions use the controller width').toBeLessThanOrEqual(VISUAL_ALIGNMENT_TOLERANCE_PX)
+        expect(actionBounds?.y ?? 0, 'actions flow below directions').toBeGreaterThanOrEqual((directionBounds?.y ?? 0) + (directionBounds?.height ?? 0))
+        if (LEFT_ALIGNED_ACTION_GRID_NAMES.has(gameCase.name)) {
+          expect(
+            Math.abs((actionBounds?.x ?? 0) - (gridBounds?.x ?? 0)),
+            `${gameCase.name} action grid retains its left-aligned placement`,
+          ).toBeLessThanOrEqual(VISUAL_ALIGNMENT_TOLERANCE_PX)
+        } else {
+          const actionCenter = (actionBounds?.x ?? 0) + (actionBounds?.width ?? 0) / 2
+          const gridCenter = (gridBounds?.x ?? 0) + (gridBounds?.width ?? 0) / 2
+          expect(Math.abs(actionCenter - gridCenter), `${gameCase.name} action grid stays centered`).toBeLessThanOrEqual(VISUAL_ALIGNMENT_TOLERANCE_PX)
+        }
+
+        await expectNoElementOverflow(builder, `${gameCase.name} builder at ${viewport.width}px`)
+        await expectNoElementOverflow(controller, `${gameCase.name} controller at ${viewport.width}px`)
+        await expectNoElementOverflow(controllerGrid, `${gameCase.name} action grid at ${viewport.width}px`, { vertical: true })
+        await expectNoHorizontalOverflow(page)
+        await expectMinimumTouchTargets(directions.locator('.direction-button'), 'direction buttons')
+        await expectMinimumTouchTargets(directions.locator('.input-action-select select'), 'direction action select')
+        await expectMinimumTouchTargets(controllerGrid.locator('.input-action-button:visible select'), 'action selects')
+      })
+    }
+  }
+})
+
+test('keeps the MARVEL Tōkon action grid and Release control usable', async ({ page }) => {
+  await page.goto(GAME_CASES.marvelTokon.path)
+  await page.getByRole('button', { name: E2E_LABELS.openInputBuilder }).click()
+
+  const builder = page.getByRole('region', { name: E2E_LABELS.actionInputBuilder })
+  const controllerGrid = page.getByLabel(E2E_LABELS.availableControllerButtons).locator('.controller-button-grid')
+  const visibleActionControls = await controllerGrid.locator('.input-action-button:visible select').all()
+  expect((await Promise.all(visibleActionControls.map((control) => control.getAttribute('aria-label')))).sort()).toEqual([
+    'A action', 'H action', 'L action', 'M action', 'QD action', 'QS action', 'T action', 'U action',
+  ])
+  const releaseControl = controllerGrid.getByLabel('M action', { exact: true })
+  const assistControl = controllerGrid.getByLabel('A action', { exact: true })
+  const lightControlItem = controllerGrid.getByLabel('L action', { exact: true }).locator('..')
+  const releaseControlItem = releaseControl.locator('..')
+  const assistControlItem = assistControl.locator('..')
+  const heavyControlItem = controllerGrid.getByLabel('H action', { exact: true }).locator('..')
+  await expect(releaseControlItem).toHaveClass(/action-marvel-tokon-standard-m/)
+  await expect(assistControlItem).toHaveClass(/action-marvel-tokon-standard-a/)
+  const [lightBounds, releaseBounds, assistBounds, heavyBounds] = await Promise.all([
+    lightControlItem.boundingBox(),
+    releaseControlItem.boundingBox(),
+    assistControlItem.boundingBox(),
+    heavyControlItem.boundingBox(),
+  ])
+  expect(lightBounds).not.toBeNull()
+  expect(releaseBounds).not.toBeNull()
+  expect(assistBounds).not.toBeNull()
+  expect(heavyBounds).not.toBeNull()
+  const columnTwoCenter = (lightBounds?.x ?? 0) + (lightBounds?.width ?? 0) / 2
+  const columnThreeCenter = (heavyBounds?.x ?? 0) + (heavyBounds?.width ?? 0) / 2
+  const halfColumnCenter = (columnTwoCenter + columnThreeCenter) / 2
+  for (const [action, bounds] of [['M', releaseBounds], ['A', assistBounds]] as const) {
+    const actionCenter = (bounds?.x ?? 0) + (bounds?.width ?? 0) / 2
+    expect(Math.abs(actionCenter - halfColumnCenter), `${action} is centered between columns 2 and 3`).toBeLessThanOrEqual(VISUAL_ALIGNMENT_TOLERANCE_PX)
+  }
+  await expect(page.getByLabel('QA action')).toBeHidden()
+  for (const viewport of ACTION_GRID_VIEWPORTS) {
+    await page.setViewportSize(viewport)
+    await releaseControl.selectOption({ label: 'Release' })
+    await expect(releaseControl.locator('option:checked')).toHaveText('Release')
+    await expectNoElementOverflow(builder, `action input builder at ${viewport.width}px`)
+    await expectNoElementOverflow(controllerGrid, `action grid at ${viewport.width}px`, { vertical: true })
+    await expectNoElementOverflow(releaseControl, `Release control at ${viewport.width}px`, { vertical: true })
+    await expectNoHorizontalOverflow(page)
+    if (viewport.width <= VIEWPORTS.mobile.width) {
+      const bounds = await releaseControl.boundingBox()
+      expect(bounds).not.toBeNull()
+      expect(bounds?.width ?? 0).toBeGreaterThanOrEqual(MINIMUM_TOUCH_TARGET_PX)
+      expect(bounds?.height ?? 0).toBeGreaterThanOrEqual(MINIMUM_TOUCH_TARGET_PX)
+    }
+  }
+})
+
+test.describe('mobile game settings', () => {
+  test.use({ viewport: VIEWPORTS.mobile })
+
+  test('orders semantic controller groups without overflow', async ({ page }) => {
+    await page.goto(`${SF6_PATH}/settings`)
+    await expect(page.getByRole('heading', { name: E2E_LABELS.gameSettings })).toBeVisible()
+
+    const [controlSchemeBounds, controllerNotationBounds] = await Promise.all([
+      page.getByLabel('Control scheme').locator('..').boundingBox(),
+      page.getByLabel('Controller notation').locator('..').boundingBox(),
+    ])
+    expect(controlSchemeBounds).not.toBeNull()
+    expect(controllerNotationBounds).not.toBeNull()
+    expect(controllerNotationBounds?.y ?? 0, 'controller notation follows control scheme').toBeGreaterThan(
+      (controlSchemeBounds?.y ?? 0) + (controlSchemeBounds?.height ?? 0) - VISUAL_ALIGNMENT_TOLERANCE_PX,
+    )
+
+    const nonGamepadLayoutHeights: number[] = []
+    for (const layout of MOBILE_BINDING_LAYOUTS) {
+      await page.getByRole('button', { name: layout.label, exact: true }).click()
+      await expectNoHorizontalOverflow(page)
+      const groupPositions = await Promise.all(
+        layout.groups.map(async (group) => (await page.locator(`.${group}`).boundingBox())?.y ?? 0),
+      )
+      expect(groupPositions).not.toContain(0)
+      expect(groupPositions).toEqual([...groupPositions].sort((left, right) => left - right))
+
+      if (layout.label === 'Gamepad') {
+        const gamepad = page.getByLabel('Gamepad button layout')
+        const [primaryBounds, dpadBounds, directionBounds] = await Promise.all([
+          gamepad.locator(`.${BINDING_GROUP_CLASSES.primary}`).boundingBox(),
+          gamepad.locator('.gamepad-dpad').boundingBox(),
+          gamepad.locator('.gamepad-direction').first().boundingBox(),
+        ])
+        expect(primaryBounds).not.toBeNull()
+        expect(dpadBounds).not.toBeNull()
+        expect(directionBounds).not.toBeNull()
+        expect(Math.abs((dpadBounds?.x ?? 0) - (primaryBounds?.x ?? 0)), 'D-pad aligns with the primary controls').toBeLessThanOrEqual(VISUAL_ALIGNMENT_TOLERANCE_PX)
+        expect((dpadBounds?.width ?? 0) * 2, 'D-pad occupies at most half of the primary-control row').toBeLessThanOrEqual((primaryBounds?.width ?? 0) + VISUAL_ALIGNMENT_TOLERANCE_PX)
+        expect(Math.abs((directionBounds?.width ?? 0) - (directionBounds?.height ?? 0)), 'D-pad directions remain square').toBeLessThanOrEqual(VISUAL_ALIGNMENT_TOLERANCE_PX)
+      } else {
+        const layoutBounds = await page.locator('.binding-layout > div').boundingBox()
+        expect(layoutBounds).not.toBeNull()
+        nonGamepadLayoutHeights.push(layoutBounds?.height ?? 0)
+      }
+    }
+
+    expect(
+      Math.max(...nonGamepadLayoutHeights) - Math.min(...nonGamepadLayoutHeights),
+      'leverless, WASD, and stick layouts have equal heights',
+    ).toBeLessThanOrEqual(VISUAL_ALIGNMENT_TOLERANCE_PX)
+  })
+})
+
+test.describe('mobile Eddienput generator', () => {
+  test.use({ viewport: VIEWPORTS.narrowMobile })
+
+  test('keeps expanded input controls within the viewport', async ({ page }) => {
+    await openSf6Generator(page)
+
+    const [backLinkBounds, headerActionsBounds, gameEyebrowBounds, settingsBounds, eddienputBounds] = await Promise.all([
+      page.getByRole('link', { name: 'Change game' }).boundingBox(),
+      page.locator('.training-header-actions').boundingBox(),
+      page.locator('.training-header .eyebrow').boundingBox(),
+      page.getByRole('link', { name: E2E_LABELS.gameSettings }).boundingBox(),
+      page.getByRole('link', { name: 'Eddienput ↗' }).boundingBox(),
+    ])
+    expect(backLinkBounds).not.toBeNull()
+    expect(headerActionsBounds).not.toBeNull()
+    expect(gameEyebrowBounds).not.toBeNull()
+    expect(settingsBounds).not.toBeNull()
+    expect(eddienputBounds).not.toBeNull()
+    expect(
+      (headerActionsBounds?.y ?? 0) + (headerActionsBounds?.height ?? 0),
+      'header actions stay above the game name',
+    ).toBeLessThanOrEqual(gameEyebrowBounds?.y ?? 0)
+    expect(
+      Math.abs((settingsBounds?.height ?? 0) - (eddienputBounds?.height ?? 0)),
+      'header actions have equal heights',
+    ).toBeLessThanOrEqual(VISUAL_ALIGNMENT_TOLERANCE_PX)
+    const backLinkCenter = (backLinkBounds?.y ?? 0) + (backLinkBounds?.height ?? 0) / 2
+    const eddienputCenter = (eddienputBounds?.y ?? 0) + (eddienputBounds?.height ?? 0) / 2
+    expect(Math.abs(backLinkCenter - eddienputCenter), 'header links are vertically aligned').toBeLessThanOrEqual(VISUAL_ALIGNMENT_TOLERANCE_PX)
+    await expect(page.locator('.game-settings-label')).toBeHidden()
+
+    await page.getByRole('button', { name: E2E_LABELS.openInputBuilder }).click()
+    await expect(page.getByRole('region', { name: E2E_LABELS.actionInputBuilder })).toBeVisible()
+    await expect.poll(() => page.evaluate('document.body.style.overflow')).toBe('hidden')
+    await expectNoHorizontalOverflow(page)
+
+    await page.getByRole('button', { name: 'Forward', exact: true }).click()
+    await page.getByLabel('LP action').selectOption('press')
+    await expectNoHorizontalOverflow(page)
+    await page.getByRole('button', { name: 'Close', exact: true }).click()
+    await expect.poll(() => page.evaluate('document.body.style.overflow')).toBe('')
+  })
+})

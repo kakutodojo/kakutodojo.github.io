@@ -46,4 +46,27 @@ describe('game config macros', () => {
     expect(getHoldMacroKey('PP')).toBe('[PP]')
     expect(getReleaseMacroKey('PP')).toBe(']PP[')
   })
+
+  it('matches configured macro names and action notation exactly', () => {
+    const lowerName = getConfiguredGameConfig({ FPS: 60, Symbols: {}, Macros: { pp: 'LP+HP' }, P1_directions: {}, P2_directions: {} }, SCHEME, {})
+    const lowerActions = getConfiguredGameConfig({ FPS: 60, Symbols: {}, Macros: { PP: 'lp+hp' }, P1_directions: {}, P2_directions: {} }, SCHEME, {})
+
+    expect(lowerName.Macros).toMatchObject({ pp: 'LP+HP', PP: 'LP+MP' })
+    expect(lowerActions.Macros).toMatchObject({ PP: 'LP+MP' })
+  })
+
+  it('leaves an action override primitive by default and creates a macro only for an expansion option', () => {
+    const scheme: InputScheme = {
+      ...SCHEME,
+      actions: ['QA', 'LP', 'LK'],
+      configurableMacros: [{ id: 'QA', kind: 'actionOverride', options: [
+        { id: 'independent', actions: ['QA'] },
+        { id: 'throw', actions: ['LP', 'LK'] },
+      ] }],
+    }
+    const config: EddienputConfig = { FPS: 60, Symbols: {}, Macros: { QA: 'LP+LK', '[QA]': '[LP]+[LK]', ']QA[': ']LP[+]LK[' }, P1_directions: {}, P2_directions: {} }
+
+    expect(getConfiguredGameConfig(config, scheme, { QA: 'independent' }).Macros).toEqual({})
+    expect(getConfiguredGameConfig(config, scheme, { QA: 'throw' }).Macros).toEqual({ QA: 'LP+LK', '[QA]': '[LP]+[LK]', ']QA[': ']LP[+]LK[' })
+  })
 })

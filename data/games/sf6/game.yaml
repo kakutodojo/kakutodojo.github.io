@@ -30,7 +30,6 @@ inputSchemes:
       - LK
       - MK
       - HK
-    actionRows: [[LP, MP, HP], [LK, MK, HK]]
     defaultBindings:
       default:
         BtnX: LP
@@ -74,7 +73,6 @@ inputSchemes:
       - M
       - H
       - TH
-    actionRows: [[DI, DP, SP, A], [L, M, H, TH]]
     defaultBindings:
       default:
         BtnShoulderL: DI

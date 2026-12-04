@@ -88,6 +88,25 @@ endmix`)
     ])
   })
 
+  it('assigns comments above an option line to that option', () => {
+    const playback = parsePlaybackConfig(`configs\\dojo-sf6-classic.json
+startmix
+# First option
+option 1
+  LP
+# Second option
+option 1
+  MP
+endmix`)
+
+    expect(playback.sections).toMatchObject([
+      { blocks: [{ kind: 'mixup', options: [
+        { sequence: { description: 'First option', source: 'LP' } },
+        { sequence: { description: 'Second option', source: 'MP' } },
+      ] }] },
+    ])
+  })
+
   it('preserves multiline mixup comments as a description', () => {
     const playback = parsePlaybackConfig(`configs\\dojo-sf6-classic.json
 startmix

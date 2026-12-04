@@ -32,6 +32,9 @@ inputSchemes:
       - { id: LM, label: "L+M (Dash)", bindingLabel: "L+M", notation: "L+M", fallbackMacros: [Dash] }
       - { id: HM, label: "M+H (Throw)", bindingLabel: "M+H", notation: "M+H", fallbackMacros: [Throw, TH] }
       - { id: LA, label: "L+A", bindingLabel: "L+A", notation: "L+A" }
+      - { id: RESET, label: Reset position, bindingLabel: Reset }
+    specialActions: [RESET]
+    resetAction: RESET
     actions: [L, M, H, A, QD, T, U, QS, QA]
     defaultBindings:
       default:

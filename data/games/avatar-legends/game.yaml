@@ -28,6 +28,9 @@ inputSchemes:
       - { id: "A+B+C", label: "A+B+C (Super)", bindingLabel: Super, fallbackMacros: [Super, S] }
       - { id: "A+Flow", label: "A+Flow (Throw)", bindingLabel: Throw, fallbackMacros: [Throw, TH] }
       - { id: "C+Flow", label: "C+Flow (Guard Reversal)", bindingLabel: GR, fallbackMacros: [GR] }
+      - { id: RESET, label: Reset position, bindingLabel: Reset }
+    specialActions: [RESET]
+    resetAction: RESET
     actions: [A, B, C, Flow]
     defaultBindings:
       default:

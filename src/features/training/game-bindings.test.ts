@@ -122,4 +122,31 @@ describe('game bindings', () => {
       ']TH[': ']LP[+]LK[',
     })
   })
+
+  it('hides RESET from the binding picker and maps it to the configured shortcut', () => {
+    const scheme = {
+      ...SCHEME,
+      bindableActions: [...SCHEME.bindableActions, 'FN', { id: 'RESET', label: 'Reset position', bindingLabel: 'Reset' }],
+      resetAction: 'RESET',
+      resetShortcut: { functionModifier: 'FN' },
+    } satisfies InputScheme
+    const actions = getBindingActions(scheme)
+    expect(actions.find((action) => action.key === 'RESET')).toBeUndefined()
+
+    const withModifier = getRemappedConfig(CONFIG, scheme, actions, { BtnA: 'FN', BtnX: 'LP' }, {}, { buttonId: 'BtnShoulderL', useFunctionModifier: true })
+    expect(withModifier.Macros).toMatchObject({ RESET: 'FN+RESET_BUTTON' })
+    expect(withModifier.Symbols).toMatchObject({ FN: 'BtnA', LP: 'BtnX', RESET_BUTTON: 'BtnShoulderL' })
+    expect(withModifier.Symbols).not.toHaveProperty('RESET')
+
+    const withoutModifier = getRemappedConfig(CONFIG, scheme, actions, { BtnA: 'FN', BtnX: 'LP' }, {}, { buttonId: 'BtnShoulderL', useFunctionModifier: false })
+    expect(withoutModifier.Macros).toMatchObject({ RESET: 'RESET_BUTTON' })
+
+    const sameButton = getRemappedConfig(CONFIG, scheme, actions, { BtnA: 'FN' }, {}, { buttonId: 'BtnA', useFunctionModifier: true })
+    expect(sameButton.Macros).not.toHaveProperty('RESET')
+    expect(sameButton.Symbols).not.toHaveProperty('RESET_BUTTON')
+
+    const unboundModifier = getRemappedConfig(CONFIG, scheme, actions, { BtnX: 'LP' }, {}, { buttonId: 'BtnShoulderR', useFunctionModifier: true })
+    expect(unboundModifier.Macros).not.toHaveProperty('RESET')
+    expect(unboundModifier.Symbols).not.toHaveProperty('RESET_BUTTON')
+  })
 })

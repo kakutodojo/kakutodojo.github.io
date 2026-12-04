@@ -97,16 +97,16 @@ describe('MARVEL Tōkon input data', () => {
   it('defines its core controls, universal chords, and PlayStation defaults', () => {
     expect(STANDARD_SCHEME.actions).toEqual(['L', 'M', 'H', 'A', 'QD', 'T', 'U', 'QS', 'QA'])
     expect(getBindingActions(STANDARD_SCHEME).map((action) => action.key)).toEqual([
-      'L', 'M', 'H', 'A', 'U', 'QS', 'QD', 'T', 'QA', 'LM', 'HM', 'LA',
+      'L', 'M', 'H', 'A', 'U', 'QS', 'QD', 'T', 'QA', 'LM', 'HM', 'LA', 'RESET',
     ])
     expect(getActionNotationLabels(STANDARD_SCHEME)).toEqual({
-      L: 'L', M: 'M', H: 'H', A: 'A', U: 'U', QS: 'QS', QD: 'QD', T: 'T', QA: 'QA', LM: 'L+M', HM: 'M+H', LA: 'L+A',
+      L: 'L', M: 'M', H: 'H', A: 'A', U: 'U', QS: 'QS', QD: 'QD', T: 'T', QA: 'QA', LM: 'L+M', HM: 'M+H', LA: 'L+A', RESET: 'RESET',
     })
     expect(STANDARD_SCHEME.bindableActions.map((action) => typeof action === 'string' ? undefined : action.notation)).toEqual([
-      undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, 'L+M', 'M+H', 'L+A',
+      undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, 'L+M', 'M+H', 'L+A', undefined,
     ])
     expect(getBindingActions(STANDARD_SCHEME).map((action) => action.label)).toEqual([
-      'L', 'M', 'H', 'A', 'U', 'QS', 'QD', 'T', 'QA', 'L+M', 'M+H', 'L+A',
+      'L', 'M', 'H', 'A', 'U', 'QS', 'QD', 'T', 'QA', 'L+M', 'M+H', 'L+A', 'Reset',
     ])
     expect(getBindingActions(STANDARD_SCHEME)).toEqual([
       { key: 'L', label: 'L', selectionLabel: 'L' },
@@ -121,6 +121,7 @@ describe('MARVEL Tōkon input data', () => {
       { key: 'LM', label: 'L+M', selectionLabel: 'L+M (Dash)', fallbackMacros: ['Dash'] },
       { key: 'HM', label: 'M+H', selectionLabel: 'M+H (Throw)', fallbackMacros: ['Throw', 'TH'] },
       { key: 'LA', label: 'L+A', selectionLabel: 'L+A' },
+      { key: 'RESET', label: 'Reset', selectionLabel: 'Reset position' },
     ])
     const bindingLabels = getBindingActions(STANDARD_SCHEME).map((action) => action.label)
     expect(new Set(bindingLabels).size).toBe(bindingLabels.length)

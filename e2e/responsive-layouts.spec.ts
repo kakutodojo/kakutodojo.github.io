@@ -1,24 +1,28 @@
 import { expect, test, type Locator, type Page } from 'playwright/test'
 import {
-  expectNoElementOverflow,
-  expectNoHorizontalOverflow,
+  MINIMUM_TOUCH_TARGET_PX,
   RESPONSIVE_VIEWPORTS,
   VIEWPORTS,
+  expectNoElementOverflow,
+  expectNoHorizontalOverflow,
 } from './responsive-assertions'
 import {
   BINDING_GROUP_CLASSES,
   E2E_LABELS,
   GAME_CASES,
   MOBILE_BINDING_LAYOUTS,
-  openPlaybackFile,
-  openSf6Generator,
+  PLAYBACK_SELECTORS,
+  PLAYBACK_TEXT_MIME_TYPE,
+  PREVIEW_MODE_LABELS,
   SF6_PATH,
   SF6_SCHEME_CASES,
+  openPlaybackFile,
+  openSf6Generator,
   selectSf6Scheme,
 } from './support'
 
+const REPEATED_MOVE_COUNT = 30
 const VISUAL_ALIGNMENT_TOLERANCE_PX = 3
-const MINIMUM_TOUCH_TARGET_PX = 44
 const ACTION_GRID_VIEWPORTS = [VIEWPORTS.narrowMobile, VIEWPORTS.mobile, VIEWPORTS.desktop] as const
 const MOBILE_CONTROLLER_VIEWPORTS = [VIEWPORTS.narrowMobile, VIEWPORTS.mobile] as const
 
@@ -97,18 +101,82 @@ test('keeps every controller layout within standard viewport widths', async ({ p
   }
 })
 
+function countOverflowingGraphNodes(preview: Locator) {
+  return preview.locator('.input-graph-group').evaluateAll((nodes) => nodes.filter((node) => {
+    const element = node as unknown as { scrollWidth: number; clientWidth: number }
+    return element.scrollWidth > element.clientWidth
+  }).length)
+}
+
+for (const withMotion of [false, true]) {
+  test(`wraps ${withMotion ? 'mixed' : 'repeated'} moves and adjacent waits without scrolling`, async ({ page }) => {
+    await openSf6Generator(page)
+    const defaultMove = 'LP W14'
+    const motionSources = ['LK W19', defaultMove, '2 3 6+[LP] W48 ]LP[ W82']
+    const moves = Array.from({ length: REPEATED_MOVE_COUNT }, (_, index) => {
+      const source = withMotion ? motionSources[index] ?? defaultMove : defaultMove
+      return `# Move ${index + 1}\n${source}\n\n# Pause ${index + 1}\nW180`
+    }).join('\n\n')
+    await page.locator(PLAYBACK_SELECTORS.upload).setInputFiles({
+      name: 'repeated-moves.txt',
+      mimeType: PLAYBACK_TEXT_MIME_TYPE,
+      buffer: Buffer.from(`${GAME_CASES.sf6.configName}\nloop 1\nW120\n\n${moves}\n\n# End\nW120\nendloop`),
+    })
+    const preview = page.locator(PLAYBACK_SELECTORS.preview)
+    await preview.locator(PLAYBACK_SELECTORS.toggle).click()
+
+    for (const mode of [PREVIEW_MODE_LABELS.schema, PREVIEW_MODE_LABELS.graph]) {
+      await preview.getByRole('button', { name: mode, exact: true }).click()
+      const graph = preview.locator('.input-graph')
+      for (const viewport of [VIEWPORTS.desktop, ...RESPONSIVE_VIEWPORTS, VIEWPORTS.mobile, VIEWPORTS.desktop]) {
+        await page.setViewportSize(viewport)
+        await expect(graph.locator('.input-graph-row').first()).toBeVisible()
+        await expect.poll(() => graph.evaluateAll((graphs) => graphs.map((element) => {
+          const graphElement = element as unknown as { scrollWidth: number; clientWidth: number }
+          return graphElement.scrollWidth - graphElement.clientWidth
+        }))).toEqual([0])
+        await expectNoHorizontalOverflow(page)
+      }
+    }
+  })
+}
+
 test('renders every comprehensive game playback within the viewport', async ({ page }) => {
   test.slow()
   for (const gameCase of PLAYBACK_CASES) {
     await test.step(gameCase.name, async () => {
       await page.goto(gameCase.path)
       await expect(page.getByRole('heading', { name: E2E_LABELS.eddieinputGenerator })).toBeVisible()
-      await page.locator('input[type="file"]').setInputFiles(gameCase.playbackFixture)
+      await page.locator(PLAYBACK_SELECTORS.upload).setInputFiles(gameCase.playbackFixture)
       await expect(await openPlaybackFile(page)).toContainText('# Loop with nested mixups')
-      await page.locator('.playback-config > .playback-history > summary').click()
-      await expect(page.locator('.playback-history .mixup-options')).toHaveCount(4)
+      const preview = page.locator(PLAYBACK_SELECTORS.preview)
+      await preview.locator(PLAYBACK_SELECTORS.toggle).click()
+      await preview.locator(PLAYBACK_SELECTORS.branchSelectionsToggle).click()
+      await expect(preview.locator('.playback-selections .mixup-options')).toHaveCount(4)
+      const sequencePreview = page.locator('.sequence-panel').first().locator('.sequence-preview')
+      await sequencePreview.locator(PLAYBACK_SELECTORS.toggle).click()
+      await expect(sequencePreview.getByRole('button', { name: PREVIEW_MODE_LABELS.schema, exact: true })).toHaveCount(0)
       for (const viewport of RESPONSIVE_VIEWPORTS) {
         await page.setViewportSize(viewport)
+        for (const mode of [PREVIEW_MODE_LABELS.compact, PREVIEW_MODE_LABELS.graph, PREVIEW_MODE_LABELS.full]) {
+          await preview.getByRole('button', { name: mode, exact: true }).click()
+          await sequencePreview.getByRole('button', { name: mode, exact: true }).click()
+          await expectNoHorizontalOverflow(page)
+        }
+        await preview.getByRole('button', { name: PREVIEW_MODE_LABELS.graph, exact: true }).click()
+        await expect(preview.locator('.input-graph-row').first()).toBeVisible()
+        await expect.poll(() => preview.locator('.input-graph').evaluateAll((graphs) => graphs.filter((graph) => {
+          const element = graph as unknown as { scrollWidth: number; clientWidth: number }
+          return element.scrollWidth > element.clientWidth
+        }).length)).toBe(0)
+        await expect.poll(() => countOverflowingGraphNodes(preview)).toBe(0)
+        await preview.getByRole('button', { name: PREVIEW_MODE_LABELS.schema, exact: true }).click()
+        await expect(preview.locator('.input-schema-section').first()).toBeVisible()
+        await expect.poll(() => countOverflowingGraphNodes(preview)).toBe(0)
+        expect(await preview.locator('.input-schema-section').evaluateAll((sections) => sections.filter((section) => {
+          const element = section as unknown as { scrollWidth: number; clientWidth: number }
+          return element.scrollWidth > element.clientWidth
+        }).length)).toBe(0)
         await expectNoHorizontalOverflow(page)
       }
     })

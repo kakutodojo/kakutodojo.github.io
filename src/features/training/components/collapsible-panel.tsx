@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
+import { useCollapsibleState } from '../use-collapsible-state'
 
 type CollapsiblePanelProps = {
   className: string
@@ -9,14 +10,19 @@ type CollapsiblePanelProps = {
 }
 
 export function CollapsiblePanel({ className, summary, children, defaultOpen = true, onOpenChange }: CollapsiblePanelProps) {
-  const [isOpen, setIsOpen] = useState(defaultOpen)
+  const { isOpen, hasBeenOpened, toggle } = useCollapsibleState(defaultOpen)
+  const contentId = useId()
 
-  return <details className={`collapsible-panel ${className}`} open={isOpen} onToggle={(event) => {
-    const nextIsOpen = event.currentTarget.open
-    setIsOpen(nextIsOpen)
+  const handleToggle = () => {
+    const nextIsOpen = !isOpen
+    toggle()
     onOpenChange?.(nextIsOpen)
-  }}>
-    <summary className="collapsible-summary">{summary}</summary>
-    {typeof children === 'function' ? children(isOpen) : children}
-  </details>
+  }
+
+  const content = typeof children === 'function' ? children(isOpen) : children
+
+  return <div className={`collapsible-panel ${className}${isOpen ? '' : ' is-collapsed'}`}>
+    <button className="collapsible-summary" type="button" aria-expanded={isOpen} aria-controls={contentId} onClick={handleToggle}>{summary}</button>
+    <div id={contentId} className="collapsible-content" hidden={!isOpen}>{hasBeenOpened ? content : null}</div>
+  </div>
 }

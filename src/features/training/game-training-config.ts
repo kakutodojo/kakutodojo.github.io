@@ -1,8 +1,8 @@
-import { getBindingActions, getDefaultBindings, getRemappedConfig } from './game-bindings'
+import { getBindingActions, getDefaultBindings, getRemappedConfig, isResetAvailable } from './game-bindings'
 import { getConfigMacros, getConfiguredGameConfig } from './game-config-macros'
 import { BINDING_LAYOUTS, DEFAULT_BINDING_LAYOUT, DEFAULT_CONTROLLER_NOTATION, GAME_DATA_KIND } from './constants'
 import { getBindingSettingsKey, getGameConfigPath, getSchemeSettingsKey } from './game-scheme'
-import type { BindingAction, BindingSettingsKey, SchemeSettingsKey, BindingLayout, Character, ControllerNotation, EddienputConfig, Game, GameId, InputHistoryOrder, InputScheme, PlayerSide, SchemeId, SparseRecord } from './types'
+import type { BindingAction, BindingSettingsKey, SchemeSettingsKey, BindingLayout, Character, ControllerNotation, EddienputConfig, Game, GameId, InputHistoryOrder, InputScheme, PlayerSide, ResetShortcutSelection, SchemeId, SparseRecord } from './types'
 
 export type TrainingConfigPreferences = {
   characters: SparseRecord<GameId, string>
@@ -13,6 +13,7 @@ export type TrainingConfigPreferences = {
   controllerNotations: SparseRecord<SchemeSettingsKey, ControllerNotation>
   macroSelections: SparseRecord<SchemeSettingsKey, Record<string, string>>
   keptMacros: SparseRecord<SchemeSettingsKey, Record<string, boolean>>
+  resetShortcuts: SparseRecord<SchemeSettingsKey, ResetShortcutSelection>
   side: PlayerSide
   inputHistoryOrder: InputHistoryOrder
 }
@@ -38,6 +39,8 @@ export type ResolvedGameTrainingConfig = {
   controllerNotation: ControllerNotation
   macroSelections: Record<string, string>
   keptMacros: Record<string, boolean>
+  resetShortcut: ResetShortcutSelection
+  unavailableActions: string[]
 }
 
 function getBindingLayout(value: BindingLayout | undefined) {
@@ -60,6 +63,10 @@ export function deriveGameTrainingConfig(game: Game | undefined, gameCharacters:
   const bindingActions = getBindingActions(scheme)
   const bindings = preferences.buttonBindings[bindingSettingsKey] ?? getDefaultBindings(bindingActions, scheme, bindingLayout)
 
+  const resetShortcut = preferences.resetShortcuts[schemeSettingsKey] ?? getDefaultResetShortcut(scheme)
+  const resetAvailable = isResetAvailable(scheme, bindings, resetShortcut)
+  const keptMacros = preferences.keptMacros[schemeSettingsKey] ?? {}
+
   return {
     gameCharacters,
     selectedCharacter,
@@ -71,13 +78,20 @@ export function deriveGameTrainingConfig(game: Game | undefined, gameCharacters:
     configPath: getGameConfigPath(game.id, scheme.id),
     defaultPressLength: preferences.defaultPressLengths[schemeSettingsKey] ?? 1,
     gameConfig: configuredGameConfig,
-    remappedConfig: configuredGameConfig ? getRemappedConfig(configuredGameConfig, scheme, bindingActions, bindings, preferences.keptMacros[schemeSettingsKey] ?? {}) : undefined,
+    remappedConfig: configuredGameConfig ? getRemappedConfig(configuredGameConfig, scheme, bindingActions, bindings, keptMacros, resetShortcut) : undefined,
     macros: getConfigMacros(configuredGameConfig),
     bindingActions,
     bindings,
     bindingLayout,
     controllerNotation: preferences.controllerNotations[schemeSettingsKey] ?? DEFAULT_CONTROLLER_NOTATION,
     macroSelections: preferences.macroSelections[schemeSettingsKey] ?? {},
-    keptMacros: preferences.keptMacros[schemeSettingsKey] ?? {},
+    keptMacros,
+    resetShortcut,
+    unavailableActions: resetAvailable || scheme.resetAction === undefined ? [] : [scheme.resetAction],
   }
+}
+
+export function getDefaultResetShortcut(scheme: InputScheme): ResetShortcutSelection {
+  if (!scheme.resetShortcut) return { buttonId: '', useFunctionModifier: false }
+  return { buttonId: scheme.resetShortcut.defaultButton ?? '', useFunctionModifier: true }
 }

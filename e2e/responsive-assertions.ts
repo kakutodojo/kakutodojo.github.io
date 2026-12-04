@@ -9,6 +9,8 @@ export const VIEWPORTS = {
   fullHd: { name: 'full hd', width: 1920, height: 1080 },
 } as const
 
+export const MINIMUM_TOUCH_TARGET_PX = 44
+
 export const RESPONSIVE_VIEWPORTS = Object.freeze(Object.values(VIEWPORTS))
 
 export async function expectNoHorizontalOverflow(page: Page) {

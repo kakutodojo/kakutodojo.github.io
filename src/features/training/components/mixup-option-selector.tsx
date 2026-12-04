@@ -1,45 +1,55 @@
-import { getMixupSelectionKey } from '../playback-preview'
+import { PREVIEW_LABEL_SEPARATOR } from '../constants'
+import { useId } from 'react'
+import { getMixupSelectionKey, getMixupTotalWeight, getOptionDescription, getOptionPercentage, getSelectedOption } from '../playback-preview'
 import type { MixupBlock } from '../types'
 import { useMixupSelections } from './mixup-selection-context'
 
-const PERCENTAGE_SCALE = 100
 const FIRST_ITERATION = 1
-const MAX_OPTION_DESCRIPTION_LENGTH = 24
-const ELLIPSIS = '…'
-
-function getOptionDescription(description: string, optionNumber: number) {
-  const value = description || `Option ${optionNumber}`
-  return value.length > MAX_OPTION_DESCRIPTION_LENGTH ? `${value.slice(0, MAX_OPTION_DESCRIPTION_LENGTH - ELLIPSIS.length)}${ELLIPSIS}` : value
-}
+const MAX_INLINE_OPTIONS = 8
 
 type MixupOptionSelectorProps = {
   sectionId: number
   loopCount: number
   mixup: MixupBlock
   sectionNumber: number
+  mixupNumber: number
   showSectionNumber: boolean
 }
 
-export function MixupOptionSelector({ sectionId, loopCount, mixup, sectionNumber, showSectionNumber }: MixupOptionSelectorProps) {
+export function MixupOptionSelector({ sectionId, loopCount, mixup, sectionNumber, mixupNumber, showSectionNumber }: MixupOptionSelectorProps) {
   const { selections, updateSelections } = useMixupSelections()
-  const totalWeight = mixup.options.reduce((total, option) => total + option.weight, 0)
-  const mixupLabel = `${showSectionNumber ? `Section ${sectionNumber} ` : ''}mixup`
+  const selectorId = useId()
+  const totalWeight = getMixupTotalWeight(mixup)
+  const mixupLabel = `${showSectionNumber ? `Section ${sectionNumber}${PREVIEW_LABEL_SEPARATOR}` : ''}Mixup ${mixupNumber}`
 
   const defaultOption = mixup.options[0]
   if (!defaultOption) return null
 
   return Array.from({ length: loopCount }, (_, iterationIndex) => {
     const selectionKey = getMixupSelectionKey(sectionId, mixup.id, iterationIndex)
-    const selectedOptionId = selections[selectionKey] ?? defaultOption.id
-    const iterationLabel = loopCount > FIRST_ITERATION ? ` · Iteration ${iterationIndex + FIRST_ITERATION}/${loopCount}` : ''
+    const selectedOption = getSelectedOption(sectionId, mixup, selections, iterationIndex)
+    const iterationLabel = loopCount > FIRST_ITERATION ? `${PREVIEW_LABEL_SEPARATOR}Iteration ${iterationIndex + FIRST_ITERATION}/${loopCount}` : ''
+    const labelId = `${selectorId}-${iterationIndex}`
+    const selectOption = (optionId: number) => updateSelections((current) => ({ ...current, [selectionKey]: optionId }))
+    const getOptionLabel = (description: string, optionIndex: number, weight: number) => `${getOptionDescription(description, optionIndex + FIRST_ITERATION)}${PREVIEW_LABEL_SEPARATOR}${getOptionPercentage(weight, totalWeight)}%`
 
     return <div className="mixup-preview" key={selectionKey}>
-      <span>{mixupLabel}{iterationLabel}</span>
-      <div className="mixup-options" role="group" aria-label={`${mixupLabel}${iterationLabel} option`}>
-        {mixup.options.map((option, optionIndex) => <button className={selectedOptionId === option.id ? 'mixup-option selected' : 'mixup-option'} key={option.id} type="button" title={option.sequence.description || undefined} onClick={() => updateSelections((current) => ({ ...current, [selectionKey]: option.id }))}>
-          {getOptionDescription(option.sequence.description, optionIndex + FIRST_ITERATION)} · {Math.round((option.weight / totalWeight) * PERCENTAGE_SCALE)}%
-        </button>)}
-      </div>
+      <span id={labelId}>{mixupLabel}{iterationLabel}</span>
+      {mixup.description && <span className="mixup-selection-description">{mixup.description}</span>}
+      {mixup.options.length > MAX_INLINE_OPTIONS
+        ? <div className="mixup-select-control">
+            <select aria-labelledby={labelId} value={selectedOption.id} onChange={(event) => selectOption(Number(event.target.value))}>
+              {mixup.options.map((option, optionIndex) => <option key={option.id} value={option.id}>
+                {getOptionLabel(option.sequence.description, optionIndex, option.weight)}
+              </option>)}
+            </select>
+            <span className="mixup-selection-description">{getOptionDescription(selectedOption.sequence.description, mixup.options.indexOf(selectedOption) + FIRST_ITERATION)}</span>
+          </div>
+        : <div className="mixup-options" role="group" aria-labelledby={labelId}>
+            {mixup.options.map((option, optionIndex) => <button className={selectedOption.id === option.id ? 'mixup-option selected' : 'mixup-option'} key={option.id} type="button" aria-pressed={selectedOption.id === option.id} onClick={() => selectOption(option.id)}>
+              {getOptionLabel(option.sequence.description, optionIndex, option.weight)}
+            </button>)}
+          </div>}
     </div>
   })
 }

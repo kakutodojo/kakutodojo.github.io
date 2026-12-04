@@ -2,7 +2,7 @@ import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parse } from 'yaml'
-import { getDefaultEddienputConfig } from '../src/lib/eddieinput-config-generation.js'
+import { getDefaultEddienputConfig, stringifyEddienputConfig } from '../src/lib/eddieinput-config-generation.js'
 import { validateCharacterData, validateGameData } from '../src/lib/game-data-validation.js'
 import { validateEddienputConfig } from './validate-eddienput-config.mjs'
 
@@ -21,7 +21,7 @@ async function writeGameConfigs(game, sourcePath) {
     const generatedConfig = getDefaultEddienputConfig(config, scheme)
     validateEddienputConfig(generatedConfig, `${sourcePath} (configs.${configName})`)
     const configPath = path.join(configDirectory, `dojo-${game.id}-${configName}.json`)
-    await writeFile(configPath, `${JSON.stringify(generatedConfig, null, 2)}\n`)
+    await writeFile(configPath, stringifyEddienputConfig(generatedConfig))
   }))
 }
 

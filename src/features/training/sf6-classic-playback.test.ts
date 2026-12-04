@@ -48,9 +48,9 @@ describe('SF6 Classic comprehensive playback', () => {
         blocks: [
           { kind: 'sequence', sequence: { description: 'Before mixups' } },
           { kind: 'mixup', description: 'Strike mixup', options: [
-            { weight: 3, sequence: { description: 'Punch macros\nKick macros', source: 'PP PPP\nLMP LHP MHP' } },
-            { weight: 2, sequence: { description: 'Hold and release macros' } },
-            { weight: 1, sequence: { description: 'Sequence' } },
+            { weight: 3, sequence: { description: 'Punch macros', source: 'PP PPP\nLMP LHP MHP' } },
+            { weight: 2, sequence: { description: 'Kick macros' } },
+            { weight: 1, sequence: { description: 'Hold and release macros' } },
           ] },
           { kind: 'mixup', description: 'Mixup with a looped option', options: [
             { weight: 2, sequence: { description: 'Repeated option', loops: 3 } },

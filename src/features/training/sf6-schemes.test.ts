@@ -56,7 +56,7 @@ describe('SF6 scheme data contracts', () => {
       { key: 'FN', label: 'FN', selectionLabel: 'FN' },
     ])
     const availableActions = getAvailableInputActions(MODERN_SCHEME)
-    expect(availableActions).toEqual([...MODERN_ACTIONS, 'START', 'BEEP', 'FN'])
+    expect(availableActions).toEqual([...MODERN_ACTIONS, 'START', 'BEEP', 'FN', 'RESET'])
     for (const action of CLASSIC_ONLY_ACTIONS) expect(availableActions).not.toContain(action)
   })
 

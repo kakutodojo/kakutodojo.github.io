@@ -1,11 +1,15 @@
 import { useMemo, useState } from 'react'
 import { generatePlayback, getDefaultSections } from '../playback-generation'
+import { getPlaybackDurationRange } from '../playback-duration'
 import { requestPlaybackDownload } from '../playback-download'
 import { importPlayback } from '../playback-file'
 import { useAutoResizeTextarea } from '../use-auto-resize-textarea'
 import type { Game, InputHistoryOrder, InputScheme, InputSection, PlayerSide } from '../types'
 import { CollapsiblePanel } from './collapsible-panel'
-import { PlaybackHistory } from './playback-history'
+import { DurationSummary } from './duration-summary'
+import { PreviewPanel } from './preview-panel'
+
+const PLAYBACK_FILE_LABEL = 'Eddieinput playback'
 
 type PlaybackPanelProps = {
   playback: PlaybackPanelPlayback
@@ -24,6 +28,8 @@ type PlaybackPanelContext = {
   macros: Record<string, string>
   side: PlayerSide
   inputHistoryOrder: InputHistoryOrder
+  fps: number
+  unavailableActions: readonly string[]
 }
 
 type PlaybackPanelActions = {
@@ -37,13 +43,14 @@ export function PlaybackPanel({
 }: PlaybackPanelProps) {
   const [playbackActionError, setPlaybackActionError] = useState<string>()
   const [isPlaybackFileOpen, setIsPlaybackFileOpen] = useState(false)
+  const durationRange = useMemo(() => getPlaybackDurationRange(playback.sections, context.scheme, context.macros), [context.macros, context.scheme, playback.sections])
   const generatedPlayback = useMemo(() => (
-    isPlaybackFileOpen ? generatePlayback(context.game, context.scheme, context.macros, playback.sections) : undefined
-  ), [context.game, context.macros, context.scheme, isPlaybackFileOpen, playback.sections])
+    isPlaybackFileOpen ? generatePlayback(context.game, context.scheme, context.macros, playback.sections, context.unavailableActions) : undefined
+  ), [context.game, context.macros, context.scheme, context.unavailableActions, isPlaybackFileOpen, playback.sections])
   const playbackTextareaRef = useAutoResizeTextarea(generatedPlayback?.generatedPlayback ?? '')
 
   const savePlayback = () => {
-    const result = generatePlayback(context.game, context.scheme, context.macros, playback.sections)
+    const result = generatePlayback(context.game, context.scheme, context.macros, playback.sections, context.unavailableActions)
     if (result.playbackError) {
       setPlaybackActionError(`Playback cannot be generated. ${result.playbackError}`)
       return
@@ -64,11 +71,14 @@ export function PlaybackPanel({
 
   return (
     <div className="playback-config">
-      <PlaybackHistory gameId={context.game.id} scheme={context.scheme} sections={playback.sections} macros={context.macros} side={context.side} order={context.inputHistoryOrder} defaultOpen={false} />
-      <CollapsiblePanel className="playback-file" summary="Eddieinput playback" defaultOpen={false} onOpenChange={setIsPlaybackFileOpen}>
-        {(isOpen) => isOpen && (generatedPlayback?.playbackError
+      <PreviewPanel gameId={context.game.id} scheme={context.scheme} sections={playback.sections} macros={context.macros} side={context.side} order={context.inputHistoryOrder} fps={context.fps} />
+      <CollapsiblePanel className="playback-file" summary={<><span>{PLAYBACK_FILE_LABEL}</span><DurationSummary range={durationRange} fps={context.fps} /></>} defaultOpen={false} onOpenChange={setIsPlaybackFileOpen}>
+        {generatedPlayback?.playbackError
           ? <p className="playback-error">Playback cannot be generated. {generatedPlayback.playbackError}</p>
-          : <textarea ref={playbackTextareaRef} aria-label="Eddieinput playback" readOnly rows={1} value={generatedPlayback?.generatedPlayback ?? ''} />)}
+          : <>
+              {generatedPlayback?.playbackWarning && <p className="playback-error" role="status">{generatedPlayback.playbackWarning}</p>}
+              <textarea ref={playbackTextareaRef} aria-label={PLAYBACK_FILE_LABEL} readOnly rows={1} value={generatedPlayback?.generatedPlayback ?? ''} />
+            </>}
       </CollapsiblePanel>
       <div className="playback-actions">
         <button className="save-config" type="button" onClick={savePlayback}>Save playback</button>

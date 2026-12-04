@@ -22,6 +22,7 @@ function GameSettingsContent() {
         controllerNotation: state.controllerNotation,
         macroSelections: state.macroSelections,
         keptMacros: state.keptMacros,
+        resetShortcut: state.resetShortcut,
       }}
       actions={{
         setDefaultPressLength: state.setDefaultPressLength,
@@ -31,6 +32,7 @@ function GameSettingsContent() {
         updateBinding: state.updateBinding,
         setMacroSelection: state.setMacroSelection,
         setKeptMacro: state.setKeptMacro,
+        setResetShortcut: state.setResetShortcut,
         restoreSchemeSettings: state.restoreSchemeSettings,
       }}
     />}

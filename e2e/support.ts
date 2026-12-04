@@ -67,11 +67,32 @@ export const E2E_LABELS = {
   addInput: 'Add input',
   availableControllerButtons: 'Available controller buttons',
   eddieinputGenerator: 'Eddienput generator',
+  eddieinputPlayback: 'Eddieinput playback',
+  eddieinputSequence: 'Eddieinput sequence',
   gameSettings: 'Game settings',
   openInputBuilder: '+ Add input',
+  resetShortcutButton: 'Reset shortcut button',
   restoreSettings: 'Restore settings',
   selectGame: 'Select your game',
 } as const
+
+export const PREVIEW_MODE_LABELS = {
+  full: 'Full',
+  compact: 'Compact',
+  graph: 'Graph',
+  schema: 'Schema',
+} as const
+
+export const PLAYBACK_SELECTORS = {
+  preview: '.playback-config > .playback-preview',
+  sectionPreview: '.sequence-list > .playback-preview',
+  toggle: ':scope > .collapsible-summary',
+  branchSelectionsToggle: '.playback-selections > .collapsible-summary',
+  file: '.playback-file',
+  upload: 'input[type="file"]',
+} as const
+
+export const PLAYBACK_TEXT_MIME_TYPE = 'text/plain'
 
 export const BINDING_SELECTORS = {
   openOptions: '.binding-select[open] .binding-select-options',
@@ -111,11 +132,12 @@ export async function openSf6Generator(page: Page) {
 }
 
 export async function openPlaybackFile(page: Page) {
-  const playbackFile = page.locator('.playback-file')
-  if (await playbackFile.getAttribute('open') === null) {
-    await playbackFile.locator('summary').click()
+  const playbackFile = page.locator(PLAYBACK_SELECTORS.file)
+  const toggle = playbackFile.locator(PLAYBACK_SELECTORS.toggle)
+  if (await toggle.getAttribute('aria-expanded') === 'false') {
+    await toggle.click()
   }
-  return page.getByLabel('Eddieinput playback')
+  return page.getByLabel(E2E_LABELS.eddieinputPlayback)
 }
 
 export async function selectControllerLayout(

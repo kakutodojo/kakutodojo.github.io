@@ -26,7 +26,7 @@ test('applies each game style to representative actions and bindings', async ({ 
       const option = page.locator(BINDING_SELECTORS.openOptions)
         .getByRole('button', { name: gameCase.representativeAction, exact: true })
         .first()
-      await expect(option, `${gameCase.name} picker options use the generic text color`).toHaveCSS('color', 'rgb(248, 250, 252)')
+      await expect(option, `${gameCase.name} picker options reuse their action color`).toHaveCSS('color', actionColor)
       await option.click()
       await expect(binding).toHaveText(gameCase.representativeAction)
       await expect(binding, `${gameCase.name} binding reuses its action color`).toHaveCSS('color', actionColor)
@@ -52,9 +52,18 @@ test('applies SF6 Modern-specific action and binding colors', async ({ page }) =
   await page.locator(BINDING_SELECTORS.openOptions).getByRole('button', { name: 'SP', exact: true }).click()
   await expect(binding).toHaveText('SP')
   await expect(binding, 'Modern binding reuses the SP color').toHaveCSS('color', 'rgb(196, 181, 253)')
+
+  await binding.click()
+  const chord = page.locator(BINDING_SELECTORS.openOptions).getByRole('button', { name: 'H+SP', exact: true })
+  await expect(chord.getByText('H', { exact: true })).toHaveCSS('color', 'rgb(248, 113, 113)')
+  await expect(chord.getByText('SP', { exact: true })).toHaveCSS('color', 'rgb(196, 181, 253)')
+  await chord.click()
+  await expect(binding).toHaveText('H+SP')
+  await expect(binding.getByText('H', { exact: true })).toHaveCSS('color', 'rgb(248, 113, 113)')
+  await expect(binding.getByText('SP', { exact: true })).toHaveCSS('color', 'rgb(196, 181, 253)')
 })
 
-test('uses direct Marvel action and binding colors while keeping picker options and compounds neutral', async ({ page }) => {
+test('uses direct Marvel colors in bindings and picker options while keeping compounds neutral', async ({ page }) => {
   const lightColor = 'rgb(232, 121, 249)'
   const genericTextColor = 'rgb(248, 250, 252)'
 
@@ -62,11 +71,16 @@ test('uses direct Marvel action and binding colors while keeping picker options 
   const sequence = page.getByLabel('Eddieinput sequence')
   await sequence.fill('L')
   await sequence.blur()
-  const historyAction = page.locator('.collapsible-input-history .action-marvel-tokon-standard-l').first()
+  const sequencePreview = page.locator('.sequence-panel').first().locator('.sequence-preview')
+  await expect(sequencePreview.locator('.collapsible-summary')).toHaveAttribute('aria-expanded', 'false')
+  await sequencePreview.locator('.collapsible-summary').click()
+  await sequencePreview.getByRole('button', { name: 'Full', exact: true }).click()
+  const historyAction = sequencePreview.locator('.action-marvel-tokon-standard-l').first()
   await expect(historyAction, 'history tokens use the direct L action class').toHaveCSS('background-color', lightColor)
-  const playbackHistory = page.locator('.playback-config > .playback-history')
-  await playbackHistory.locator('summary').click()
-  const playbackAction = playbackHistory.locator('.action-marvel-tokon-standard-l').first()
+  const preview = page.locator('.playback-config > .playback-preview')
+  await preview.locator('.collapsible-summary').click()
+  await preview.getByRole('button', { name: 'Full', exact: true }).click()
+  const playbackAction = preview.locator('.action-marvel-tokon-standard-l').first()
   await expect(playbackAction, 'playback tokens use the direct L action class').toHaveCSS('background-color', lightColor)
 
   await page.getByRole('button', { name: E2E_LABELS.openInputBuilder }).click()
@@ -78,7 +92,7 @@ test('uses direct Marvel action and binding colors while keeping picker options 
   await binding.click()
   const options = page.locator(BINDING_SELECTORS.openOptions)
   const lightOption = options.getByRole('button', { name: 'L', exact: true })
-  await expect(lightOption, 'Marvel options retain generic picker text styling').toHaveCSS('color', genericTextColor)
+  await expect(lightOption, 'Marvel options reuse the L action color').toHaveCSS('color', lightColor)
   await lightOption.click()
   await expect(binding, 'selected bindings use the matching direct binding color').toHaveCSS('color', lightColor)
 

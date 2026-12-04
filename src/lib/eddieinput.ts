@@ -1,9 +1,20 @@
 import { INPUT_CHANGE_KIND, parseInputChange, parseWait, SIMULTANEOUS_INPUT_SEPARATOR } from './eddieinput-grammar'
-import { expandMacroSteps } from './eddieinput-macros'
-import type { DirectionNotation, InputFrame, InputHistoryEntry } from './eddieinput-types'
+import { expandMacroStepEntries } from './eddieinput-macros'
+import { EDDIEINPUT_STEP_KIND, INPUT_REF_KIND, type DirectionNotation, type EddieinputParseResult, type EddieinputStep, type InputFrame, type InputHistoryEntry, type InputRef } from './eddieinput-types'
 
 export { getHeldInput, getReleasedInput, INPUT_CHANGE_KIND, SIMULTANEOUS_INPUT_SEPARATOR } from './eddieinput-grammar'
-export type { DirectionInput, DirectionNotation, InputFrame, InputHistoryEntry } from './eddieinput-types'
+export type {
+  DirectionInput,
+  DirectionNotation,
+  EddieinputInputStep,
+  EddieinputParseResult,
+  EddieinputStep,
+  EddieinputWaitStep,
+  InputFrame,
+  InputHistoryEntry,
+  InputRef,
+  InputRefKind,
+} from './eddieinput-types'
 
 export function mirrorDirection(direction: string, notation: DirectionNotation) {
   return notation.directions.find((item) => item.id === direction)?.mirror ?? direction
@@ -49,72 +60,104 @@ function getDirectionsByNotation(notation: DirectionNotation) {
   return directionsByNotation
 }
 
-export function parseEddieinput(source: string, availableActions: EddieinputAction[], macros: Record<string, string>, notation: DirectionNotation): InputFrame[] {
-  const heldActions = new Set<string>()
-  let heldDirection = notation.neutral
-  const frames: InputFrame[] = []
+export type EddieinputParser = {
+  parse: (source: string) => EddieinputParseResult
+}
+
+export function createEddieinputParser(availableActions: EddieinputAction[], macros: Record<string, string>, notation: DirectionNotation): EddieinputParser {
   const actionsByNotation = getActionsByNotation(availableActions)
   const directionsByNotation = getDirectionsByNotation(notation)
-  const steps = expandMacroSteps(source, macros)
+  const heldActions = new Set<string>()
+  let heldDirection = notation.neutral
 
-  for (const step of steps) {
-    const waitFrames = parseWait(step)
-    if (waitFrames !== undefined) {
-      for (let frame = 0; frame < waitFrames; frame += 1) {
-        frames.push({ direction: heldDirection, actions: [...heldActions] })
-      }
-      continue
-    }
+  const parse = (source: string): EddieinputParseResult => {
+    const frames: InputFrame[] = []
+    const steps: EddieinputStep[] = []
 
-    const changes = step.split(SIMULTANEOUS_INPUT_SEPARATOR).map((input) => parseInputChange(input))
-    const tappedActions = new Set<string>()
-    const actionStates = new Map<string, boolean>()
-    let frameDirection = heldDirection
-
-    for (const change of changes) {
-      const direction = directionsByNotation.get(change.value)
-      const action = actionsByNotation.get(change.value)
-
-      if (!direction && !action) {
-        throw new Error(`Unknown input “${change.value}”.`)
-      }
-
-      if (direction) {
-        if (change.kind === INPUT_CHANGE_KIND.hold) {
-          heldDirection = direction.id
-          frameDirection = direction.id
-        }
-        if (change.kind === INPUT_CHANGE_KIND.release) {
-          heldDirection = notation.neutral
-          frameDirection = notation.neutral
-        }
-        if (change.kind === INPUT_CHANGE_KIND.tap) {
-          frameDirection = direction.id
+    for (const { step, token, neutral } of expandMacroStepEntries(source, macros, notation.neutral)) {
+      const waitFrames = parseWait(step)
+      if (waitFrames !== undefined) {
+        steps.push({ kind: EDDIEINPUT_STEP_KIND.wait, start: frames.length, frames: waitFrames })
+        for (let frame = 0; frame < waitFrames; frame += 1) {
+          frames.push({ direction: heldDirection, actions: [...heldActions] })
         }
         continue
       }
 
-      if (change.kind === INPUT_CHANGE_KIND.hold) {
-        heldActions.add(action!)
-        actionStates.set(action!, true)
+      const changes = step.split(SIMULTANEOUS_INPUT_SEPARATOR).map((input) => parseInputChange(input))
+      const holds: InputRef[] = []
+      const releases: InputRef[] = []
+      const taps: InputRef[] = []
+      const tappedActions = new Set<string>()
+      const actionStates = new Map<string, boolean>()
+      let frameDirection = heldDirection
+
+      for (const change of changes) {
+        const direction = directionsByNotation.get(change.value)
+        const action = actionsByNotation.get(change.value)
+
+        if (!direction && !action) {
+          throw new Error(`Unknown input “${change.value}”.`)
+        }
+
+        if (direction) {
+          const ref: InputRef = { kind: INPUT_REF_KIND.direction, id: direction.id }
+          if (direction.id === notation.neutral) {
+            heldDirection = notation.neutral
+            frameDirection = notation.neutral
+            taps.push(ref)
+            continue
+          }
+          if (change.kind === INPUT_CHANGE_KIND.hold) {
+            heldDirection = direction.id
+            frameDirection = direction.id
+            holds.push(ref)
+          }
+          if (change.kind === INPUT_CHANGE_KIND.release) {
+            heldDirection = notation.neutral
+            frameDirection = notation.neutral
+            releases.push(ref)
+          }
+          if (change.kind === INPUT_CHANGE_KIND.tap) {
+            frameDirection = direction.id
+            taps.push(ref)
+          }
+          continue
+        }
+
+        const ref: InputRef = { kind: INPUT_REF_KIND.action, id: action! }
+        if (change.kind === INPUT_CHANGE_KIND.hold) {
+          heldActions.add(action!)
+          actionStates.set(action!, true)
+          holds.push(ref)
+        }
+        if (change.kind === INPUT_CHANGE_KIND.release) {
+          heldActions.delete(action!)
+          actionStates.set(action!, false)
+          releases.push(ref)
+        }
+        if (change.kind === INPUT_CHANGE_KIND.tap) {
+          tappedActions.add(action!)
+          actionStates.set(action!, true)
+          taps.push(ref)
+        }
       }
-      if (change.kind === INPUT_CHANGE_KIND.release) {
-        heldActions.delete(action!)
-        actionStates.set(action!, false)
-      }
-      if (change.kind === INPUT_CHANGE_KIND.tap) {
-        tappedActions.add(action!)
-        actionStates.set(action!, true)
-      }
+
+      steps.push({ kind: EDDIEINPUT_STEP_KIND.input, start: frames.length, token, neutral, holds, releases, taps })
+      frames.push({
+        direction: frameDirection,
+        actions: [...new Set([...heldActions, ...tappedActions])].filter((action) => actionStates.get(action) !== false),
+      })
     }
 
-    frames.push({
-      direction: frameDirection,
-      actions: [...new Set([...heldActions, ...tappedActions])].filter((action) => actionStates.get(action) !== false),
-    })
+    return { frames, steps }
   }
 
-  return frames
+  return { parse }
+}
+
+export function parseEddieinput(source: string, availableActions: EddieinputAction[], macros: Record<string, string>, notation: DirectionNotation): InputFrame[] {
+  return createEddieinputParser(availableActions, macros, notation).parse(source).frames
 }
 
 export function groupInputHistory(frames: InputFrame[]): InputHistoryEntry[] {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupInputHistory, mirrorDirection, parseEddieinput, type DirectionNotation } from './eddieinput'
+import { createEddieinputParser, groupInputHistory, mirrorDirection, parseEddieinput, type DirectionNotation } from './eddieinput'
 
 const NUMPAD_NOTATION: DirectionNotation = {
   neutral: '5',
@@ -44,6 +44,10 @@ describe('parseEddieinput macros', () => {
       { direction: '3', actions: [] },
       { direction: '6', actions: [] },
     ])
+  })
+
+  it('rejects macros that reference each other through simultaneous inputs', () => {
+    expect(() => parseEddieinput('A', ['LP', 'MP'], { A: 'B+LP', B: 'A+MP' }, NUMPAD_NOTATION)).toThrow('references itself')
   })
 
   it('rejects holds and releases of macros', () => {
@@ -159,5 +163,78 @@ describe('parseEddieinput macros', () => {
     expect(() => parseEddieinput('invalid', [], {}, DFBU_NOTATION)).toThrow('Unknown input “invalid”.')
     expect(mirrorDirection('df', DFBU_NOTATION)).toBe('db')
     expect(groupInputHistory([{ direction: 'n', actions: [] }, { direction: 'n', actions: [] }])).toEqual([{ direction: 'n', actions: [], frames: 2 }])
+  })
+})
+
+describe('createEddieinputParser', () => {
+  it.each(['5', '[5]', ']5['])('clears a held direction with %s without releasing buttons', (neutral) => {
+    const macroDefinitions: Record<string, string>[] = [{}, { '5': ']1[' }]
+    for (const macros of macroDefinitions) {
+      const parser = createEddieinputParser(['LP'], macros, NUMPAD_NOTATION)
+      const result = parser.parse(`[4]+[LP] ${neutral}+LP W2`)
+
+      expect(result.frames).toEqual([
+        { direction: '4', actions: ['LP'] },
+        { direction: '5', actions: ['LP'] },
+        { direction: '5', actions: ['LP'] },
+        { direction: '5', actions: ['LP'] },
+      ])
+      expect(result.steps[1]).toMatchObject({ neutral: true, holds: [], taps: expect.arrayContaining([{ kind: 'action', id: 'LP' }]) })
+    }
+  })
+
+  it.each(['n', '[n]', ']n['])('normalizes %s using the game neutral notation', (neutral) => {
+    const parser = createEddieinputParser([], {}, DFBU_NOTATION)
+    const result = parser.parse(`[b] ${neutral} W1`)
+
+    expect(result.frames.map((frame) => frame.direction)).toEqual(['b', 'n', 'n'])
+    expect(result.steps[1]).toMatchObject({ neutral: true, holds: [], releases: [], taps: [{ kind: 'direction', id: 'n' }] })
+  })
+
+  it('returns steps for waits, holds, releases and taps', () => {
+    const parser = createEddieinputParser(['LP'], {}, NUMPAD_NOTATION)
+    const result = parser.parse('2 [LP] W2 ]LP[')
+
+    expect(result.frames).toEqual([
+      { direction: '2', actions: [] },
+      { direction: '5', actions: ['LP'] },
+      { direction: '5', actions: ['LP'] },
+      { direction: '5', actions: ['LP'] },
+      { direction: '5', actions: [] },
+    ])
+    expect(result.steps).toEqual([
+      { kind: 'input', start: 0, token: '2', neutral: false, holds: [], releases: [], taps: [{ kind: 'direction', id: '2' }] },
+      { kind: 'input', start: 1, token: '[LP]', neutral: false, holds: [{ kind: 'action', id: 'LP' }], releases: [], taps: [] },
+      { kind: 'wait', start: 2, frames: 2 },
+      { kind: 'input', start: 4, token: ']LP[', neutral: false, holds: [], releases: [{ kind: 'action', id: 'LP' }], taps: [] },
+    ])
+  })
+
+  it('keeps the source token for macro-expanded inputs', () => {
+    const parser = createEddieinputParser(['LP'], { '5': ']1[' }, NUMPAD_NOTATION)
+    const result = parser.parse('5')
+
+    expect(result.frames).toEqual([{ direction: '5', actions: [] }])
+    expect(result.steps).toEqual([
+      { kind: 'input', start: 0, token: '5', neutral: true, holds: [], releases: [{ kind: 'direction', id: '1' }], taps: [] },
+    ])
+  })
+
+  it('marks steps that write the neutral input, including inside macros', () => {
+    const macros = { '5': ']1[', CLEAR: '5+]LP[' }
+    const parser = createEddieinputParser(['LP'], macros, NUMPAD_NOTATION)
+    const steps = parser.parse('[1] 5+LP ]1[ CLEAR').steps
+
+    expect(steps.map((step) => step.kind === 'input' && step.neutral)).toEqual([false, true, false, true])
+  })
+
+  it('carries held state across parse calls', () => {
+    const parser = createEddieinputParser(['LP'], {}, NUMPAD_NOTATION)
+
+    expect(parser.parse('6+[LP]').frames).toEqual([{ direction: '6', actions: ['LP'] }])
+    expect(parser.parse('W1 ]LP[').frames).toEqual([
+      { direction: '5', actions: ['LP'] },
+      { direction: '5', actions: [] },
+    ])
   })
 })

@@ -38,7 +38,7 @@ loop 2
     endloop
   # Special actions
   option 1
-    5+START+BEEP W1 F
+    5+START+BEEP W1 F RESET
   endmix
   # After mixups
   [Throw]+[GR] W1 ]Throw[+]GR[

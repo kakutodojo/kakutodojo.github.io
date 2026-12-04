@@ -8,12 +8,13 @@ type TrainingInputContextValue = {
   side: PlayerSide
   inputHistoryOrder: InputHistoryOrder
   defaultPressLength: number
+  fps: number
 }
 
 const TrainingInputContext = createContext<TrainingInputContextValue | undefined>(undefined)
 
-export function TrainingInputProvider({ gameId, scheme, macros, side, inputHistoryOrder, defaultPressLength, children }: TrainingInputContextValue & { children: ReactNode }) {
-  const value = useMemo(() => ({ gameId, scheme, macros, side, inputHistoryOrder, defaultPressLength }), [defaultPressLength, gameId, inputHistoryOrder, macros, scheme, side])
+export function TrainingInputProvider({ gameId, scheme, macros, side, inputHistoryOrder, defaultPressLength, fps, children }: TrainingInputContextValue & { children: ReactNode }) {
+  const value = useMemo(() => ({ gameId, scheme, macros, side, inputHistoryOrder, defaultPressLength, fps }), [defaultPressLength, fps, gameId, inputHistoryOrder, macros, scheme, side])
   return <TrainingInputContext.Provider value={value}>{children}</TrainingInputContext.Provider>
 }
 

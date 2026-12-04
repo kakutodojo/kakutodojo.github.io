@@ -203,4 +203,22 @@ describe('game data validation', () => {
     expect(() => validateGameData(invalidGame, 'test-game.yaml')).toThrow('game.inputSchemes[0].defaultBindings.default.BtnX must be a non-empty string')
   })
 
+  it('validates the scheme reset action', () => {
+    const [scheme] = VALID_GAME.inputSchemes
+    const game = (resetAction: unknown) => ({ ...VALID_GAME, inputSchemes: [{ ...scheme, bindableActions: ['P', 'RESET'], resetAction }] })
+    expect(validateGameData(game('RESET'), 'test-game.yaml')).toMatchObject({ id: 'test-game' })
+    expect(() => validateGameData(game(''), 'test-game.yaml')).toThrow('game.inputSchemes[0].resetAction must be a non-empty string')
+    expect(() => validateGameData(game('START'), 'test-game.yaml')).toThrow('game.inputSchemes[0].resetAction must reference a bindable action ID')
+  })
+
+  it('validates reset shortcuts', () => {
+    const [scheme] = VALID_GAME.inputSchemes
+    const game = (resetShortcut: unknown) => ({ ...VALID_GAME, inputSchemes: [{ ...scheme, bindableActions: ['P', 'FN', 'RESET'], resetAction: 'RESET', resetShortcut }] })
+    expect(validateGameData(game({ functionModifier: 'FN', defaultButton: 'BtnShoulderR' }), 'test-game.yaml')).toMatchObject({ id: 'test-game' })
+    expect(() => validateGameData(game({ functionModifier: 'FN', extra: true }), 'test-game.yaml')).toThrow('game.inputSchemes[0].resetShortcut.extra is not a supported field')
+    expect(() => validateGameData(game({}), 'test-game.yaml')).toThrow('game.inputSchemes[0].resetShortcut.functionModifier must be a non-empty string')
+    expect(() => validateGameData(game({ functionModifier: 'MISSING' }), 'test-game.yaml')).toThrow('game.inputSchemes[0].resetShortcut.functionModifier must reference a bindable action ID')
+    expect(() => validateGameData(game({ functionModifier: 'FN', defaultButton: '' }), 'test-game.yaml')).toThrow('game.inputSchemes[0].resetShortcut.defaultButton must be a non-empty string')
+    expect(() => validateGameData({ ...VALID_GAME, inputSchemes: [{ ...scheme, bindableActions: ['P', 'FN'], resetShortcut: { functionModifier: 'FN' } }] }, 'test-game.yaml')).toThrow('game.inputSchemes[0].resetShortcut requires resetAction')
+  })
 })

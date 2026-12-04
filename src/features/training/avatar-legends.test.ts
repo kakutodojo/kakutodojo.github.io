@@ -38,6 +38,7 @@ describe('Avatar Legends input data', () => {
       { key: 'A+B+C', label: 'Super', selectionLabel: 'A+B+C (Super)', fallbackMacros: ['Super', 'S'] },
       { key: 'A+Flow', label: 'Throw', selectionLabel: 'A+Flow (Throw)', fallbackMacros: ['Throw', 'TH'] },
       { key: 'C+Flow', label: 'GR', selectionLabel: 'C+Flow (Guard Reversal)', fallbackMacros: ['GR'] },
+      { key: 'RESET', label: 'Reset', selectionLabel: 'Reset position' },
     ])
     expect(macros).toMatchObject({ D: 'Flow', F: 'Flow', '[D]': '[Flow]', ']D[': ']Flow[', '[F]': '[Flow]', ']F[': ']Flow[' })
   })

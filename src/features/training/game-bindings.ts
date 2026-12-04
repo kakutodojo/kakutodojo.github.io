@@ -1,26 +1,51 @@
 import { CONTROLLER_BUTTONS, DEFAULT_BINDING_PROFILE } from './constants'
 import { getConfiguredMacroOption, getConfigMacros, getHoldMacroKey, getReleaseMacroKey, isPrimitiveActionOption } from './game-config-macros'
 import { SIMULTANEOUS_INPUT_SEPARATOR } from '../../lib/eddieinput'
-import { getEddienputActionNotation } from '../../lib/eddieinput-config-generation.js'
-import type { BindingAction, BindingLayout, EddienputConfig, InputScheme } from './types'
+import { getBindableActionId, getEddienputActionNotation } from '../../lib/eddieinput-config-generation.js'
+import type { BindingAction, BindingLayout, EddienputConfig, InputScheme, ResetShortcutSelection } from './types'
+
+const RESET_BUTTON_SYMBOL = 'RESET_BUTTON'
+
+export const RESET_SHORTCUT_ISSUE = {
+  sameAsModifier: 'sameAsModifier',
+  boundWithoutModifier: 'boundWithoutModifier',
+} as const
+
+export type ResetShortcutIssue = typeof RESET_SHORTCUT_ISSUE[keyof typeof RESET_SHORTCUT_ISSUE]
+
+const actionNotationLabelsCache = new WeakMap<InputScheme, Record<string, string>>()
 
 export function getBindingActions(scheme: InputScheme) {
-  return scheme.bindableActions.map((action): BindingAction => {
-    if (typeof action === 'string') return { key: action, label: action, selectionLabel: action }
-    return {
-      key: action.id,
-      label: action.bindingLabel ?? action.label,
-      selectionLabel: action.label,
-      ...(action.fallbackMacros === undefined ? {} : { fallbackMacros: action.fallbackMacros }),
-    }
-  })
+  const hiddenAction = scheme.resetShortcut ? scheme.resetAction : undefined
+  return scheme.bindableActions
+    .filter((action) => getBindableActionId(action) !== hiddenAction)
+    .map((action): BindingAction => {
+      if (typeof action === 'string') return { key: action, label: action, selectionLabel: action }
+      return {
+        key: action.id,
+        label: action.bindingLabel ?? action.label,
+        selectionLabel: action.label,
+        ...(action.compactLabel === undefined ? {} : { compactLabel: action.compactLabel }),
+        ...(action.labelActions === undefined ? {} : { labelActions: action.labelActions }),
+        ...(action.fallbackMacros === undefined ? {} : { fallbackMacros: action.fallbackMacros }),
+      }
+    })
 }
 
-export function getActionNotationLabels(scheme: InputScheme) {
-  return Object.fromEntries(scheme.bindableActions.map((action) => {
-    const actionId = typeof action === 'string' ? action : action.id
-    return [actionId, getEddienputActionNotation(scheme, actionId)]
-  }))
+export function getActionNotationLabels(scheme: InputScheme): Record<string, string> {
+  let labels = actionNotationLabelsCache.get(scheme)
+  if (!labels) {
+    labels = Object.fromEntries(scheme.bindableActions.map((action) => {
+      const actionId = getBindableActionId(action)
+      return [actionId, getEddienputActionNotation(scheme, actionId)]
+    }))
+    actionNotationLabelsCache.set(scheme, labels)
+  }
+  return labels
+}
+
+export function getBoundButtonId(bindings: Record<string, string>, actionId: string) {
+  return Object.entries(bindings).find(([, action]) => action === actionId)?.[0]
 }
 
 export function getDefaultBindings(actions: BindingAction[], scheme: InputScheme, layout: BindingLayout) {
@@ -38,7 +63,21 @@ export function getUpdatedBindings(bindings: Record<string, string>, buttonId: s
   return nextBindings
 }
 
-export function getRemappedConfig(config: EddienputConfig, scheme: InputScheme, actions: BindingAction[], bindings: Record<string, string>, keptMacros: Record<string, boolean>) {
+export function getResetShortcutIssue(scheme: InputScheme, bindings: Record<string, string>, shortcut: ResetShortcutSelection): ResetShortcutIssue | undefined {
+  if (!scheme.resetShortcut || !shortcut.buttonId) return undefined
+  if (!shortcut.useFunctionModifier) return bindings[shortcut.buttonId] === undefined ? undefined : RESET_SHORTCUT_ISSUE.boundWithoutModifier
+  return getBoundButtonId(bindings, scheme.resetShortcut.functionModifier) === shortcut.buttonId ? RESET_SHORTCUT_ISSUE.sameAsModifier : undefined
+}
+
+export function isResetAvailable(scheme: InputScheme, bindings: Record<string, string>, shortcut: ResetShortcutSelection) {
+  if (!scheme.resetAction) return false
+  if (!scheme.resetShortcut) return Object.values(bindings).includes(scheme.resetAction)
+  if (!shortcut.buttonId) return false
+  if (shortcut.useFunctionModifier && getBoundButtonId(bindings, scheme.resetShortcut.functionModifier) === undefined) return false
+  return getResetShortcutIssue(scheme, bindings, shortcut) === undefined
+}
+
+export function getRemappedConfig(config: EddienputConfig, scheme: InputScheme, actions: BindingAction[], bindings: Record<string, string>, keptMacros: Record<string, boolean>, resetShortcut?: ResetShortcutSelection) {
   const actionKeys = new Set(actions.map((action) => action.key))
   const actionNotations = new Set(actions.map((action) => getEddienputActionNotation(scheme, action.key)))
   const boundMacros = new Set<string>(Object.values(bindings).flatMap((action) => (
@@ -51,7 +90,7 @@ export function getRemappedConfig(config: EddienputConfig, scheme: InputScheme, 
     const option = getConfiguredMacroOption(getConfigMacros(config), scheme, macro)
     if (!option) continue
     if (macro.kind === 'actionOverride' && !isPrimitiveActionOption(macro, option.actions)) {
-      const buttonId = Object.entries(bindings).find(([, action]) => action === macro.id)?.[0]
+      const buttonId = getBoundButtonId(bindings, macro.id)
       if (buttonId) {
         actionOverrideSymbols.set(option.actions.map((action) => getEddienputActionNotation(scheme, action)).join(SIMULTANEOUS_INPUT_SEPARATOR), buttonId)
         overriddenActionIds.add(macro.id)
@@ -59,7 +98,7 @@ export function getRemappedConfig(config: EddienputConfig, scheme: InputScheme, 
       continue
     }
     if (keptMacros[macro.id]) continue
-    const buttonId = Object.entries(bindings).find(([, action]) => action === option.id)?.[0]
+    const buttonId = getBoundButtonId(bindings, option.id)
     if (buttonId) { directConfigurableMacros.set(macro.id, buttonId); boundMacros.add(macro.id) }
   }
   const symbols = Object.fromEntries(Object.entries(config.Symbols ?? {}).filter(([key]) => !actionKeys.has(key) && !actionNotations.has(key) && !actionOverrideSymbols.has(key))) as Record<string, string>
@@ -70,5 +109,12 @@ export function getRemappedConfig(config: EddienputConfig, scheme: InputScheme, 
   }
   for (const [macro, buttonId] of directConfigurableMacros) symbols[macro] = buttonId
   for (const [actions, buttonId] of actionOverrideSymbols) symbols[actions] = buttonId
+  if (scheme.resetAction !== undefined && scheme.resetShortcut !== undefined && resetShortcut && isResetAvailable(scheme, bindings, resetShortcut)) {
+    const resetNotation = getEddienputActionNotation(scheme, scheme.resetAction)
+    const modifierNotation = getEddienputActionNotation(scheme, scheme.resetShortcut.functionModifier)
+    delete symbols[resetNotation]
+    symbols[RESET_BUTTON_SYMBOL] = resetShortcut.buttonId
+    macros[resetNotation] = resetShortcut.useFunctionModifier ? [modifierNotation, RESET_BUTTON_SYMBOL].join(SIMULTANEOUS_INPUT_SEPARATOR) : RESET_BUTTON_SYMBOL
+  }
   return { ...config, Symbols: symbols, Macros: macros }
 }

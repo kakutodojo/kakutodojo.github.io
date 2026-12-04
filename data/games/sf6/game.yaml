@@ -21,8 +21,31 @@ inputSchemes:
         - { id: "1", label: Down-back, symbol: "↙", mirror: "3" }
         - { id: "2", label: Down, symbol: "↓", mirror: "2" }
         - { id: "3", label: Down-forward, symbol: "↘", mirror: "1" }
-    bindableActions: [LP, MP, HP, LK, MK, HK, { id: LPK, label: LP+LK, fallbackMacros: [TH] }, { id: MPK, label: MP+MK, fallbackMacros: [DP] }, { id: HPK, label: HP+HK, fallbackMacros: [DI] }, { id: LMP, label: LP+MP, fallbackMacros: [LMP] }, { id: LHP, label: LP+HP, fallbackMacros: [LHP] }, { id: MHP, label: MP+HP, fallbackMacros: [MHP] }, { id: PPP, label: LP+MP+HP, fallbackMacros: [PPP] }, { id: LMK, label: LK+MK, fallbackMacros: [LMK] }, { id: LHK, label: LK+HK, fallbackMacros: [LHK] }, { id: MHK, label: MK+HK, fallbackMacros: [MHK] }, { id: KKK, label: LK+MK+HK, fallbackMacros: [KKK] }, FN]
-    specialActions: [FN]
+    bindableActions:
+      - LP
+      - MP
+      - HP
+      - LK
+      - MK
+      - HK
+      - { id: LPK, label: LP+LK, labelActions: [LP, LK], fallbackMacros: [TH] }
+      - { id: MPK, label: MP+MK, labelActions: [MP, MK], fallbackMacros: [DP] }
+      - { id: HPK, label: HP+HK, labelActions: [HP, HK], fallbackMacros: [DI] }
+      - { id: LMP, label: LP+MP, labelActions: [LP, MP], fallbackMacros: [LMP] }
+      - { id: LHP, label: LP+HP, labelActions: [LP, HP], fallbackMacros: [LHP] }
+      - { id: MHP, label: MP+HP, labelActions: [MP, HP], fallbackMacros: [MHP] }
+      - { id: PPP, label: LP+MP+HP, compactLabel: PPP, labelActions: [LP, MP, HP], fallbackMacros: [PPP] }
+      - { id: LMK, label: LK+MK, labelActions: [LK, MK], fallbackMacros: [LMK] }
+      - { id: LHK, label: LK+HK, labelActions: [LK, HK], fallbackMacros: [LHK] }
+      - { id: MHK, label: MK+HK, labelActions: [MK, HK], fallbackMacros: [MHK] }
+      - { id: KKK, label: LK+MK+HK, compactLabel: KKK, labelActions: [LK, MK, HK], fallbackMacros: [KKK] }
+      - FN
+      - { id: RESET, label: Reset position, bindingLabel: Reset }
+    specialActions: [FN, RESET]
+    resetAction: RESET
+    resetShortcut:
+      functionModifier: FN
+      defaultButton: BtnShoulderR
     actions:
       - LP
       - MP
@@ -62,8 +85,27 @@ inputSchemes:
     icon: M
     color: "#f97316"
     directionNotation: *sf6Directions
-    bindableActions: [L, M, H, SP, DP, DI, { id: A, label: Assist }, { id: TH, label: Throw }, { id: LM, label: L+M, fallbackMacros: [LM] }, { id: LH, label: L+H, fallbackMacros: [LH] }, { id: MH, label: M+H, fallbackMacros: [MH] }, { id: LMH, label: L+M+H, fallbackMacros: [LMH] }, { id: HSP, label: H+SP, fallbackMacros: [HSP] }, FN]
-    specialActions: [FN]
+    bindableActions:
+      - L
+      - M
+      - H
+      - SP
+      - DP
+      - DI
+      - { id: A, label: Assist }
+      - { id: TH, label: Throw }
+      - { id: LM, label: L+M, labelActions: [L, M], fallbackMacros: [LM] }
+      - { id: LH, label: L+H, labelActions: [L, H], fallbackMacros: [LH] }
+      - { id: MH, label: M+H, labelActions: [M, H], fallbackMacros: [MH] }
+      - { id: LMH, label: L+M+H, fallbackMacros: [LMH] }
+      - { id: HSP, label: H+SP, labelActions: [H, SP], fallbackMacros: [HSP] }
+      - FN
+      - { id: RESET, label: Reset position, bindingLabel: Reset }
+    specialActions: [FN, RESET]
+    resetAction: RESET
+    resetShortcut:
+      functionModifier: FN
+      defaultButton: BtnB
     actions:
       - DI
       - DP

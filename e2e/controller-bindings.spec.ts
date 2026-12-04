@@ -1,4 +1,5 @@
 import { expect, test, type Page } from 'playwright/test'
+import { expectNoHorizontalOverflow, VIEWPORTS } from './responsive-assertions'
 import {
   BINDING_SELECTORS,
   CONTROLLER_LAYOUT_BY_ID,
@@ -51,6 +52,7 @@ const SF6_CLASSIC_DEFAULT_BINDINGS = {
   BtnA: 'LK', BtnB: 'MK', TriggerR: 'HK', TriggerL: EMPTY_BINDING_LABEL, BtnThumbL: EMPTY_BINDING_LABEL, BtnThumbR: EMPTY_BINDING_LABEL,
 } satisfies ExpectedBindings
 const SF6_CLASSIC_ASSIGNMENT_LABELS = [EMPTY_BINDING_LABEL, 'LP', 'MP', 'HP', 'LK', 'MK', 'HK', 'LP+LK', 'MP+MK', 'HP+HK', 'LP+MP', 'LP+HP', 'MP+HP', 'LP+MP+HP', 'LK+MK', 'LK+HK', 'MK+HK', 'LK+MK+HK', 'FN'] as const
+
 const SF6_MODERN_DEFAULT_BINDINGS = {
   BtnBack: EMPTY_BINDING_LABEL, BtnStart: FIXED_START_BINDING_LABEL, BtnX: 'L', BtnY: 'SP', BtnShoulderR: 'DP', BtnShoulderL: 'DI',
   BtnA: 'M', BtnB: 'H', TriggerR: 'Assist', TriggerL: 'Throw', BtnThumbL: EMPTY_BINDING_LABEL, BtnThumbR: EMPTY_BINDING_LABEL,
@@ -60,7 +62,7 @@ const AVATAR_DEFAULT_BINDINGS = {
   BtnBack: EMPTY_BINDING_LABEL, BtnStart: FIXED_START_BINDING_LABEL, BtnX: 'A', BtnY: 'B', BtnShoulderR: 'C', BtnShoulderL: 'Super',
   BtnA: 'Flow', BtnB: 'Dash', TriggerR: 'Throw', TriggerL: 'GR', BtnThumbL: EMPTY_BINDING_LABEL, BtnThumbR: EMPTY_BINDING_LABEL,
 } satisfies ExpectedBindings
-const AVATAR_ASSIGNMENT_LABELS = [EMPTY_BINDING_LABEL, 'A', 'B', 'C', 'Flow', 'Dash', 'Super', 'Throw', 'GR'] as const
+const AVATAR_ASSIGNMENT_LABELS = [EMPTY_BINDING_LABEL, 'A', 'B', 'C', 'Flow', 'Dash', 'Super', 'Throw', 'GR', 'Reset'] as const
 const AVATAR_GAMEPAD_BINDINGS = {
   BtnBack: EMPTY_BINDING_LABEL, BtnStart: FIXED_START_BINDING_LABEL, BtnX: 'A', BtnY: 'B', BtnShoulderR: 'GR', BtnShoulderL: 'Throw',
   BtnA: 'Flow', BtnB: 'C', TriggerR: 'Dash', TriggerL: 'Super', BtnThumbL: EMPTY_BINDING_LABEL, BtnThumbR: EMPTY_BINDING_LABEL,
@@ -73,7 +75,7 @@ const MARVEL_GAMEPAD_BINDINGS = {
   BtnBack: EMPTY_BINDING_LABEL, BtnStart: FIXED_START_BINDING_LABEL, BtnX: 'L', BtnY: 'M', BtnShoulderR: 'U', BtnShoulderL: 'QD',
   BtnA: 'A', BtnB: 'H', TriggerR: 'QS', TriggerL: 'QA', BtnThumbL: EMPTY_BINDING_LABEL, BtnThumbR: EMPTY_BINDING_LABEL,
 } satisfies ExpectedBindings
-const MARVEL_ASSIGNMENT_LABELS = [EMPTY_BINDING_LABEL, 'L', 'M', 'H', 'A', 'U', 'QS', 'QD', 'T', 'QA', 'L+M', 'M+H', 'L+A'] as const
+const MARVEL_ASSIGNMENT_LABELS = [EMPTY_BINDING_LABEL, 'L', 'M', 'H', 'A', 'U', 'QS', 'QD', 'T', 'QA', 'L+M', 'M+H', 'L+A', 'Reset'] as const
 const MARVEL_FORBIDDEN_ASSIGNMENT_LABELS = ['Quick Skill', 'Quick Dash', 'Quick Assemble', 'Unique', 'Assemble', 'Dash', 'Throw'] as const
 
 const MARVEL_COMPACT_ASSIGNMENTS = {
@@ -342,4 +344,61 @@ test('edits game settings without config downloads', async ({ page }) => {
   await page.getByText('Preview JSON config').click()
   await expect(page.locator('.game-config-preview')).toBeVisible()
   await page.getByRole('button', { name: E2E_LABELS.restoreSettings }).click()
+})
+
+test('keeps SF6 chord labels readable and colors each action across layouts', async ({ page }) => {
+  await page.goto(`${GAME_CASES.sf6.path}/settings`)
+  const light = 'rgb(147, 197, 253)'
+  const medium = 'rgb(250, 204, 21)'
+  const heavy = 'rgb(248, 113, 113)'
+  const assignments = [
+    { button: 'LS', label: 'HP+HK', partColors: [heavy, heavy] },
+    { button: 'RS', label: 'PPP', partColors: [light, medium, heavy], description: 'LP+MP+HP' },
+    { button: 'Back', label: 'KKK', partColors: [light, medium, heavy], description: 'LK+MK+HK' },
+    { button: 'LB', label: 'LP+LK', partColors: [light, light] },
+    { button: 'LT', label: 'MP+MK', partColors: [medium, medium] },
+    { button: 'RB', label: 'LP+MP', partColors: [light, medium] },
+    { button: 'RT', label: 'MK+HK', partColors: [medium, heavy] },
+  ]
+  const labelParts = '.binding-label-parts > span:not(.binding-label-separator)'
+
+  for (const layout of CONTROLLER_LAYOUTS) {
+    await selectControllerLayout(page, layout)
+    for (const assignment of assignments) {
+      await page.getByLabel(`Bind ${assignment.button}`, { exact: true }).click()
+      const option = page.locator(BINDING_SELECTORS.openOptions).getByRole('button', { name: assignment.description ?? assignment.label, exact: true })
+      for (const [index, color] of assignment.partColors.entries()) {
+        const part = option.locator(labelParts).nth(index)
+        await expect(part).toHaveCSS('color', color)
+        await expect(part).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+      }
+      await option.click()
+    }
+
+    for (const viewport of [VIEWPORTS.narrowMobile, VIEWPORTS.mobile, VIEWPORTS.desktop]) {
+      await page.setViewportSize(viewport)
+      for (const assignment of assignments) {
+        const binding = page.getByLabel(`Bind ${assignment.button}`, { exact: true })
+        await expect(binding).toHaveText(assignment.label)
+        for (const [index, color] of assignment.partColors.entries()) {
+          const part = binding.locator(labelParts).nth(index)
+          await expect(part).toHaveCSS('color', color)
+          await expect(part).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+        }
+        if (assignment.description) await expect(binding).toHaveAttribute('title', assignment.description)
+        const dimensions = await binding.evaluate((element) => {
+          const summary = element as unknown as { clientWidth: number; scrollWidth: number }
+          return { clientWidth: summary.clientWidth, scrollWidth: summary.scrollWidth }
+        })
+        expect(dimensions.scrollWidth, `${layout.label} ${assignment.label} at ${viewport.width}px`).toBeLessThanOrEqual(dimensions.clientWidth)
+      }
+      await expectNoHorizontalOverflow(page)
+      await page.locator('.binding-layout').screenshot({ path: test.info().outputPath(`chord-bindings-${layout.id}-${viewport.width}.png`) })
+      await page.getByLabel('Bind RS', { exact: true }).click()
+      await expect(page.locator(BINDING_SELECTORS.openOptions).getByRole('button', { name: 'LP+MP+HP', exact: true })).toBeVisible()
+      await expectNoHorizontalOverflow(page)
+      await page.locator(BINDING_SELECTORS.openOptions).screenshot({ path: test.info().outputPath(`chord-options-${layout.id}-${viewport.width}.png`) })
+      await page.getByLabel('Bind RS', { exact: true }).click()
+    }
+  }
 })

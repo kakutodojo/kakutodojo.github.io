@@ -50,6 +50,11 @@ export const PLAYBACK_BLOCK_KIND = {
 } as const
 export const DEFAULT_PLAYBACK_LOOP_COUNT = 1
 export const DEFAULT_MIXUP_WEIGHT = 1
+export const MIN_MIXUP_OPTIONS = 2
+export const DEFAULT_FRAMES_PER_SECOND = 60
+export const PERCENTAGE_SCALE = 100
+export const PREVIEW_LABEL_SEPARATOR = ' · '
+export const EMPTY_PREVIEW_LABEL = 'No inputs provided.'
 export const DEFAULT_BINDING_LAYOUT = BINDING_LAYOUT.leverless
 export const DEFAULT_BINDING_PROFILE = 'default'
 export const DEFAULT_CONTROLLER_NOTATION = CONTROLLER_NOTATION.pc
@@ -95,7 +100,7 @@ const CONTROLLER_BUTTONS_DATA = [
   { id: 'TriggerL', xboxLabel: 'LT', playstationLabel: 'L2', pcLabel: 'LT', switchLabel: 'ZL' },
   { id: 'BtnThumbL', xboxLabel: 'LS', playstationLabel: 'L3', pcLabel: 'LS', switchLabel: 'L Stick' },
   { id: 'BtnBack', xboxLabel: '⧉', playstationLabel: '▭', pcLabel: 'Back', switchLabel: '−' },
-  { id: 'BtnStart', xboxLabel: '☰', playstationLabel: '☰', pcLabel: 'Start', switchLabel: '+' },
+  { id: START_CONTROLLER_BUTTON_ID, xboxLabel: '☰', playstationLabel: '☰', pcLabel: 'Start', switchLabel: '+' },
   { id: 'BtnThumbR', xboxLabel: 'RS', playstationLabel: 'R3', pcLabel: 'RS', switchLabel: 'R Stick' },
 ] as const satisfies readonly ControllerButton[]
 

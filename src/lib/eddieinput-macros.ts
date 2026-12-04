@@ -1,18 +1,44 @@
-import { getInputChangeSource, INPUT_CHANGE_KIND, parseInputChange, SIMULTANEOUS_INPUT_SEPARATOR } from './eddieinput-grammar'
+import { getInputChangeSource, INPUT_CHANGE_KIND, parseInputChange, SIMULTANEOUS_INPUT_SEPARATOR, type InputChange } from './eddieinput-grammar'
 
-export function expandMacroSteps(source: string, macros: Record<string, string>) {
+const STEP_SEPARATOR = /\s+/
+
+type MacroExpansion = {
+  step: string
+  neutral: boolean
+}
+
+export type ExpandedMacroStep = MacroExpansion & {
+  token: string
+}
+
+// Preserve neutral intent because expanding its macro can turn it into a release.
+export function expandMacroStepEntries(source: string, macros: Record<string, string>, neutralInput?: string): ExpandedMacroStep[] {
   const macroDefinitions = new Map(Object.entries(macros))
+  const isNeutralChange = (change: InputChange) => neutralInput !== undefined && change.value === neutralInput
 
-  const expandStep = (step: string, stack: string[] = []): string[] => {
+  const expandStep = (step: string, stack: string[] = []): MacroExpansion[] => {
+    if (neutralInput !== undefined) {
+      const normalizedStep = step.split(SIMULTANEOUS_INPUT_SEPARATOR).map((input) => {
+        const change = parseInputChange(input)
+        return isNeutralChange(change) ? change.value : input
+      }).join(SIMULTANEOUS_INPUT_SEPARATOR)
+      if (normalizedStep !== step) return expandStep(normalizedStep, stack)
+    }
+
     const exactMacro = macroDefinitions.get(step)
     if (exactMacro !== undefined) {
       const macroName = step
       if (stack.includes(macroName)) throw new Error(`Macro “${step}” references itself.`)
-      return exactMacro.trim().split(/\s+/).filter(Boolean).flatMap((macroStep) => expandStep(macroStep, [...stack, macroName]))
+      const isNeutralMacro = isNeutralChange(parseInputChange(macroName))
+      return exactMacro.trim().split(STEP_SEPARATOR).filter(Boolean)
+        .flatMap((macroStep) => expandStep(macroStep, [...stack, macroName]))
+        .map((expansion) => isNeutralMacro ? { ...expansion, neutral: true } : expansion)
     }
 
+    let neutral = false
     const changes = step.split(SIMULTANEOUS_INPUT_SEPARATOR).map((input) => parseInputChange(input))
     const expandedChanges = changes.flatMap((change) => {
+      if (isNeutralChange(change)) neutral = true
       const inputSource = getInputChangeSource(change)
       const macro = macroDefinitions.get(inputSource)
         ?? (change.kind === INPUT_CHANGE_KIND.tap ? macroDefinitions.get(change.value) : undefined)
@@ -26,16 +52,22 @@ export function expandMacroSteps(source: string, macros: Record<string, string>)
         return [inputSource]
       }
 
-      const macroSteps = expandStep(macro, [inputSource])
+      if (stack.includes(inputSource)) throw new Error(`Macro “${inputSource}” references itself.`)
+      const macroSteps = expandStep(macro, [...stack, inputSource])
       if (macroSteps.length !== 1) throw new Error(`Macro “${change.value}” cannot be used with simultaneous inputs.`)
 
       const [macroStep] = macroSteps
       if (!macroStep) throw new Error(`Macro “${change.value}” has no input steps.`)
-      return macroStep.split(SIMULTANEOUS_INPUT_SEPARATOR)
+      if (macroStep.neutral) neutral = true
+      return macroStep.step.split(SIMULTANEOUS_INPUT_SEPARATOR)
     })
 
-    return [expandedChanges.join(SIMULTANEOUS_INPUT_SEPARATOR)]
+    return [{ step: expandedChanges.join(SIMULTANEOUS_INPUT_SEPARATOR), neutral }]
   }
 
-  return source.trim().split(/\s+/).filter(Boolean).flatMap((step) => expandStep(step))
+  return source.trim().split(STEP_SEPARATOR).filter(Boolean).flatMap((token) => expandStep(token).map((expansion) => ({ ...expansion, token })))
+}
+
+export function expandMacroSteps(source: string, macros: Record<string, string>) {
+  return expandMacroStepEntries(source, macros).map(({ step }) => step)
 }

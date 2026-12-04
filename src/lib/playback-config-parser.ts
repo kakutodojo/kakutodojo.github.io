@@ -67,6 +67,13 @@ export class PlaybackConfigParser {
     return descriptions.length > 0 ? descriptions.join('\n') : undefined
   }
 
+  // Comments before an option belong to that option.
+  private isOptionCommentAt(index: number) {
+    let lineIndex = index
+    while (isComment(this.lines[lineIndex])) lineIndex += 1
+    return isOption(this.lines[lineIndex])
+  }
+
   private readActionLines({ stopAtEndLoop = false, stopAtStartMix = false, stopAtLoop = false, stopAtComment = false }: ReadActionOptions = {}) {
     const actions: string[] = []
     const descriptions: string[] = []
@@ -74,7 +81,7 @@ export class PlaybackConfigParser {
     while (this.index < this.lines.length) {
       const line = this.currentLine()
       if (isComment(line)) {
-        if (stopAtComment) break
+        if (stopAtComment || this.isOptionCommentAt(this.index)) break
         const description = getCommentDescription(line)
         if (description) descriptions.push(description)
         this.index += 1

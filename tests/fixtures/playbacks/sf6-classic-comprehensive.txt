@@ -35,7 +35,7 @@ loop 2
     endloop
   # Special actions
   option 1
-    5+START+BEEP W1 FN
+    5+START+BEEP W1 FN RESET
   endmix
   # After mixups
   [PPP]+[KKK] W1 ]PPP[+]KKK[

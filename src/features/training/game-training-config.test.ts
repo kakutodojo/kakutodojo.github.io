@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { BINDING_LAYOUT, INPUT_HISTORY_ORDER, PLAYER_SIDE } from './constants'
-import { deriveGameTrainingConfig, type TrainingConfigPreferences } from './game-training-config'
+import { isResetAvailable } from './game-bindings'
+import { deriveGameTrainingConfig, getDefaultResetShortcut, type TrainingConfigPreferences } from './game-training-config'
 import { toBindingSettingsKey, toSchemeSettingsKey, toGameId, toSchemeId, type Game } from './types'
 
 const GAME: Game = {
@@ -28,6 +29,7 @@ const DEFAULT_PREFERENCES: TrainingConfigPreferences = {
   controllerNotations: {},
   macroSelections: {},
   keptMacros: {},
+  resetShortcuts: {},
   side: PLAYER_SIDE.playerOne,
   inputHistoryOrder: INPUT_HISTORY_ORDER.topToBottom,
 }
@@ -102,5 +104,31 @@ describe('deriveGameTrainingConfig', () => {
   it('reports missing character or scheme data', () => {
     expect(deriveGameTrainingConfig(GAME, [], DEFAULT_PREFERENCES)).toEqual({ missing: 'character' })
     expect(deriveGameTrainingConfig({ ...GAME, inputSchemes: [] }, [{ id: 'ryu', name: 'Ryu' }], DEFAULT_PREFERENCES)).toEqual({ missing: 'scheme' })
+  })
+})
+
+describe('reset shortcut availability', () => {
+  const scheme = {
+    ...GAME.inputSchemes![0]!,
+    bindableActions: ['LP', 'FN', { id: 'RESET', label: 'Reset position' }],
+    resetAction: 'RESET',
+    resetShortcut: { functionModifier: 'FN', defaultButton: 'BtnShoulderR' },
+  }
+
+  it('provides the default shortcut and requires FN when it is enabled', () => {
+    expect(getDefaultResetShortcut(scheme)).toEqual({ buttonId: 'BtnShoulderR', useFunctionModifier: true })
+    expect(isResetAvailable(scheme, { BtnX: 'LP' }, { buttonId: 'BtnShoulderR', useFunctionModifier: true })).toBe(false)
+    expect(isResetAvailable(scheme, { BtnA: 'FN' }, { buttonId: 'BtnShoulderR', useFunctionModifier: true })).toBe(true)
+    expect(isResetAvailable(scheme, { BtnA: 'FN' }, { buttonId: 'BtnA', useFunctionModifier: true })).toBe(false)
+    expect(isResetAvailable(scheme, { BtnA: 'FN' }, { buttonId: 'BtnShoulderR', useFunctionModifier: false })).toBe(true)
+    expect(isResetAvailable(scheme, { BtnShoulderR: 'LP' }, { buttonId: 'BtnShoulderR', useFunctionModifier: false })).toBe(false)
+    expect(isResetAvailable(scheme, {}, { buttonId: '', useFunctionModifier: true })).toBe(false)
+  })
+
+  it('keeps direct reset binding for schemes without a shortcut', () => {
+    const direct = { ...scheme, resetShortcut: undefined }
+    expect(getDefaultResetShortcut(direct)).toEqual({ buttonId: '', useFunctionModifier: false })
+    expect(isResetAvailable(direct, { BtnBack: 'RESET' }, { buttonId: '', useFunctionModifier: false })).toBe(true)
+    expect(isResetAvailable(direct, { BtnX: 'LP' }, { buttonId: '', useFunctionModifier: false })).toBe(false)
   })
 })

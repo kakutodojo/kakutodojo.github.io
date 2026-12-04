@@ -44,9 +44,9 @@ describe('Avatar Legends comprehensive playback', () => {
         blocks: [
           { kind: 'sequence', sequence: { description: 'Before mixups' } },
           { kind: 'mixup', description: 'Combat mixup', options: [
-            { weight: 3, sequence: { description: 'Primary controls\nDash option' } },
-            { weight: 2, sequence: { description: 'Hold and release macros' } },
-            { weight: 1, sequence: { description: 'Sequence' } },
+            { weight: 3, sequence: { description: 'Primary controls' } },
+            { weight: 2, sequence: { description: 'Dash option' } },
+            { weight: 1, sequence: { description: 'Hold and release macros' } },
           ] },
           { kind: 'mixup', description: 'Mixup with a looped option', options: [
             { weight: 2, sequence: { description: 'Repeated option', loops: 3 } },

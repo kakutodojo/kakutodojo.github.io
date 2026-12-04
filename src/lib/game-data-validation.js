@@ -1,5 +1,8 @@
 import { normalizeActionStyleSuffix } from './action-style-normalization.js'
+import { getBindableActionId, SIMULTANEOUS_INPUT_SEPARATOR } from './eddieinput-config-generation.js'
 
+const BINDABLE_ACTION_REFERENCE_ERROR = 'must reference a bindable action ID'
+const RESET_SHORTCUT_KEYS = new Set(['functionModifier', 'defaultButton'])
 const CONFIGURABLE_MACRO_KINDS = new Set(['macro', 'actionOverride'])
 
 function fail(source, path, message) {
@@ -61,10 +64,17 @@ function validateBindableActions(value, source, path) {
       requireString(actionRecord, 'id', source, actionPath)
       requireString(actionRecord, 'label', source, actionPath)
       if (actionRecord.bindingLabel !== undefined) requireString(actionRecord, 'bindingLabel', source, actionPath)
+      if (actionRecord.compactLabel !== undefined) requireString(actionRecord, 'compactLabel', source, actionPath)
+      bindingLabel = actionRecord.bindingLabel ?? actionRecord.label
+      if (actionRecord.labelActions !== undefined) {
+        const labelActionsPath = `${actionPath}.labelActions`
+        validateStringArray(actionRecord.labelActions, source, labelActionsPath)
+        if (actionRecord.labelActions.length !== bindingLabel.split(SIMULTANEOUS_INPUT_SEPARATOR).length) fail(source, labelActionsPath, 'must provide one action per binding label part')
+        if (actionRecord.compactLabel !== undefined && actionRecord.labelActions.length !== actionRecord.compactLabel.length) fail(source, labelActionsPath, 'must provide one action per compact label character')
+      }
       if (actionRecord.notation !== undefined) requireString(actionRecord, 'notation', source, actionPath)
       if (actionRecord.fallbackMacros !== undefined) validateStringArray(actionRecord.fallbackMacros, source, `${actionPath}.fallbackMacros`)
       actionId = actionRecord.id
-      bindingLabel = actionRecord.bindingLabel ?? actionRecord.label
       notation = actionRecord.notation ?? actionRecord.id
     }
     const actionStyleKey = normalizeActionStyleSuffix(actionId)
@@ -133,6 +143,26 @@ function validateInputScheme(value, source, path) {
   validateDefaultBindings(scheme.defaultBindings, source, `${path}.defaultBindings`)
   if (scheme.specialActions !== undefined) validateStringArray(scheme.specialActions, source, `${path}.specialActions`)
   if (scheme.configurableMacros !== undefined) validateConfigurableMacros(scheme.configurableMacros, source, `${path}.configurableMacros`)
+  const bindableActionIds = new Set(scheme.bindableActions.map(getBindableActionId))
+  if (scheme.resetAction !== undefined) {
+    requireString(scheme, 'resetAction', source, path)
+    if (!bindableActionIds.has(scheme.resetAction)) fail(source, `${path}.resetAction`, BINDABLE_ACTION_REFERENCE_ERROR)
+  }
+  if (scheme.resetShortcut !== undefined) {
+    if (scheme.resetAction === undefined) fail(source, `${path}.resetShortcut`, 'requires resetAction')
+    validateResetShortcut(scheme.resetShortcut, bindableActionIds, source, `${path}.resetShortcut`)
+  }
+}
+
+function validateResetShortcut(value, bindableActionIds, source, path) {
+  const shortcut = getRecord(value, source, path)
+  const unknownKey = Object.keys(shortcut).find((key) => !RESET_SHORTCUT_KEYS.has(key))
+  if (unknownKey !== undefined) fail(source, `${path}.${unknownKey}`, 'is not a supported field')
+  requireString(shortcut, 'functionModifier', source, path)
+  if (!bindableActionIds.has(shortcut.functionModifier)) fail(source, `${path}.functionModifier`, BINDABLE_ACTION_REFERENCE_ERROR)
+  if (shortcut.defaultButton !== undefined) {
+    requireString(shortcut, 'defaultButton', source, path)
+  }
 }
 
 export function validateGameData(value, source = 'game data') {

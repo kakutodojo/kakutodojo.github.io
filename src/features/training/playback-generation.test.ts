@@ -63,6 +63,21 @@ df+LP`)
     expect(playback.playbackError).toBe('Section 1, sequence 1: Unknown input “BAD”.')
   })
 
+  it('warns about actions that the current bindings cannot perform', () => {
+    const scheme: InputScheme = { ...SCHEME, specialActions: ['RESET'], resetAction: 'RESET' }
+    const sections = [{
+      id: 1,
+      description: '',
+      loopCount: 1,
+      blocks: [{ kind: 'sequence' as const, sequence: { id: 1, description: '', source: 'LP RESET', loops: 1 } }],
+    }]
+
+    expect(generatePlayback(GAME, scheme, {}, sections).playbackWarning).toBeUndefined()
+    const unbound = generatePlayback(GAME, scheme, {}, sections, ['RESET'])
+    expect(unbound.playbackError).toBeUndefined()
+    expect(unbound.playbackWarning).toBe('Section 1, sequence 1: RESET is not bound in the current settings, so the downloaded config cannot perform it.')
+  })
+
   it('reports invalid mixup options with their location', () => {
     const playback = generatePlayback(GAME, SCHEME, {}, [{
       id: 1,

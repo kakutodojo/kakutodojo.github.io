@@ -5,7 +5,7 @@ import { selectGameTrainingConfigActions } from '../../store/generator-store-sel
 import { getUpdatedBindings } from './game-bindings'
 import { omitRecordKey, omitRecordKeysWithPrefix } from './record-utils'
 import type { ResolvedGameTrainingConfig } from './game-training-config'
-import { toSchemeId, type BindingLayout, type ControllerNotation, type Game, type PlayerSide } from './types'
+import { toSchemeId, type BindingLayout, type ControllerNotation, type Game, type PlayerSide, type ResetShortcutSelection } from './types'
 
 const MAXIMUM_DEFAULT_PRESS_LENGTH = 8
 
@@ -20,11 +20,12 @@ export type GameTrainingConfigActions = {
   setBindingLayout: (layout: BindingLayout) => void
   setMacroSelection: (macroId: string, optionId: string) => void
   setKeptMacro: (macroId: string, keep: boolean) => void
+  setResetShortcut: (update: Partial<ResetShortcutSelection>) => void
 }
 
 export function useGameTrainingConfigActions(game: Game | undefined, config: ResolvedGameTrainingConfig | undefined): GameTrainingConfigActions {
   const gameId = game?.id
-  const { setCharacter, setSchemeId, setDefaultPressLengths, setButtonBindings, setBindingLayouts, setControllerNotations, setMacroSelections, setKeptMacros, setSide } = useGeneratorStore(useShallow(selectGameTrainingConfigActions))
+  const { setCharacter, setSchemeId, setDefaultPressLengths, setButtonBindings, setBindingLayouts, setControllerNotations, setMacroSelections, setKeptMacros, setResetShortcuts, setSide } = useGeneratorStore(useShallow(selectGameTrainingConfigActions))
 
   const setSelectedCharacter = useCallback((character: string) => {
     if (gameId) setCharacter(gameId, character)
@@ -52,7 +53,8 @@ export function useGameTrainingConfigActions(game: Game | undefined, config: Res
     setControllerNotations((current) => omitRecordKey(current, schemeSettingsKey))
     setMacroSelections((current) => omitRecordKey(current, schemeSettingsKey))
     setKeptMacros((current) => omitRecordKey(current, schemeSettingsKey))
-  }, [config, setBindingLayouts, setButtonBindings, setControllerNotations, setDefaultPressLengths, setKeptMacros, setMacroSelections])
+    setResetShortcuts((current) => omitRecordKey(current, schemeSettingsKey))
+  }, [config, setBindingLayouts, setButtonBindings, setControllerNotations, setDefaultPressLengths, setKeptMacros, setMacroSelections, setResetShortcuts])
 
   const setDefaultPressLength = useCallback((value: number) => {
     if (!config) return
@@ -79,6 +81,14 @@ export function useGameTrainingConfigActions(game: Game | undefined, config: Res
     setKeptMacros((current) => ({ ...current, [config.schemeSettingsKey]: { ...current[config.schemeSettingsKey], [macroId]: keep } }))
   }, [config, setKeptMacros])
 
+  const setResetShortcut = useCallback((update: Partial<ResetShortcutSelection>) => {
+    if (!config) return
+    setResetShortcuts((current) => ({
+      ...current,
+      [config.schemeSettingsKey]: { ...config.resetShortcut, ...update },
+    }))
+  }, [config, setResetShortcuts])
+
   return useMemo(() => ({
     setCharacter: setSelectedCharacter,
     setSide,
@@ -90,5 +100,6 @@ export function useGameTrainingConfigActions(game: Game | undefined, config: Res
     setBindingLayout,
     setMacroSelection,
     setKeptMacro,
-  }), [restoreSchemeSettings, setBindingLayout, setControllerNotation, setDefaultPressLength, setKeptMacro, setMacroSelection, setSelectedCharacter, setSelectedScheme, setSide, updateBinding])
+    setResetShortcut,
+  }), [restoreSchemeSettings, setBindingLayout, setControllerNotation, setDefaultPressLength, setKeptMacro, setMacroSelection, setResetShortcut, setSelectedCharacter, setSelectedScheme, setSide, updateBinding])
 }

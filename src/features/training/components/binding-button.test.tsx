@@ -11,6 +11,31 @@ const BUTTON = {
 }
 
 describe('binding button presentation', () => {
+  it('keeps a colored compact label separate from the full picker label', () => {
+    const presentation = getBindingButtonPresentation({
+      button: BUTTON,
+      actions: [{ key: 'PPP', label: 'LP+MP+HP', selectionLabel: 'LP+MP+HP', compactLabel: 'PPP', labelActions: ['LP', 'MP', 'HP'] }],
+      bindings: { BtnX: 'PPP' },
+      notation: 'xbox',
+      gameId: 'sf6',
+      styleId: 'c',
+    })
+
+    expect(presentation.selectedLabel).toBe('PPP')
+    expect(presentation.description).toBe('LP+MP+HP')
+    expect(presentation.options[0]?.label).toBe('LP+MP+HP')
+    expect(presentation.options[0]?.labelParts).toEqual([
+      { label: 'LP', className: 'binding-action-sf6-c-lp' },
+      { label: 'MP', className: 'binding-action-sf6-c-mp' },
+      { label: 'HP', className: 'binding-action-sf6-c-hp' },
+    ])
+    expect(presentation.labelParts).toEqual([
+      { label: 'P', className: 'binding-action-sf6-c-lp' },
+      { label: 'P', className: 'binding-action-sf6-c-mp' },
+      { label: 'P', className: 'binding-action-sf6-c-hp' },
+    ])
+  })
+
   it('keeps compact labels and exposes descriptive accessible context', () => {
     const actions = [
       { key: 'qs', label: 'QS', selectionLabel: 'QS (Quick Skill)' },

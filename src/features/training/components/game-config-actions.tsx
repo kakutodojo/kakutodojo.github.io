@@ -1,7 +1,7 @@
+import { useMemo } from 'react'
+import { stringifyEddienputConfig } from '../../../lib/eddieinput-config-generation.js'
 import { downloadGameConfig } from '../game-config-download'
 import type { EddienputConfig, Game, InputScheme } from '../types'
-
-const JSON_INDENTATION = 2
 
 type GameConfigActionsProps = {
   game: Game
@@ -12,6 +12,8 @@ type GameConfigActionsProps = {
 }
 
 export function GameConfigActions({ game, scheme, configPath, config, onRestore }: GameConfigActionsProps) {
+  const configJson = useMemo(() => stringifyEddienputConfig(config), [config])
+
   return <>
     <span className="config-path">Config path: <code>{configPath}</code></span>
     <div className="game-config-actions">
@@ -20,7 +22,7 @@ export function GameConfigActions({ game, scheme, configPath, config, onRestore 
     </div>
     <details className="game-config-json-preview">
       <summary>Preview JSON config</summary>
-      <pre className="game-config-preview">{JSON.stringify(config, null, JSON_INDENTATION)}</pre>
+      <pre className="game-config-preview">{configJson}</pre>
     </details>
   </>
 }

@@ -23,8 +23,8 @@ describe('playback preview', () => {
 
   it('marks selected mixup segments for input-history highlighting', () => {
     expect(getPlaybackPreviewSegments(SECTIONS, { [getMixupSelectionKey(1, 2, 0)]: 2 })).toEqual(expect.arrayContaining([
-      { source: '2' },
-      { source: 'HP', mixupLabel: 'Section 1 · Mixup 2 · Option 2 · Iteration 1' },
+      expect.objectContaining({ source: '2', title: 'Section 1' }),
+      expect.objectContaining({ source: 'HP', mixupLabel: 'Section 1 · Mixup 2 · Option 2 · Iteration 1', title: 'Section 1 · Mixup 2 · Option 2' }),
     ]))
   })
 

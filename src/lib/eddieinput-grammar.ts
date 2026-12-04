@@ -1,4 +1,4 @@
-export const SIMULTANEOUS_INPUT_SEPARATOR = '+'
+export { SIMULTANEOUS_INPUT_SEPARATOR } from './eddieinput-config-generation.js'
 export const INPUT_CHANGE_KIND = {
   tap: 'tap',
   hold: 'hold',

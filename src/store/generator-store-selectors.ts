@@ -11,6 +11,7 @@ export function selectGameTrainingConfigPreferences(state: GeneratorStore) {
     controllerNotations: state.controllerNotations,
     macroSelections: state.macroSelections,
     keptMacros: state.keptMacros,
+    resetShortcuts: state.resetShortcuts,
     side: state.side,
     inputHistoryOrder: state.inputHistoryOrder,
   }
@@ -26,6 +27,7 @@ export function selectGameTrainingConfigActions(state: GeneratorStore) {
     setControllerNotations: state.setControllerNotations,
     setMacroSelections: state.setMacroSelections,
     setKeptMacros: state.setKeptMacros,
+    setResetShortcuts: state.setResetShortcuts,
     setSide: state.setSide,
   }
 }

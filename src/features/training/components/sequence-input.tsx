@@ -1,18 +1,18 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { SPECIAL_INPUT_ACTIONS } from '../constants'
 import { ActionInputBuilder } from './action-input-builder'
 import { AutoResizeTextarea } from './auto-resize-textarea'
-import { CollapsibleInputHistory } from './collapsible-input-history'
 import { useTrainingInput } from './training-input-context'
 import { getActionNotationLabels } from '../game-bindings'
 
 const INPUT_HISTORY_UPDATE_DELAY_MS = 1000
 
-export function SequenceInput({ source, onSourceChange }: {
+export function SequenceInput({ source, onSourceChange, preview }: {
   source: string
   onSourceChange: (source: string) => void
+  preview?: ReactNode
 }) {
-  const { gameId, scheme, macros, side, inputHistoryOrder, defaultPressLength } = useTrainingInput()
+  const { gameId, scheme, defaultPressLength } = useTrainingInput()
   const [draftSource, setDraftSource] = useState(source)
   const [historySource, setHistorySource] = useState(source)
   const [isEditing, setIsEditing] = useState(false)
@@ -87,7 +87,7 @@ export function SequenceInput({ source, onSourceChange }: {
           onClose={() => setIsInputBuilderOpen(false)}
         />
       </div>}
-      <CollapsibleInputHistory gameId={gameId} source={historySource} scheme={scheme} macros={macros} side={side} order={inputHistoryOrder} />
+      {preview}
       <label>
         Eddieinput sequence
         <AutoResizeTextarea

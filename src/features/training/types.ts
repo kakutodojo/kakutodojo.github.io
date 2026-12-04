@@ -49,12 +49,26 @@ export type InputScheme = {
   bindableActions: BindableActionDefinition[]
   defaultBindings: BindingDefaults
   configurableMacros?: ConfigurableMacro[]
+  resetAction?: string
+  resetShortcut?: SchemeResetShortcut
+}
+
+export type SchemeResetShortcut = {
+  functionModifier: string
+  defaultButton?: string
+}
+
+export type ResetShortcutSelection = {
+  buttonId: string
+  useFunctionModifier: boolean
 }
 
 export type BindableActionDefinition = string | {
   id: string
   label: string
   bindingLabel?: string
+  compactLabel?: string
+  labelActions?: string[]
   notation?: string
   fallbackMacros?: string[]
 }
@@ -76,7 +90,7 @@ export type InputSection = {
 }
 export type ButtonInputAction = typeof BUTTON_INPUT_ACTION[keyof typeof BUTTON_INPUT_ACTION]
 
-export type BindingAction = { key: string; label: string; selectionLabel: string; fallbackMacros?: string[] }
+export type BindingAction = { key: string; label: string; selectionLabel: string; compactLabel?: string; labelActions?: string[]; fallbackMacros?: string[] }
 export type BindingLayout = typeof BINDING_LAYOUT[keyof typeof BINDING_LAYOUT]
 export type ControllerNotation = typeof CONTROLLER_NOTATION[keyof typeof CONTROLLER_NOTATION]
 export type ControllerButtonColor = 'blue' | 'yellow' | 'green' | 'red' | 'pink'

@@ -1,23 +1,37 @@
-import { parseEddieinput } from '../../lib/eddieinput'
 import { PLAYBACK_BLOCK_KIND } from './constants'
-import { getAvailableEddieinputActions } from './input-actions'
+import { getParseErrorMessage, parseSchemeEddieinput } from './input-actions'
 import type { InputScheme, InputSection } from './types'
 
-export function getPlaybackValidationError(sections: InputSection[], scheme: InputScheme, macros: Record<string, string>) {
+export type PlaybackValidation = { error?: string; warning?: string }
+
+function* getPlaybackSequences(sections: InputSection[]) {
   for (const [sectionIndex, section] of sections.entries()) {
     for (const [blockIndex, block] of section.blocks.entries()) {
-      const sequences = block.kind === PLAYBACK_BLOCK_KIND.sequence ? [block.sequence] : block.options.map((option) => option.sequence)
-      for (const [sequenceIndex, sequence] of sequences.entries()) {
-        try {
-          parseEddieinput(sequence.source, getAvailableEddieinputActions(scheme), macros, scheme.directionNotation)
-        } catch (error) {
-          const message = error instanceof Error ? error.message : 'The input could not be parsed.'
-          const location = block.kind === PLAYBACK_BLOCK_KIND.sequence ? `sequence ${blockIndex + 1}` : `mixup ${blockIndex + 1}, option ${sequenceIndex + 1}`
-          return `Section ${sectionIndex + 1}, ${location}: ${message}`
-        }
+      if (block.kind === PLAYBACK_BLOCK_KIND.sequence) {
+        yield { sequence: block.sequence, location: `Section ${sectionIndex + 1}, sequence ${blockIndex + 1}` }
+        continue
+      }
+      for (const [optionIndex, option] of block.options.entries()) {
+        yield { sequence: option.sequence, location: `Section ${sectionIndex + 1}, mixup ${blockIndex + 1}, option ${optionIndex + 1}` }
       }
     }
   }
+}
 
-  return undefined
+export function validatePlayback(sections: InputSection[], scheme: InputScheme, macros: Record<string, string>, unavailableActions: readonly string[] = []): PlaybackValidation {
+  const result: PlaybackValidation = {}
+  for (const { sequence, location } of getPlaybackSequences(sections)) {
+    let actions: string[]
+    try {
+      actions = parseSchemeEddieinput(sequence.source, scheme, macros).flatMap((frame) => frame.actions)
+    } catch (error) {
+      result.error ??= `${location}: ${getParseErrorMessage(error)}`
+      continue
+    }
+    const unavailableAction = actions.find((action) => unavailableActions.includes(action))
+    if (unavailableAction !== undefined) {
+      result.warning ??= `${location}: ${unavailableAction} is not bound in the current settings, so the downloaded config cannot perform it.`
+    }
+  }
+  return result
 }

@@ -5,8 +5,8 @@ import { useCollapsibleState } from '../use-collapsible-state'
 import type { MixupBlock } from '../types'
 import type { SectionEditorActions } from '../use-section-editor-actions'
 import { DeferredTextarea } from './deferred-textarea'
-import { DurationSummary } from './duration-summary'
 import { SequenceEditor } from './sequence-editor'
+import { SequenceEditorHeading } from './sequence-editor-heading'
 import { useTrainingInput } from './training-input-context'
 
 // Large presets can mount dozens of option editors at once.
@@ -31,15 +31,7 @@ export function MixupEditor({ mixup, sectionIndex, blockIndex, actions }: MixupE
 
   return <section className="mixup-panel" aria-labelledby={titleId}>
     <header className="sequence-title-row">
-      <div className="sequence-title-heading">
-        <h3 id={titleId}>
-          <button className="collapse-toggle" type="button" aria-expanded={isOpen} aria-controls={contentId} onClick={toggle}>
-            <span className="collapse-indicator" aria-hidden="true" />
-            {title}
-          </button>
-        </h3>
-        <DurationSummary range={durationRange} fps={fps} />
-      </div>
+      <SequenceEditorHeading title={title} titleId={titleId} contentId={contentId} isOpen={isOpen} toggle={toggle} durationRange={durationRange} fps={fps} />
       <button className="remove-sequence" type="button" onClick={() => actions.removeMixup(mixup.id)}>Remove mixup</button>
     </header>
     <div id={contentId} className="mixup-content" hidden={!isOpen}>

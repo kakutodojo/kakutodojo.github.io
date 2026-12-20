@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { getConfigMacros, getConfiguredGameConfig, getHoldMacroKey, getReleaseMacroKey } from './game-config-macros'
-import { toSchemeId, type EddienputConfig, type InputScheme } from './types'
+import { getConfigMacros, getConfiguredGameConfig } from './game-config-macros'
+import { toSchemeId, type EddienputConfiguration, type InputScheme } from './types'
 
 const SCHEME: InputScheme = {
   id: toSchemeId('default'),
@@ -27,7 +27,7 @@ describe('game config macros', () => {
   })
 
   it('uses selected configurable macro options and adds hold/release variants', () => {
-    const config: EddienputConfig = { FPS: 60, Symbols: {}, Macros: { PP: 'LP+MP', KEEP: 'HK' }, P1_directions: {}, P2_directions: {} }
+    const config: EddienputConfiguration = { FPS: 60, Symbols: {}, Macros: { PP: 'LP+MP', KEEP: 'HK' }, P1_directions: {}, P2_directions: {} }
     const configured = getConfiguredGameConfig(config, SCHEME, { PP: 'LHP' })
 
     expect(config).toEqual({ FPS: 60, Symbols: {}, Macros: { PP: 'LP+MP', KEEP: 'HK' }, P1_directions: {}, P2_directions: {} })
@@ -43,8 +43,6 @@ describe('game config macros', () => {
     const configured = getConfiguredGameConfig({ FPS: 60, Symbols: {}, Macros: { PP: 'LP+HP' }, P1_directions: {}, P2_directions: {} }, SCHEME, {})
 
     expect(configured.Macros).toMatchObject({ PP: 'LP+HP' })
-    expect(getHoldMacroKey('PP')).toBe('[PP]')
-    expect(getReleaseMacroKey('PP')).toBe(']PP[')
   })
 
   it('matches configured macro names and action notation exactly', () => {
@@ -64,7 +62,7 @@ describe('game config macros', () => {
         { id: 'throw', actions: ['LP', 'LK'] },
       ] }],
     }
-    const config: EddienputConfig = { FPS: 60, Symbols: {}, Macros: { QA: 'LP+LK', '[QA]': '[LP]+[LK]', ']QA[': ']LP[+]LK[' }, P1_directions: {}, P2_directions: {} }
+    const config: EddienputConfiguration = { FPS: 60, Symbols: {}, Macros: { QA: 'LP+LK', '[QA]': '[LP]+[LK]', ']QA[': ']LP[+]LK[' }, P1_directions: {}, P2_directions: {} }
 
     expect(getConfiguredGameConfig(config, scheme, { QA: 'independent' }).Macros).toEqual({})
     expect(getConfiguredGameConfig(config, scheme, { QA: 'throw' }).Macros).toEqual({ QA: 'LP+LK', '[QA]': '[LP]+[LK]', ']QA[': ']LP[+]LK[' })

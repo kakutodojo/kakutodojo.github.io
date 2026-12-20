@@ -59,7 +59,6 @@ export const SF6_SCHEME_CASES = {
 } as const
 
 export const SF6_PATH = GAME_CASES.sf6.path
-export const AVATAR_LEGENDS_PATH = GAME_CASES.avatarLegends.path
 export const MARVEL_TOKON_PATH = GAME_CASES.marvelTokon.path
 
 export const E2E_LABELS = {

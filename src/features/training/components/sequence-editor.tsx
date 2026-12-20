@@ -6,7 +6,7 @@ import { getOptionPercentage } from '../playback-preview'
 import { useCollapsibleState } from '../use-collapsible-state'
 import type { InputSequence } from '../types'
 import { DeferredTextarea } from './deferred-textarea'
-import { DurationSummary } from './duration-summary'
+import { SequenceEditorHeading } from './sequence-editor-heading'
 import { SequenceInput } from './sequence-input'
 import { SequencePreview } from './sequence-preview'
 import { useTrainingInput } from './training-input-context'
@@ -35,15 +35,7 @@ function SequenceEditorComponent({ title, sequence, weight, totalWeight, onSeque
   return (
     <section className="sequence-panel" aria-labelledby={titleId}>
       <div className="sequence-title-row">
-        <div className="sequence-title-heading">
-          <h3 id={titleId}>
-            <button className="collapse-toggle" type="button" aria-expanded={isOpen} aria-controls={contentId} onClick={toggle}>
-              <span className="collapse-indicator" aria-hidden="true" />
-              {title}
-            </button>
-          </h3>
-          <DurationSummary range={durationRange} fps={fps} />
-        </div>
+        <SequenceEditorHeading title={title} titleId={titleId} contentId={contentId} isOpen={isOpen} toggle={toggle} durationRange={durationRange} fps={fps} />
         <div className="sequence-title-actions">
           {onAddAlternative && <button className="add-sequence" type="button" onClick={onAddAlternative}>+ Add alternative</button>}
           <button className="remove-sequence" type="button" disabled={removeDisabled} onClick={onRemove}>Remove</button>

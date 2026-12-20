@@ -1,4 +1,4 @@
-import { toGameId, toSchemeId, type Character, type EddienputConfig, type Game, type InputScheme } from './types'
+import { toGameId, toSchemeId, type Character, type EddienputConfiguration, type Game, type InputScheme } from './types'
 import { GAME_STATE } from './constants'
 import { validateCharacterData, validateGameListData } from '../../lib/game-data-validation.js'
 
@@ -10,7 +10,7 @@ type LoadedInputScheme = Omit<InputScheme, 'id'> & { id: string }
 type LoadedGame = Omit<Game, 'id' | 'inputSchemes' | 'configs'> & {
   id: string
   inputSchemes?: LoadedInputScheme[]
-  configs?: Record<string, EddienputConfig>
+  configs?: Record<string, EddienputConfiguration>
 }
 
 async function fetchJson<Value>(path: string, validate: (value: unknown, source: string) => unknown) {

@@ -4,7 +4,7 @@ import { GameConfigActions } from './game-config-actions'
 import { ResetShortcutSettings } from './reset-shortcut-settings'
 import { PreviewSettings } from './preview-settings'
 import { preventNumberInputScroll } from '../prevent-number-input-scroll'
-import type { BindingAction, BindingLayout, ControllerNotation, EddienputConfig, Game, InputScheme, ResetShortcutSelection } from '../types'
+import type { BindingAction, BindingLayout, ControllerNotation, EddienputConfiguration, Game, InputScheme, ResetShortcutSelection } from '../types'
 
 type GameSettingsPanelProps = {
   game: Game
@@ -16,8 +16,8 @@ type GameSettings = {
   scheme: InputScheme
   configPath: string
   defaultPressLength: number
-  gameConfig: EddienputConfig
-  remappedConfig: EddienputConfig
+  gameConfig: EddienputConfiguration
+  remappedConfig: EddienputConfiguration
   bindingActions: BindingAction[]
   bindings: Record<string, string>
   bindingLayout: BindingLayout

@@ -89,11 +89,11 @@ export function getPlaybackDurationRange(sections: InputSection[], scheme: Input
   return { min, max }
 }
 
-export function getDurationSeconds(frames: number, fps = DEFAULT_FRAMES_PER_SECOND) {
+function getDurationSeconds(frames: number, fps = DEFAULT_FRAMES_PER_SECOND) {
   return frames / fps
 }
 
-export function formatSeconds(frames: number, fps = DEFAULT_FRAMES_PER_SECOND) {
+function formatSeconds(frames: number, fps = DEFAULT_FRAMES_PER_SECOND) {
   return `${getDurationSeconds(frames, fps).toFixed(SECONDS_DECIMAL_PLACES)}s`
 }
 

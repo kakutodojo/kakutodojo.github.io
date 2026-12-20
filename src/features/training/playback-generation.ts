@@ -4,7 +4,7 @@ import { createSequence, getSectionConfig } from './playback'
 import { validatePlayback } from './playback-validation'
 import type { Game, InputScheme, InputSection } from './types'
 
-export type PlaybackGenerationResult = {
+type PlaybackGenerationResult = {
   sections: InputSection[]
   generatedPlayback: string
   playbackError?: string

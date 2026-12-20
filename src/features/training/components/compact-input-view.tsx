@@ -66,7 +66,7 @@ type CompactInputViewProps = {
   ariaLabel?: string
 }
 
-export type CompactInputResult = {
+type CompactInputResult = {
   groups: MotionGroup[]
   error?: string
 }

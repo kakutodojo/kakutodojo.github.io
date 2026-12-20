@@ -1,6 +1,6 @@
 const EDGES_PER_AXIS = 2
 
-export type InputGraphHighlightItem = {
+type InputGraphHighlightItem = {
   left: number
   right: number
   highlight?: string
@@ -32,7 +32,7 @@ export function getInputGraphHighlightRuns(items: InputGraphHighlightItem[], top
   return runs
 }
 
-export type InputGraphHighlightConnector = {
+type InputGraphHighlightConnector = {
   startX: number
   startY: number
   turnX: number

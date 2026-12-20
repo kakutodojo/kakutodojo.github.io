@@ -2,7 +2,7 @@ import { PLAYBACK_BLOCK_KIND } from './constants'
 import { getParseErrorMessage, parseSchemeEddieinput } from './input-actions'
 import type { InputScheme, InputSection } from './types'
 
-export type PlaybackValidation = { error?: string; warning?: string }
+type PlaybackValidation = { error?: string; warning?: string }
 
 function* getPlaybackSequences(sections: InputSection[]) {
   for (const [sectionIndex, section] of sections.entries()) {

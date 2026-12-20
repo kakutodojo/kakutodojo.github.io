@@ -3,7 +3,7 @@ import { GAME_STATE } from '../features/training/constants'
 import { usePageTitle } from '../lib/use-page-title'
 import type { GameState } from '../features/training/types'
 
-export type TrainingGame = {
+type TrainingGame = {
   id: string
   state?: GameState
   name: string

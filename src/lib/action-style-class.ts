@@ -5,7 +5,7 @@ export const ACTION_STYLE_SURFACE = {
   bindingAction: 'binding-action',
 } as const
 
-export type ActionStyleSurface = (typeof ACTION_STYLE_SURFACE)[keyof typeof ACTION_STYLE_SURFACE]
+type ActionStyleSurface = (typeof ACTION_STYLE_SURFACE)[keyof typeof ACTION_STYLE_SURFACE]
 
 const ACTION_CONTROLLER_STYLE_CLASS_PREFIX = 'action-controller'
 

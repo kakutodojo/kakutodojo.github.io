@@ -41,7 +41,7 @@ function mergeDescriptions(first: string, second: string) {
   return [first, second].filter(Boolean).join('\n')
 }
 
-export function moveSectionDescriptionToFirstBlock(section: InputSection): InputSection {
+function moveSectionDescriptionToFirstBlock(section: InputSection): InputSection {
   if (!section.description) return section
   const [firstBlock, ...remainingBlocks] = section.blocks
   if (!firstBlock) return section

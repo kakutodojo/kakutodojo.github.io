@@ -2,25 +2,14 @@ import { INPUT_CHANGE_KIND, parseInputChange, parseWait, SIMULTANEOUS_INPUT_SEPA
 import { expandMacroStepEntries } from './eddieinput-macros'
 import { EDDIEINPUT_STEP_KIND, INPUT_REF_KIND, type DirectionNotation, type EddieinputParseResult, type EddieinputStep, type InputFrame, type InputHistoryEntry, type InputRef } from './eddieinput-types'
 
-export { getHeldInput, getReleasedInput, INPUT_CHANGE_KIND, SIMULTANEOUS_INPUT_SEPARATOR } from './eddieinput-grammar'
-export type {
-  DirectionInput,
-  DirectionNotation,
-  EddieinputInputStep,
-  EddieinputParseResult,
-  EddieinputStep,
-  EddieinputWaitStep,
-  InputFrame,
-  InputHistoryEntry,
-  InputRef,
-  InputRefKind,
-} from './eddieinput-types'
+export { getHeldInput, getReleasedInput, SIMULTANEOUS_INPUT_SEPARATOR } from './eddieinput-grammar'
+export type { DirectionNotation, InputFrame, InputHistoryEntry } from './eddieinput-types'
 
 export function mirrorDirection(direction: string, notation: DirectionNotation) {
   return notation.directions.find((item) => item.id === direction)?.mirror ?? direction
 }
 
-export type EddieinputAction = string | { id: string; notation: string }
+type EddieinputAction = string | { id: string; notation: string }
 
 function getCanonicalActionId(action: EddieinputAction) {
   if (typeof action !== 'string') return action.id
@@ -60,7 +49,7 @@ function getDirectionsByNotation(notation: DirectionNotation) {
   return directionsByNotation
 }
 
-export type EddieinputParser = {
+type EddieinputParser = {
   parse: (source: string) => EddieinputParseResult
 }
 

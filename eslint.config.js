@@ -1,6 +1,7 @@
 import js from '@eslint/js'
 import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
+import slop from 'eslint-plugin-slop'
 import sonarjs from 'eslint-plugin-sonarjs'
 import unicorn from 'eslint-plugin-unicorn'
 import globals from 'globals'
@@ -18,6 +19,7 @@ export default tseslint.config(
     plugins: {
       'react-hooks': reactHooks,
       'react-refresh': reactRefresh,
+      slop,
       sonarjs,
       unicorn,
     },
@@ -25,6 +27,12 @@ export default tseslint.config(
       ...reactHooks.configs.recommended.rules,
       'react-hooks/set-state-in-effect': 'off',
       'react-refresh/only-export-components': 'off',
+      'slop/max-comment-length': 'error',
+      'slop/no-chained-type-assertions': 'error',
+      'slop/no-jargon': 'error',
+      'slop/no-static-only-class': 'error',
+      'slop/no-trivial-functions': ['error', { minimumReferences: 2 }],
+      'slop/no-trivial-type-aliases': 'error',
       'sonarjs/no-nested-conditional': 'error',
       'sonarjs/no-duplicate-string': ['error', { threshold: 3, ignoreStrings: '' }],
       'unicorn/no-array-callback-reference': 'error',
@@ -35,6 +43,7 @@ export default tseslint.config(
     files: ['**/*.test.{ts,tsx}', 'e2e/**/*.{ts,tsx}'],
     rules: {
       'no-magic-numbers': 'off',
+      'slop/no-chained-type-assertions': 'off',
       'sonarjs/no-duplicate-string': 'off',
     },
   },

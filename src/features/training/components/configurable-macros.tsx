@@ -1,9 +1,9 @@
 import { getConfiguredMacroOption, getConfigMacros } from '../game-config-macros'
-import type { EddienputConfig, InputScheme } from '../types'
+import type { EddienputConfiguration, InputScheme } from '../types'
 
 type ConfigurableMacrosProps = {
   scheme: InputScheme
-  gameConfig: EddienputConfig
+  gameConfig: EddienputConfiguration
   selections: Record<string, string>
   keptMacros: Record<string, boolean>
   onSelectionChange: (macroId: string, optionId: string) => void

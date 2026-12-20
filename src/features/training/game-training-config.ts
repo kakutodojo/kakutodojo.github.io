@@ -2,7 +2,7 @@ import { getBindingActions, getDefaultBindings, getRemappedConfig, isResetAvaila
 import { getConfigMacros, getConfiguredGameConfig } from './game-config-macros'
 import { BINDING_LAYOUTS, DEFAULT_BINDING_LAYOUT, DEFAULT_CONTROLLER_NOTATION, GAME_DATA_KIND } from './constants'
 import { getBindingSettingsKey, getGameConfigPath, getSchemeSettingsKey } from './game-scheme'
-import type { BindingAction, BindingSettingsKey, SchemeSettingsKey, BindingLayout, Character, ControllerNotation, EddienputConfig, Game, GameId, InputHistoryOrder, InputScheme, PlayerSide, ResetShortcutSelection, SchemeId, SparseRecord } from './types'
+import type { BindingAction, BindingSettingsKey, SchemeSettingsKey, BindingLayout, Character, ControllerNotation, EddienputConfiguration, Game, GameId, InputHistoryOrder, InputScheme, PlayerSide, ResetShortcutSelection, SchemeId, SparseRecord } from './types'
 
 export type TrainingConfigPreferences = {
   characters: SparseRecord<GameId, string>
@@ -30,8 +30,8 @@ export type ResolvedGameTrainingConfig = {
   bindingSettingsKey: BindingSettingsKey
   configPath: string
   defaultPressLength: number
-  gameConfig: EddienputConfig | undefined
-  remappedConfig: EddienputConfig | undefined
+  gameConfig: EddienputConfiguration | undefined
+  remappedConfig: EddienputConfiguration | undefined
   macros: Record<string, string>
   bindingActions: BindingAction[]
   bindings: Record<string, string>

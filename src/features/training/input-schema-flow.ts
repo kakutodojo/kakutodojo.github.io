@@ -5,11 +5,11 @@ export const INPUT_SCHEMA_FLOW_KIND = {
   connector: 'connector',
 } as const
 
-export type InputSchemaFlowItem =
+type InputSchemaFlowItem =
   | { kind: typeof INPUT_SCHEMA_FLOW_KIND.group; group: InputGraphSchemaGroup }
   | { kind: typeof INPUT_SCHEMA_FLOW_KIND.connector; frames?: number }
 
-export type InputSchemaRowItem = InputGraphSchemaChainItem | { kind: typeof INPUT_GRAPH_ITEM_KIND.anchor }
+type InputSchemaRowItem = InputGraphSchemaChainItem | { kind: typeof INPUT_GRAPH_ITEM_KIND.anchor }
 
 export function getInputSchemaRowItems(items: InputGraphSchemaChainItem[]): InputSchemaRowItem[] {
   if (items.length === 0) return items

@@ -9,7 +9,7 @@ export function getMixupSelectionKey(sectionId: number, mixupId: number, iterati
 }
 
 export type MixupSelections = Record<string, number>
-export type PlaybackPreviewSegment = { source: string; mixupLabel?: string; title?: string }
+type PlaybackPreviewSegment = { source: string; mixupLabel?: string; title?: string }
 
 export function getSelectedOption(sectionId: number, mixup: MixupBlock, selections: MixupSelections, iterationIndex: number): MixupOption {
   const option = mixup.options.find((item) => item.id === selections[getMixupSelectionKey(sectionId, mixup.id, iterationIndex)]) ?? mixup.options[0]

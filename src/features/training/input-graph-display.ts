@@ -1,7 +1,7 @@
 import { PREVIEW_LABEL_SEPARATOR } from './constants'
 import { INPUT_GRAPH_ITEM_KIND, type InputGraphItem } from './input-graph'
 
-export type InputGraphDisplayItem = Exclude<InputGraphItem, { kind: typeof INPUT_GRAPH_ITEM_KIND.mixup | typeof INPUT_GRAPH_ITEM_KIND.marker }> & { title?: string; highlight?: string }
+type InputGraphDisplayItem = Exclude<InputGraphItem, { kind: typeof INPUT_GRAPH_ITEM_KIND.mixup | typeof INPUT_GRAPH_ITEM_KIND.marker }> & { title?: string; highlight?: string }
 
 function appendDisplayItem(items: InputGraphDisplayItem[], item: InputGraphDisplayItem) {
   const previous = items.at(-1)

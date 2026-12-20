@@ -34,7 +34,7 @@ export type InputGraphSchemaChainItem =
   | { kind: typeof INPUT_GRAPH_ITEM_KIND.wait; frames: number }
   | { kind: typeof INPUT_GRAPH_ITEM_KIND.link }
 
-export type InputGraphSchemaOption = {
+type InputGraphSchemaOption = {
   id: number
   label: string
   weight: number
@@ -44,7 +44,7 @@ export type InputGraphSchemaOption = {
   items: InputGraphSchemaChainItem[]
 }
 
-export type InputGraphSchemaBlock =
+type InputGraphSchemaBlock =
   | { kind: typeof INPUT_SCHEMA_GROUP_KIND.sequence; label: string; loops: number; items: InputGraphSchemaChainItem[] }
   | { kind: typeof INPUT_SCHEMA_GROUP_KIND.mixup; id: number; label: string; options: InputGraphSchemaOption[] }
 

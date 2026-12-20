@@ -9,7 +9,7 @@ export function createSequence(id: number): InputSequence {
   return { id, description: '', source: '', loops: 1 }
 }
 
-export function indent(value: string, spaces: number) {
+function indent(value: string, spaces: number) {
   const prefix = ' '.repeat(spaces)
   return value.split('\n').map((line) => `${prefix}${line}`).join('\n')
 }

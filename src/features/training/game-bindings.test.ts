@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { BINDING_LAYOUT } from './constants'
 import { getActionNotationLabels, getBindingActions, getDefaultBindings, getRemappedConfig, getUpdatedBindings } from './game-bindings'
-import { toSchemeId, type BindingAction, type EddienputConfig, type InputScheme } from './types'
+import { toSchemeId, type BindingAction, type EddienputConfiguration, type InputScheme } from './types'
 
 const SCHEME: InputScheme = {
   id: toSchemeId('classic'),
@@ -16,7 +16,7 @@ const SCHEME: InputScheme = {
   configurableMacros: [{ id: 'PP', options: [{ id: 'LMP', actions: ['LP', 'MP'] }] }],
 }
 
-const CONFIG: EddienputConfig = {
+const CONFIG: EddienputConfiguration = {
   FPS: 60,
   Symbols: { Legacy: 'BtnBack' },
   Macros: {

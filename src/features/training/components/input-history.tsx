@@ -9,9 +9,8 @@ import { getParseErrorMessage } from '../input-actions'
 import { getInputHistoryEntries, type HighlightedInputHistoryEntry, type InputHistorySegment } from '../input-history-data'
 
 export { getInputHistoryEntries } from '../input-history-data'
-export type { InputHistorySegment } from '../input-history-data'
 
-export type InputHistoryProps = {
+type InputHistoryProps = {
   gameId: string
   source?: string
   scheme: InputScheme

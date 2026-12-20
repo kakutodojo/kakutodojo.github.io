@@ -1,4 +1,4 @@
-export type DirectionInput = {
+type DirectionInput = {
   id: string
   label: string
   symbol: string
@@ -24,7 +24,7 @@ export const INPUT_REF_KIND = {
   action: 'action',
 } as const
 
-export type InputRefKind = typeof INPUT_REF_KIND[keyof typeof INPUT_REF_KIND]
+type InputRefKind = typeof INPUT_REF_KIND[keyof typeof INPUT_REF_KIND]
 
 export type InputRef = {
   kind: InputRefKind
@@ -46,7 +46,7 @@ export type EddieinputInputStep = {
   taps: InputRef[]
 }
 
-export type EddieinputWaitStep = {
+type EddieinputWaitStep = {
   kind: typeof EDDIEINPUT_STEP_KIND.wait
   start: number
   frames: number

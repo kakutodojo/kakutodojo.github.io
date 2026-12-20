@@ -32,10 +32,10 @@ export type Game = {
   description: string
   characters: string[]
   inputSchemes?: InputScheme[]
-  configs?: SparseRecord<SchemeId, EddienputConfig>
+  configs?: SparseRecord<SchemeId, EddienputConfiguration>
 }
 
-export type EddienputConfig = EddienputConfiguration
+export type { EddienputConfiguration }
 
 export type InputScheme = {
   id: SchemeId
@@ -53,7 +53,7 @@ export type InputScheme = {
   resetShortcut?: SchemeResetShortcut
 }
 
-export type SchemeResetShortcut = {
+type SchemeResetShortcut = {
   functionModifier: string
   defaultButton?: string
 }
@@ -63,7 +63,7 @@ export type ResetShortcutSelection = {
   useFunctionModifier: boolean
 }
 
-export type BindableActionDefinition = string | {
+type BindableActionDefinition = string | {
   id: string
   label: string
   bindingLabel?: string
@@ -72,9 +72,9 @@ export type BindableActionDefinition = string | {
   notation?: string
   fallbackMacros?: string[]
 }
-export type BindingDefaults = { default: Record<string, string> } & Partial<Record<BindingLayout, Record<string, string>>>
+type BindingDefaults = { default: Record<string, string> } & Partial<Record<BindingLayout, Record<string, string>>>
 export type ConfigurableMacro = { id: string; label?: string; kind?: 'macro' | 'actionOverride'; options: ConfigurableMacroOption[] }
-export type ConfigurableMacroOption = { id: string; label?: string; actions: string[] }
+type ConfigurableMacroOption = { id: string; label?: string; actions: string[] }
 
 export type InputSequence = { id: number; description: string; source: string; loops: number }
 export type MixupOption = { id: number; weight: number; sequence: InputSequence }
@@ -93,7 +93,7 @@ export type ButtonInputAction = typeof BUTTON_INPUT_ACTION[keyof typeof BUTTON_I
 export type BindingAction = { key: string; label: string; selectionLabel: string; compactLabel?: string; labelActions?: string[]; fallbackMacros?: string[] }
 export type BindingLayout = typeof BINDING_LAYOUT[keyof typeof BINDING_LAYOUT]
 export type ControllerNotation = typeof CONTROLLER_NOTATION[keyof typeof CONTROLLER_NOTATION]
-export type ControllerButtonColor = 'blue' | 'yellow' | 'green' | 'red' | 'pink'
+type ControllerButtonColor = 'blue' | 'yellow' | 'green' | 'red' | 'pink'
 
 export type ControllerButton = {
   id: string

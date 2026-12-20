@@ -5,6 +5,10 @@
 - Generate game data: `npm run generate:data`
 - Type check: `npm run check`
 - Lint: `npm run lint`
+- Code quality checks: `npm run check:quality`
+- Unused exports, wrappers, and duplication: `npm run slop-police`
+- Unused files and dependencies: `npm run knip`
+- Runtime import cycles and dependency rules: `npm run depcruise`
 - Unit and schema tests: `npm test`
 - Coverage: `npm run test:coverage`
 - Browser tests: `npm run test:e2e`
@@ -33,5 +37,5 @@
 ## Validation
 
 - Run the most focused relevant test first.
-- Before handing off changes, run `npm run check`, `npm run lint`, `npm test`, and `npm run build`.
+- Before handing off changes, run `npm run check`, `npm run check:quality`, `npm test`, and `npm run build`.
 - Run `npm run test:e2e` for UI or routing changes.

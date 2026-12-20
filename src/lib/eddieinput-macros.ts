@@ -7,7 +7,7 @@ type MacroExpansion = {
   neutral: boolean
 }
 
-export type ExpandedMacroStep = MacroExpansion & {
+type ExpandedMacroStep = MacroExpansion & {
   token: string
 }
 
@@ -66,8 +66,4 @@ export function expandMacroStepEntries(source: string, macros: Record<string, st
   }
 
   return source.trim().split(STEP_SEPARATOR).filter(Boolean).flatMap((token) => expandStep(token).map((expansion) => ({ ...expansion, token })))
-}
-
-export function expandMacroSteps(source: string, macros: Record<string, string>) {
-  return expandMacroStepEntries(source, macros).map(({ step }) => step)
 }

@@ -18,7 +18,7 @@ type GraphMeasurement = {
   gap: number
 }
 
-export type InputGraphConnectorLabel = {
+type InputGraphConnectorLabel = {
   text: string
   ariaLabel: string
 }
@@ -148,7 +148,7 @@ export function InputGraphRows<T>({ items, getBreak, getConnectorLabel, renderIt
   </ol>
 }
 
-export type GraphChainItem =
+type GraphChainItem =
   | InputGraphSchemaChainItem
   | { kind: typeof INPUT_GRAPH_ITEM_KIND.start | typeof INPUT_GRAPH_ITEM_KIND.end | typeof INPUT_GRAPH_ITEM_KIND.anchor }
 

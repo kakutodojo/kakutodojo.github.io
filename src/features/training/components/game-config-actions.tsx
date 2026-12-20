@@ -1,13 +1,13 @@
 import { useMemo } from 'react'
 import { stringifyEddienputConfig } from '../../../lib/eddieinput-config-generation.js'
 import { downloadGameConfig } from '../game-config-download'
-import type { EddienputConfig, Game, InputScheme } from '../types'
+import type { EddienputConfiguration, Game, InputScheme } from '../types'
 
 type GameConfigActionsProps = {
   game: Game
   scheme: InputScheme
   configPath: string
-  config: EddienputConfig
+  config: EddienputConfiguration
   onRestore: () => void
 }
 

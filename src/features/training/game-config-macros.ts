@@ -1,18 +1,10 @@
 import { getHeldInput, getReleasedInput, SIMULTANEOUS_INPUT_SEPARATOR } from '../../lib/eddieinput'
 import { getEddienputActionNotation } from '../../lib/eddieinput-config-generation.js'
-import type { ConfigurableMacro, EddienputConfig, InputScheme } from './types'
+import type { ConfigurableMacro, EddienputConfiguration, InputScheme } from './types'
 
 function getStringRecord(value: unknown) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
   return Object.fromEntries(Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === 'string'))
-}
-
-export function getHoldMacroKey(macroId: string) {
-  return getHeldInput(macroId)
-}
-
-export function getReleaseMacroKey(macroId: string) {
-  return getReleasedInput(macroId)
 }
 
 export function getConfigMacros(config: unknown) {
@@ -34,7 +26,7 @@ export function isPrimitiveActionOption(macro: ConfigurableMacro, actions: strin
   return macro.kind === 'actionOverride' && actions.length === 1 && actions[0] === macro.id
 }
 
-export function getConfiguredGameConfig(config: EddienputConfig, scheme: InputScheme, macroSelections: Record<string, string>) {
+export function getConfiguredGameConfig(config: EddienputConfiguration, scheme: InputScheme, macroSelections: Record<string, string>) {
   const macros = { ...getConfigMacros(config) }
   for (const macro of scheme.configurableMacros ?? []) {
     const selectedOption = getConfiguredMacroOption(macros, scheme, macro, macroSelections[macro.id])
@@ -42,14 +34,14 @@ export function getConfiguredGameConfig(config: EddienputConfig, scheme: InputSc
     const macroNotation = getEddienputActionNotation(scheme, macro.id)
     if (isPrimitiveActionOption(macro, selectedOption.actions)) {
       delete macros[macroNotation]
-      delete macros[getHoldMacroKey(macroNotation)]
-      delete macros[getReleaseMacroKey(macroNotation)]
+      delete macros[getHeldInput(macroNotation)]
+      delete macros[getReleasedInput(macroNotation)]
       continue
     }
     const actionNotations = selectedOption.actions.map((action) => getEddienputActionNotation(scheme, action))
     macros[macroNotation] = actionNotations.join(SIMULTANEOUS_INPUT_SEPARATOR)
-    macros[getHoldMacroKey(macroNotation)] = actionNotations.map((action) => getHoldMacroKey(action)).join(SIMULTANEOUS_INPUT_SEPARATOR)
-    macros[getReleaseMacroKey(macroNotation)] = actionNotations.map((action) => getReleaseMacroKey(action)).join(SIMULTANEOUS_INPUT_SEPARATOR)
+    macros[getHeldInput(macroNotation)] = actionNotations.map((action) => getHeldInput(action)).join(SIMULTANEOUS_INPUT_SEPARATOR)
+    macros[getReleasedInput(macroNotation)] = actionNotations.map((action) => getReleasedInput(action)).join(SIMULTANEOUS_INPUT_SEPARATOR)
   }
   return { ...config, Macros: macros }
 }

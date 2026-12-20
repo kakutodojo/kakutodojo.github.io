@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { getGraphChainConnectorLabel, getGraphChainItemBreak, InputGraphRows, renderGraphChainItem } from './input-graph-rows'
 import type { InputGraphItem } from '../input-graph'
-import { getInputGraphDisplayItems, type InputGraphDisplayItem } from '../input-graph-display'
+import { getInputGraphDisplayItems } from '../input-graph-display'
 import type { InputScheme, PlayerSide } from '../types'
 
 type InputGraphViewProps = {
@@ -25,18 +25,10 @@ export function InputGraphView({ gameId, scheme, side, items, ariaLabel = 'Input
   return <InputGraphRows
     items={displayItems}
     ariaLabel={ariaLabel}
-    getItemHighlight={highlightMixups ? getGraphItemHighlight : undefined}
-    getItemTitle={getGraphItemTitle}
+    getItemHighlight={highlightMixups ? (item) => item.highlight : undefined}
+    getItemTitle={(item) => item.title}
     getBreak={getGraphChainItemBreak}
     getConnectorLabel={getGraphChainConnectorLabel}
     renderItem={(item) => renderGraphChainItem(item, context)}
   />
-}
-
-function getGraphItemHighlight(item: InputGraphDisplayItem) {
-  return item.highlight
-}
-
-function getGraphItemTitle(item: InputGraphDisplayItem) {
-  return item.title
 }

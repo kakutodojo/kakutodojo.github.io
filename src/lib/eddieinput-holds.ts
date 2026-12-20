@@ -1,6 +1,6 @@
 import { EDDIEINPUT_STEP_KIND, type EddieinputStep, type InputRef } from './eddieinput-types'
 
-export type HoldPair = {
+type HoldPair = {
   hold: number
   release: number
   ref: InputRef

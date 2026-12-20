@@ -1,8 +1,8 @@
 import { CONTROLLER_BUTTONS, DEFAULT_BINDING_PROFILE } from './constants'
-import { getConfiguredMacroOption, getConfigMacros, getHoldMacroKey, getReleaseMacroKey, isPrimitiveActionOption } from './game-config-macros'
-import { SIMULTANEOUS_INPUT_SEPARATOR } from '../../lib/eddieinput'
+import { getConfiguredMacroOption, getConfigMacros, isPrimitiveActionOption } from './game-config-macros'
+import { getHeldInput, getReleasedInput, SIMULTANEOUS_INPUT_SEPARATOR } from '../../lib/eddieinput'
 import { getBindableActionId, getEddienputActionNotation } from '../../lib/eddieinput-config-generation.js'
-import type { BindingAction, BindingLayout, EddienputConfig, InputScheme, ResetShortcutSelection } from './types'
+import type { BindingAction, BindingLayout, EddienputConfiguration, InputScheme, ResetShortcutSelection } from './types'
 
 const RESET_BUTTON_SYMBOL = 'RESET_BUTTON'
 
@@ -77,7 +77,7 @@ export function isResetAvailable(scheme: InputScheme, bindings: Record<string, s
   return getResetShortcutIssue(scheme, bindings, shortcut) === undefined
 }
 
-export function getRemappedConfig(config: EddienputConfig, scheme: InputScheme, actions: BindingAction[], bindings: Record<string, string>, keptMacros: Record<string, boolean>, resetShortcut?: ResetShortcutSelection) {
+export function getRemappedConfig(config: EddienputConfiguration, scheme: InputScheme, actions: BindingAction[], bindings: Record<string, string>, keptMacros: Record<string, boolean>, resetShortcut?: ResetShortcutSelection) {
   const actionKeys = new Set(actions.map((action) => action.key))
   const actionNotations = new Set(actions.map((action) => getEddienputActionNotation(scheme, action.key)))
   const boundMacros = new Set<string>(Object.values(bindings).flatMap((action) => (
@@ -102,7 +102,7 @@ export function getRemappedConfig(config: EddienputConfig, scheme: InputScheme, 
     if (buttonId) { directConfigurableMacros.set(macro.id, buttonId); boundMacros.add(macro.id) }
   }
   const symbols = Object.fromEntries(Object.entries(config.Symbols ?? {}).filter(([key]) => !actionKeys.has(key) && !actionNotations.has(key) && !actionOverrideSymbols.has(key))) as Record<string, string>
-  const macros = Object.fromEntries(Object.entries(getConfigMacros(config)).filter(([key]) => ![...boundMacros].some((macro) => !keptMacros[macro] && (key === macro || key === getHoldMacroKey(macro) || key === getReleaseMacroKey(macro))))) as Record<string, string>
+  const macros = Object.fromEntries(Object.entries(getConfigMacros(config)).filter(([key]) => ![...boundMacros].some((macro) => !keptMacros[macro] && (key === macro || key === getHeldInput(macro) || key === getReleasedInput(macro))))) as Record<string, string>
   for (const button of CONTROLLER_BUTTONS) {
     const binding = actions.find((item) => item.key === bindings[button.id])
     if (binding && !overriddenActionIds.has(binding.key)) symbols[getEddienputActionNotation(scheme, binding.key)] = button.id

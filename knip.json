@@ -1,0 +1,8 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "playwright": true,
+  "ignore": ["schemas/eddienput-config.generated.d.ts"],
+  "ignoreIssues": {
+    "src/lib/*.d.ts": ["files"]
+  }
+}

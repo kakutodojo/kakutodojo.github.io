@@ -1,0 +1,19 @@
+{
+  "projects": [
+    "tsconfig.app.json",
+    "tsconfig.node.json"
+  ],
+  "entry": [
+    "src/main.tsx",
+    "playwright.config.ts",
+    "vite.config.ts"
+  ],
+  "ignore": [
+    "schemas/eddienput-config.generated.d.ts",
+    "src/routeTree.gen.ts"
+  ],
+  "testFiles": [
+    "**/*.test.{ts,tsx}",
+    "e2e/**/*.spec.ts"
+  ]
+}

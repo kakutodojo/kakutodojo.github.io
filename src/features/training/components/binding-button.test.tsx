@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ACTION_STYLE_SURFACE, getActionStyleClass } from '../../../lib/action-style-class'
+import { ACTION_STYLE_SURFACE, getActionStyleClass } from '@/lib/action-style-class'
 import { getBindingButtonPresentation } from './binding-button'
 
 const BUTTON = {

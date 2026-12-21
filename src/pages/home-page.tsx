@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { usePageTitle } from '../lib/use-page-title'
+import { usePageTitle } from '@/lib/use-page-title'
 
 export function HomePage() {
   usePageTitle()

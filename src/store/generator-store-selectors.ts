@@ -1,4 +1,4 @@
-import type { GameId } from '../features/training/types'
+import type { GameId } from '@/features/training/types'
 import type { GeneratorStore } from './generator-store'
 
 export function selectGameTrainingConfigPreferences(state: GeneratorStore) {

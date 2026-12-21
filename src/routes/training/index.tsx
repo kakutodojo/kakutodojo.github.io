@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { TrainingPage } from '../../pages/training-page'
-import { loadGames } from '../../features/training/game-data'
+import { TrainingPage } from '@/pages/training-page'
+import { loadGames } from '@/features/training/game-data'
 
 function TrainingIndexPage() {
   return <TrainingPage games={Route.useLoaderData()} />

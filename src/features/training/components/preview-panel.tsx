@@ -1,5 +1,5 @@
 import { useMemo, useState, type ComponentType } from 'react'
-import { useGeneratorStore } from '../../../store/generator-store'
+import { useGeneratorStore } from '@/store/generator-store'
 import { DEFAULT_FRAMES_PER_SECOND, EMPTY_PREVIEW_LABEL } from '../constants'
 import { getParseErrorMessage } from '../input-actions'
 import { getInputGraphPath, getInputGraphSchema } from '../input-graph'

@@ -1,4 +1,4 @@
-import type { DirectionNotation } from '../../lib/eddieinput'
+import type { DirectionNotation } from '@/lib/eddieinput'
 import type { EddienputConfiguration } from '../../../schemas/eddienput-config.generated'
 import { PLAYBACK_BLOCK_KIND } from './constants'
 import type { BINDING_LAYOUT, BUTTON_INPUT_ACTION, CONTROLLER_NOTATION, GAME_STATE, INPUT_HISTORY_ORDER, PLAYER_SIDE } from './constants'

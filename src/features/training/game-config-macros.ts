@@ -1,5 +1,5 @@
-import { getHeldInput, getReleasedInput, SIMULTANEOUS_INPUT_SEPARATOR } from '../../lib/eddieinput'
-import { getEddienputActionNotation } from '../../lib/eddieinput-config-generation.js'
+import { getHeldInput, getReleasedInput, SIMULTANEOUS_INPUT_SEPARATOR } from '@/lib/eddieinput'
+import { getEddienputActionNotation } from '@/lib/eddieinput-config-generation.js'
 import type { ConfigurableMacro, EddienputConfiguration, InputScheme } from './types'
 
 function getStringRecord(value: unknown) {

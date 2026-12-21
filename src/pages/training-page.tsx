@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
-import { GAME_STATE } from '../features/training/constants'
-import { usePageTitle } from '../lib/use-page-title'
-import type { GameState } from '../features/training/types'
+import { GAME_STATE } from '@/features/training/constants'
+import { usePageTitle } from '@/lib/use-page-title'
+import type { GameState } from '@/features/training/types'
 
 type TrainingGame = {
   id: string

@@ -1,6 +1,6 @@
 import { memo, type ReactNode } from 'react'
-import { mirrorDirection, SIMULTANEOUS_INPUT_SEPARATOR } from '../../../lib/eddieinput'
-import { ACTION_STYLE_SURFACE, getActionStyleClass } from '../../../lib/action-style-class'
+import { mirrorDirection, SIMULTANEOUS_INPUT_SEPARATOR } from '@/lib/eddieinput'
+import { ACTION_STYLE_SURFACE, getActionStyleClass } from '@/lib/action-style-class'
 import { DEFAULT_FRAMES_PER_SECOND, INPUT_HISTORY_ORDER, PLAYER_SIDE } from '../constants'
 import { formatDurationRange, type FrameRange } from '../playback-duration'
 import type { InputHistoryOrder, InputScheme, PlayerSide } from '../types'

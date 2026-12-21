@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { INPUT_HISTORY_ORDER, PLAYER_SIDE } from '../features/training/constants'
-import type { BindingSettingsKey, SchemeSettingsKey, BindingLayout, ControllerNotation, GameId, InputHistoryOrder, InputSection, PlayerSide, ResetShortcutSelection, SchemeId, SparseRecord } from '../features/training/types'
+import { INPUT_HISTORY_ORDER, PLAYER_SIDE } from '@/features/training/constants'
+import type { BindingSettingsKey, SchemeSettingsKey, BindingLayout, ControllerNotation, GameId, InputHistoryOrder, InputSection, PlayerSide, ResetShortcutSelection, SchemeId, SparseRecord } from '@/features/training/types'
 
 export type GeneratorStore = {
   characters: SparseRecord<GameId, string>

@@ -1,4 +1,4 @@
-import type { DirectionNotation } from '../../../lib/eddieinput'
+import type { DirectionNotation } from '@/lib/eddieinput'
 import { BUTTON_INPUT_ACTION, BUTTON_INPUT_ACTIONS } from '../constants'
 import type { ButtonInputAction } from '../types'
 

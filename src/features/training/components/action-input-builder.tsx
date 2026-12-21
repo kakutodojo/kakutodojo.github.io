@@ -1,5 +1,5 @@
 import { memo } from 'react'
-import type { DirectionNotation } from '../../../lib/eddieinput'
+import type { DirectionNotation } from '@/lib/eddieinput'
 import { useInputDraft } from '../use-input-draft'
 import { ActionButtonGrid } from './action-button-grid'
 import { DirectionControls } from './direction-controls'

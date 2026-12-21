@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { stringifyEddienputConfig } from '../../../lib/eddieinput-config-generation.js'
+import { stringifyEddienputConfig } from '@/lib/eddieinput-config-generation.js'
 import { downloadGameConfig } from '../game-config-download'
 import type { EddienputConfiguration, Game, InputScheme } from '../types'
 

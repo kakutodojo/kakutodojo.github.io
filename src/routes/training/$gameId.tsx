@@ -1,10 +1,10 @@
 import { createFileRoute, Outlet } from '@tanstack/react-router'
-import { GameRouteProvider } from '../../features/training/components/game-route-context'
-import { GameStylesheet } from '../../features/training/components/game-stylesheet'
-import { GAME_DATA_KIND } from '../../features/training/constants'
-import { isGameEnabled, loadCharacters, loadGame } from '../../features/training/game-data'
-import { useGameTrainingState, type GameTrainingState } from '../../features/training/use-game-training-state'
-import { usePageTitle } from '../../lib/use-page-title'
+import { GameRouteProvider } from '@/features/training/components/game-route-context'
+import { GameStylesheet } from '@/features/training/components/game-stylesheet'
+import { GAME_DATA_KIND } from '@/features/training/constants'
+import { isGameEnabled, loadCharacters, loadGame } from '@/features/training/game-data'
+import { useGameTrainingState, type GameTrainingState } from '@/features/training/use-game-training-state'
+import { usePageTitle } from '@/lib/use-page-title'
 
 function GameLayout() {
   const { game, characters } = Route.useLoaderData()

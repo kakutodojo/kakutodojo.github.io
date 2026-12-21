@@ -1,7 +1,7 @@
-import { GamePageLayout } from '../features/training/components/game-page-layout'
-import { useGameRoute } from '../features/training/components/game-route-context'
-import { GameSettingsPanel } from '../features/training/components/game-settings-panel'
-import { usePageTitle } from '../lib/use-page-title'
+import { GamePageLayout } from '@/features/training/components/game-page-layout'
+import { useGameRoute } from '@/features/training/components/game-route-context'
+import { GameSettingsPanel } from '@/features/training/components/game-settings-panel'
+import { usePageTitle } from '@/lib/use-page-title'
 
 function GameSettingsContent() {
   const { game, state } = useGameRoute()

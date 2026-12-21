@@ -1,7 +1,7 @@
 import { CONTROLLER_BUTTONS, DEFAULT_BINDING_PROFILE } from './constants'
 import { getConfiguredMacroOption, getConfigMacros, isPrimitiveActionOption } from './game-config-macros'
-import { getHeldInput, getReleasedInput, SIMULTANEOUS_INPUT_SEPARATOR } from '../../lib/eddieinput'
-import { getBindableActionId, getEddienputActionNotation } from '../../lib/eddieinput-config-generation.js'
+import { getHeldInput, getReleasedInput, SIMULTANEOUS_INPUT_SEPARATOR } from '@/lib/eddieinput'
+import { getBindableActionId, getEddienputActionNotation } from '@/lib/eddieinput-config-generation.js'
 import type { BindingAction, BindingLayout, EddienputConfiguration, InputScheme, ResetShortcutSelection } from './types'
 
 const RESET_BUTTON_SYMBOL = 'RESET_BUTTON'

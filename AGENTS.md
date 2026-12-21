@@ -26,6 +26,7 @@
 - Centralize Eddienput syntax in `src/lib/`.
 - Prefer typed constants and keyed mappings over repeated literals or condition chains.
 - Keep feature components focused; extract pure transformations and add focused tests.
+- Relative imports may climb no higher than `src/<area>/<module>/` (e.g. `src/features/training/`), except that anything under `src/lib/` may climb to `src/lib/`; use `@/` for anything further. The plain `.js` files in `src/lib/` are run by Node scripts and must use relative imports.
 
 ## Responsive UI
 

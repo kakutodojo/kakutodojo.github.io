@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
@@ -39,6 +40,9 @@ export default defineConfig({
     __GAME_DATA_VERSION__: JSON.stringify(gameDataVersion),
   },
   plugins: [gameDataPlugin(), tanstackRouter(), react()],
+  resolve: {
+    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+  },
   test: {
     include: ['src/**/*.test.{ts,tsx}'],
   },

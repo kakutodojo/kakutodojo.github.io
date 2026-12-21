@@ -1,6 +1,6 @@
 import { SPECIAL_INPUT_ACTIONS } from './constants'
-import { createEddieinputParser } from '../../lib/eddieinput'
-import { getEddienputActionNotation } from '../../lib/eddieinput-config-generation.js'
+import { createEddieinputParser } from '@/lib/eddieinput'
+import { getEddienputActionNotation } from '@/lib/eddieinput-config-generation.js'
 import type { InputScheme } from './types'
 
 const PARSE_ERROR_FALLBACK = 'The input could not be parsed.'

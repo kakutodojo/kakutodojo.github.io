@@ -1,4 +1,4 @@
-import { stringifyEddienputConfig } from '../../lib/eddieinput-config-generation.js'
+import { stringifyEddienputConfig } from '@/lib/eddieinput-config-generation.js'
 import type { EddienputConfiguration, Game, InputScheme } from './types'
 
 export function downloadGameConfig(game: Game, scheme: InputScheme, config: EddienputConfiguration) {

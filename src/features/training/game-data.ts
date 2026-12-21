@@ -1,6 +1,6 @@
 import { toGameId, toSchemeId, type Character, type EddienputConfiguration, type Game, type InputScheme } from './types'
 import { GAME_STATE } from './constants'
-import { validateCharacterData, validateGameListData } from '../../lib/game-data-validation.js'
+import { validateCharacterData, validateGameListData } from '@/lib/game-data-validation.js'
 
 const DATA_BASE_URL = `${import.meta.env.BASE_URL}data/${__GAME_DATA_VERSION__}/games/`
 let gamesPromise: Promise<Game[]> | undefined

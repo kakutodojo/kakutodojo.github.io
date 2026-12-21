@@ -1,4 +1,4 @@
-import { getLoopDeclaration, getOptionDeclaration, PLAYBACK_KEYWORD } from '../../lib/playback-config-lines'
+import { getLoopDeclaration, getOptionDeclaration, PLAYBACK_KEYWORD } from '@/lib/playback-config-lines'
 import { PLAYBACK_BLOCK_KIND } from './constants'
 import type { InputSection, InputSequence, MixupBlock } from './types'
 

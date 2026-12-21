@@ -1,7 +1,7 @@
 import { Fragment, useContext, useEffect, useRef, useState } from 'react'
-import { SIMULTANEOUS_INPUT_SEPARATOR } from '../../../lib/eddieinput'
+import { SIMULTANEOUS_INPUT_SEPARATOR } from '@/lib/eddieinput'
 import { CONTROLLER_NOTATION_BUTTON_FIELDS, SPECIAL_INPUT_ACTION, START_CONTROLLER_BUTTON_ID } from '../constants'
-import { ACTION_STYLE_SURFACE, getActionStyleClass } from '../../../lib/action-style-class'
+import { ACTION_STYLE_SURFACE, getActionStyleClass } from '@/lib/action-style-class'
 import { BindingStyleContext, ControllerNotationContext } from './binding-context'
 import type { BindingAction, ControllerButton } from '../types'
 

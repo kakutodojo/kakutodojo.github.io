@@ -1,4 +1,4 @@
-import { SIMULTANEOUS_INPUT_SEPARATOR, type InputFrame, type InputHistoryEntry } from '../../lib/eddieinput'
+import { SIMULTANEOUS_INPUT_SEPARATOR, type InputFrame, type InputHistoryEntry } from '@/lib/eddieinput'
 import { createSchemeEddieinputParser, getNonPhysicalActions } from './input-actions'
 import type { InputScheme } from './types'
 

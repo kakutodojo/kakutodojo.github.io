@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { useGeneratorStore } from '../../../store/generator-store'
+import { useGeneratorStore } from '@/store/generator-store'
 
 export function PreviewSettings() {
   const highlightMixups = useGeneratorStore((state) => state.highlightMixups)

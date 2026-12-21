@@ -1,12 +1,12 @@
-import { GamePageLayout } from '../features/training/components/game-page-layout'
-import { useGameRoute } from '../features/training/components/game-route-context'
-import { GameSetupControls } from '../features/training/components/game-setup-controls'
-import { InputSections } from '../features/training/components/input-sections'
-import { MixupSelectionProvider } from '../features/training/components/mixup-selection-context'
-import { PlaybackPanel } from '../features/training/components/playback-panel'
-import { TrainingInputProvider } from '../features/training/components/training-input-context'
-import { DEFAULT_FRAMES_PER_SECOND } from '../features/training/constants'
-import { usePageTitle } from '../lib/use-page-title'
+import { GamePageLayout } from '@/features/training/components/game-page-layout'
+import { useGameRoute } from '@/features/training/components/game-route-context'
+import { GameSetupControls } from '@/features/training/components/game-setup-controls'
+import { InputSections } from '@/features/training/components/input-sections'
+import { MixupSelectionProvider } from '@/features/training/components/mixup-selection-context'
+import { PlaybackPanel } from '@/features/training/components/playback-panel'
+import { TrainingInputProvider } from '@/features/training/components/training-input-context'
+import { DEFAULT_FRAMES_PER_SECOND } from '@/features/training/constants'
+import { usePageTitle } from '@/lib/use-page-title'
 
 function GameTrainingContent() {
   const { game, state } = useGameRoute()

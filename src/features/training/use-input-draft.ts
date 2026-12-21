@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { getHeldInput, getReleasedInput, SIMULTANEOUS_INPUT_SEPARATOR, type DirectionNotation } from '../../lib/eddieinput'
+import { getHeldInput, getReleasedInput, SIMULTANEOUS_INPUT_SEPARATOR, type DirectionNotation } from '@/lib/eddieinput'
 import { BUTTON_INPUT_ACTION } from './constants'
 import type { ButtonInputAction } from './types'
 

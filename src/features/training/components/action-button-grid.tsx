@@ -1,6 +1,6 @@
 import { BUTTON_INPUT_ACTION_LABELS, BUTTON_INPUT_ACTIONS } from '../constants'
 import type { ButtonInputAction } from '../types'
-import { ACTION_STYLE_SURFACE, getActionControllerStyleClass, getActionStyleClass } from '../../../lib/action-style-class'
+import { ACTION_STYLE_SURFACE, getActionControllerStyleClass, getActionStyleClass } from '@/lib/action-style-class'
 
 type ActionButtonGridProps = {
   actions: string[]

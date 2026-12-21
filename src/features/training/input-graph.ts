@@ -1,4 +1,4 @@
-import { EDDIEINPUT_STEP_KIND, type EddieinputStep } from '../../lib/eddieinput-types'
+import { EDDIEINPUT_STEP_KIND, type EddieinputStep } from '@/lib/eddieinput-types'
 import { PLAYBACK_BLOCK_KIND, PREVIEW_LABEL_SEPARATOR } from './constants'
 import { getMotionGroups, MOTION_GROUP_MODE, type MotionGroup } from './input-motion-groups'
 import { createSchemeEddieinputParser } from './input-actions'

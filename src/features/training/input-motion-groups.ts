@@ -1,6 +1,6 @@
-import { INPUT_CHANGE_KIND } from '../../lib/eddieinput-grammar'
-import { getHoldPairs, getRefKey, getRefMarkerKey } from '../../lib/eddieinput-holds'
-import { EDDIEINPUT_STEP_KIND, INPUT_REF_KIND, type EddieinputInputStep, type EddieinputStep, type InputRef } from '../../lib/eddieinput-types'
+import { INPUT_CHANGE_KIND } from '@/lib/eddieinput-grammar'
+import { getHoldPairs, getRefKey, getRefMarkerKey } from '@/lib/eddieinput-holds'
+import { EDDIEINPUT_STEP_KIND, INPUT_REF_KIND, type EddieinputInputStep, type EddieinputStep, type InputRef } from '@/lib/eddieinput-types'
 import { getNonPhysicalActions } from './input-actions'
 import type { InputScheme } from './types'
 

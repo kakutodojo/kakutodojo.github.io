@@ -1,0 +1,131 @@
+import { SOCD_RESOLUTION } from './directions'
+
+export const AXIS_NEGATIVE = -1
+export const AXIS_NEUTRAL = 0
+export const AXIS_POSITIVE = 1
+export type AxisDirection = typeof AXIS_NEGATIVE | typeof AXIS_NEUTRAL | typeof AXIS_POSITIVE
+
+export type Direction = Partial<Record<string, AxisDirection>>
+
+type SocdResolution = typeof SOCD_RESOLUTION[keyof typeof SOCD_RESOLUTION]
+
+export type DirectionalAxisInput<TSocd extends string = SocdResolution> = {
+  positiveControl: string
+  negativeControl: string
+  positive?: string | null
+  negative?: string | null
+  socd?: TSocd
+}
+
+export type DirectionalInputDefinition<TAxis extends DirectionalAxisInput<string> = DirectionalAxisInput> = Partial<Record<string, TAxis>>
+
+export type DirectionalButtonState = {
+  held: string[]
+  pressed: string[]
+  released: string[]
+}
+
+export type PlayerInputFrame = {
+  direction: Direction
+  directionalButtons?: DirectionalButtonState
+  directionalActions?: string[]
+  held: string[]
+  pressed: string[]
+  released: string[]
+}
+
+export type InputHistorySample<TFacing = unknown> = {
+  tick: number
+  direction: Direction
+  pressed: string[]
+  held: string[]
+  released: string[]
+  facing: TFacing
+  directionalButtons?: DirectionalButtonState
+  directionalActions?: string[]
+}
+
+type InputRunSample = {
+  direction: Direction
+  held: string[]
+  startTick: number
+  frames: number
+}
+
+export type PlayerState<TFacing = unknown> = {
+  id: string
+  facing: TFacing
+  directionalButtonOrder?: Partial<Record<string, { tick: number; index: number }>>
+  buttonHoldStartTicks: Record<string, number>
+  axisHoldStartTicks: Record<string, number>
+  lastInput: PlayerInputFrame
+  inputHistory: InputHistorySample<TFacing>[]
+  inputRuns: InputRunSample[]
+  systems?: Record<string, unknown>
+}
+
+export type CommandDefinition = {
+  id: string
+  kind: string
+  [key: string]: unknown
+}
+
+export type InputReaderDefinition = {
+  id: string
+  kind: string
+  config?: Record<string, unknown>
+  commands: CommandDefinition[]
+}
+
+export type MatchedInput =
+  | {
+    kind: 'direction'
+    stage: number
+    step: string
+    tick: number
+    durationFrames: number
+    gapFromPrevious?: number
+  }
+  | {
+    kind: 'button'
+    stage: number
+    button: string
+    tick: number
+    trigger: 'press' | 'release'
+  }
+  | {
+    kind: 'hold'
+    stage: number
+    inputKind: 'button' | 'direction'
+    input: string
+    startTick: number
+    endTick?: number
+    heldFrames: number
+  }
+
+export type RecognizedCommand = {
+  commandId: string
+  tick: number
+  matched: MatchedInput[]
+  leniencyUsed?: string[]
+  replaces?: { commandId: string; tick: number }
+}
+
+export type InputReadResult = {
+  direction?: string
+  recognized: RecognizedCommand[]
+}
+
+export type InputReadContext = {
+  tick: number
+  minSampleTick?: number
+  // Commands since minSampleTick track consumed inputs.
+  recognized?: readonly RecognizedCommand[]
+}
+
+export const NEUTRAL_INPUT: PlayerInputFrame = {
+  direction: {},
+  held: [],
+  pressed: [],
+  released: [],
+}

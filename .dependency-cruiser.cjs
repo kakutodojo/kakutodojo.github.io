@@ -1,6 +1,17 @@
 const TEST_FILES = ['^e2e/', '\\.test\\.[cm]?[jt]sx?$']
-const SHARED_ROOT_AREA = '^src/(lib)/'
-const RELATIVE_IMPORT_OUTSIDE_CAPTURED_DIRECTORY = { dependencyTypes: ['local'], dependencyTypesNot: ['aliased'], path: '^src/', pathNot: '^src/$1/' }
+const SOURCE_PATH = '^src/'
+const SHARED_ROOT_AREA = `${SOURCE_PATH}(lib)/`
+const ALIASED_DEPENDENCIES = ['aliased']
+const TYPE_ONLY_DEPENDENCIES = ['type-only']
+const RELATIVE_IMPORT_OUTSIDE_CAPTURED_DIRECTORY = { dependencyTypes: ['local'], dependencyTypesNot: ALIASED_DEPENDENCIES, path: SOURCE_PATH, pathNot: `${SOURCE_PATH}$1/` }
+const ENGINE_PATH = `${SOURCE_PATH}engine/`
+const ENGINE_INDEX_PATTERN = 'index\\.ts$'
+const ENGINE_INDEX_PATH = `${ENGINE_PATH}${ENGINE_INDEX_PATTERN}`
+const ENGINE_NON_PRODUCTION = [...TEST_FILES, '\\.bench\\.[cm]?[jt]sx?$']
+const TOP_LEVEL_TYPESCRIPT_FILE_PATTERN = '[^/]+\\.ts$'
+const OBSERVERS_DIRECTORY = 'observers'
+const IMPLEMENTATIONS_DIRECTORY = 'implementations'
+const ENGINE_INTERNAL_LAYERS = `${ENGINE_PATH}(systems|${OBSERVERS_DIRECTORY}|integrations|${IMPLEMENTATIONS_DIRECTORY}|loading)/`
 
 module.exports = {
   forbidden: [
@@ -8,32 +19,32 @@ module.exports = {
       name: 'no-circular',
       severity: 'error',
       from: {},
-      to: { circular: true, viaOnly: { dependencyTypesNot: ['type-only'] } },
+      to: { circular: true, viaOnly: { dependencyTypesNot: TYPE_ONLY_DEPENDENCIES } },
     },
     {
       name: 'prod-not-to-test',
       severity: 'error',
-      from: { path: '^src/', pathNot: TEST_FILES },
+      from: { path: SOURCE_PATH, pathNot: TEST_FILES },
       to: { path: TEST_FILES },
     },
     {
       name: 'prod-not-to-dev-dep',
       severity: 'error',
-      from: { path: '^src/', pathNot: TEST_FILES },
-      to: { dependencyTypes: ['npm-dev'], dependencyTypesNot: ['type-only'] },
+      from: { path: SOURCE_PATH, pathNot: TEST_FILES },
+      to: { dependencyTypes: ['npm-dev'], dependencyTypesNot: TYPE_ONLY_DEPENDENCIES },
     },
     {
       name: 'relative-import-within-second-level',
       comment: 'Relative imports may climb no higher than src/<area>/<module>/; use @/ beyond that.',
       severity: 'error',
-      from: { path: '^src/([^/]+/[^/]+)/', pathNot: SHARED_ROOT_AREA },
+      from: { path: `${SOURCE_PATH}([^/]+/[^/]+)/`, pathNot: SHARED_ROOT_AREA },
       to: RELATIVE_IMPORT_OUTSIDE_CAPTURED_DIRECTORY,
     },
     {
       name: 'relative-import-within-first-level',
       comment: 'Files directly in src/<area>/ cannot climb with a relative import; use @/.',
       severity: 'error',
-      from: { path: '^src/([^/]+)/[^/]+$' },
+      from: { path: `${SOURCE_PATH}([^/]+)/[^/]+$` },
       to: RELATIVE_IMPORT_OUTSIDE_CAPTURED_DIRECTORY,
     },
     {
@@ -45,10 +56,40 @@ module.exports = {
     },
     {
       name: 'node-run-not-to-aliases',
-      comment: 'Plain Node runs these files (scripts/generate-data.mjs) and cannot resolve tsconfig or Vite aliases.',
+      comment: 'Plain Node cannot resolve tsconfig or Vite aliases.',
       severity: 'error',
-      from: { path: ['^scripts/', '^src/.+\\.m?js$'] },
-      to: { dependencyTypes: ['aliased'] },
+      from: { path: ['^scripts/', `${SOURCE_PATH}.+\\.m?js$`] },
+      to: { dependencyTypes: ALIASED_DEPENDENCIES },
+    },
+    {
+      name: 'engine-not-to-app',
+      severity: 'error',
+      from: { path: ENGINE_PATH },
+      to: { path: SOURCE_PATH, pathNot: ENGINE_PATH },
+    },
+    {
+      name: 'engine-not-to-ui-framework',
+      severity: 'error',
+      from: { path: ENGINE_PATH },
+      to: { path: ['^node_modules/(@types/)?react(-dom)?/', '\\.tsx$'] },
+    },
+    {
+      name: 'engine-core-only-to-core',
+      severity: 'error',
+      from: { path: `${ENGINE_PATH}${TOP_LEVEL_TYPESCRIPT_FILE_PATTERN}`, pathNot: [...ENGINE_NON_PRODUCTION, ENGINE_INDEX_PATH] },
+      to: { path: SOURCE_PATH, pathNot: `${ENGINE_PATH}(?!${ENGINE_INDEX_PATTERN})${TOP_LEVEL_TYPESCRIPT_FILE_PATTERN}` },
+    },
+    {
+      name: 'engine-barrel-not-to-layers',
+      severity: 'error',
+      from: { path: ENGINE_INDEX_PATH },
+      to: { path: ENGINE_INTERNAL_LAYERS },
+    },
+    {
+      name: 'engine-observers-not-to-implementations',
+      severity: 'error',
+      from: { path: `${ENGINE_PATH}${OBSERVERS_DIRECTORY}/`, pathNot: ENGINE_NON_PRODUCTION },
+      to: { path: `${ENGINE_PATH}${IMPLEMENTATIONS_DIRECTORY}/` },
     },
     {
       name: 'not-to-unresolvable',

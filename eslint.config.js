@@ -7,6 +7,9 @@ import unicorn from 'eslint-plugin-unicorn'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
+const ENGINE_FILE_GLOB = 'src/engine/**/*'
+const TYPESCRIPT_EXTENSIONS = '{ts,tsx}'
+
 export default tseslint.config(
   { ignores: ['dist', 'coverage', 'schemas/eddienput-config.generated.d.ts', 'src/data/generated', 'src/routeTree.gen.ts'] },
   {
@@ -45,6 +48,13 @@ export default tseslint.config(
       'no-magic-numbers': 'off',
       'slop/no-chained-type-assertions': 'off',
       'sonarjs/no-duplicate-string': 'off',
+    },
+  },
+  {
+    files: [`${ENGINE_FILE_GLOB}.${TYPESCRIPT_EXTENSIONS}`],
+    ignores: [`${ENGINE_FILE_GLOB}.test.${TYPESCRIPT_EXTENSIONS}`, `${ENGINE_FILE_GLOB}.bench.${TYPESCRIPT_EXTENSIONS}`],
+    rules: {
+      '@typescript-eslint/consistent-type-assertions': ['error', { assertionStyle: 'never' }],
     },
   },
 )

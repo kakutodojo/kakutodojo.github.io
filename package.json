@@ -19,8 +19,9 @@
     "knip": "knip",
     "depcruise": "depcruise src scripts e2e",
     "check:quality": "npm run lint && npm run slop-police && npm run knip && npm run depcruise",
-    "test": "npm run test:schemas && vitest run",
+    "test": "npm run test:schemas && npm run test:boundaries && vitest run",
     "test:schemas": "node --test scripts/validate-eddienput-config.test.mjs",
+    "test:boundaries": "node --test scripts/engine-core-boundary.test.mjs",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test"

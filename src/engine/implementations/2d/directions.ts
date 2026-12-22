@@ -1,7 +1,9 @@
 import {
   AXIS_NEGATIVE,
+  AXIS_NEUTRAL,
   AXIS_POSITIVE,
   SOCD_RESOLUTION,
+  type AxisDirection,
   type DirectionalAxisInput,
   type DirectionalInputDefinition,
 } from '@/engine'
@@ -13,6 +15,46 @@ export const DIRECTION_AXIS = {
   HORIZONTAL: 'horizontal',
   VERTICAL: 'vertical',
 } as const
+
+export const DIRECTION_STEP = {
+  NEUTRAL: 'neutral',
+  UP: 'up',
+  DOWN: 'down',
+  FORWARD: 'forward',
+  BACK: 'back',
+  UP_FORWARD: 'up-forward',
+  UP_BACK: 'up-back',
+  DOWN_FORWARD: 'down-forward',
+  DOWN_BACK: 'down-back',
+} as const
+
+export type DirectionStep = typeof DIRECTION_STEP[keyof typeof DIRECTION_STEP]
+
+export const NEUTRAL_NUMPAD_DIRECTION = '5'
+
+export const NUMPAD_DIRECTION_STEPS: ReadonlyMap<string, DirectionStep> = new Map([
+  ['1', DIRECTION_STEP.DOWN_BACK],
+  ['2', DIRECTION_STEP.DOWN],
+  ['3', DIRECTION_STEP.DOWN_FORWARD],
+  ['4', DIRECTION_STEP.BACK],
+  [NEUTRAL_NUMPAD_DIRECTION, DIRECTION_STEP.NEUTRAL],
+  ['6', DIRECTION_STEP.FORWARD],
+  ['7', DIRECTION_STEP.UP_BACK],
+  ['8', DIRECTION_STEP.UP],
+  ['9', DIRECTION_STEP.UP_FORWARD],
+])
+
+export const DIRECTION_STEP_VECTOR: Readonly<Record<DirectionStep, { x: AxisDirection; y: AxisDirection }>> = {
+  [DIRECTION_STEP.DOWN_BACK]: { x: AXIS_NEGATIVE, y: AXIS_NEGATIVE },
+  [DIRECTION_STEP.DOWN]: { x: AXIS_NEUTRAL, y: AXIS_NEGATIVE },
+  [DIRECTION_STEP.DOWN_FORWARD]: { x: AXIS_POSITIVE, y: AXIS_NEGATIVE },
+  [DIRECTION_STEP.BACK]: { x: AXIS_NEGATIVE, y: AXIS_NEUTRAL },
+  [DIRECTION_STEP.NEUTRAL]: { x: AXIS_NEUTRAL, y: AXIS_NEUTRAL },
+  [DIRECTION_STEP.FORWARD]: { x: AXIS_POSITIVE, y: AXIS_NEUTRAL },
+  [DIRECTION_STEP.UP_BACK]: { x: AXIS_NEGATIVE, y: AXIS_POSITIVE },
+  [DIRECTION_STEP.UP]: { x: AXIS_NEUTRAL, y: AXIS_POSITIVE },
+  [DIRECTION_STEP.UP_FORWARD]: { x: AXIS_POSITIVE, y: AXIS_POSITIVE },
+}
 
 export const SOCD_2D_RESOLUTION = {
   ...SOCD_RESOLUTION,

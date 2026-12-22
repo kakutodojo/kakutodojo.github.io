@@ -24,16 +24,18 @@ export type DirectionDescription = {
     maxHoldFrames?: number
   }[]
   alternatives?: DirectionDescription[]
+  exampleSteps?: string[]
   properties?: Record<string, string | number | boolean>
 }
 
 export type CommandDescription = {
   stages: {
     directions?: DirectionDescription
+    // Together in one stage, one entry per trigger.
     buttons?: {
       groups: string[][]
       trigger: string
-    }
+    }[]
   }[]
 }
 

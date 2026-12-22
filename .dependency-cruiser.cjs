@@ -12,6 +12,7 @@ const TOP_LEVEL_TYPESCRIPT_FILE_PATTERN = '[^/]+\\.ts$'
 const OBSERVERS_DIRECTORY = 'observers'
 const IMPLEMENTATIONS_DIRECTORY = 'implementations'
 const ENGINE_INTERNAL_LAYERS = `${ENGINE_PATH}(systems|${OBSERVERS_DIRECTORY}|integrations|${IMPLEMENTATIONS_DIRECTORY}|loading)/`
+const SEQUENCE_PATH = `${ENGINE_PATH}${IMPLEMENTATIONS_DIRECTORY}/2d/sequence/`
 
 module.exports = {
   forbidden: [
@@ -90,6 +91,14 @@ module.exports = {
       severity: 'error',
       from: { path: `${ENGINE_PATH}${OBSERVERS_DIRECTORY}/`, pathNot: ENGINE_NON_PRODUCTION },
       to: { path: `${ENGINE_PATH}${IMPLEMENTATIONS_DIRECTORY}/` },
+    },
+    {
+      name: 'sequence-matching-not-to-feature-modules',
+      severity: 'error',
+      from: { path: `${SEQUENCE_PATH}(matching|reader|target-analysis|used-inputs)\\.ts$` },
+      to: {
+        path: `${SEQUENCE_PATH}(patterns|buttons|constraints|features|origins|replacements|resolvers)/`,
+      },
     },
     {
       name: 'not-to-unresolvable',

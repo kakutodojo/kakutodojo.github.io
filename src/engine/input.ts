@@ -7,7 +7,7 @@ import {
   type PlayerState,
 } from './types'
 
-const DEFAULT_INPUT_HISTORY_LIMIT = 120
+export const DEFAULT_INPUT_HISTORY_LIMIT = 120
 const DEFAULT_INPUT_RUN_HISTORY_LIMIT = 20
 
 export function isNeutralDirection(direction: Direction): boolean {
@@ -27,14 +27,32 @@ export function sameDirection(first: Direction, second: Direction): boolean {
   return true
 }
 
-export function hasInputActivity(sample: Pick<InputHistorySample, 'direction' | 'pressed' | 'held' | 'released'>): boolean {
+export function hasInputActivity(
+  sample: Pick<InputHistorySample, 'direction' | 'pressed' | 'held' | 'released'>,
+  relevantHeldButtons: readonly string[] = sample.held,
+): boolean {
   return !isNeutralDirection(sample.direction)
     || sample.pressed.length > 0
     || sample.released.length > 0
-    || sample.held.length > 0
+    || sample.held.some((button) => relevantHeldButtons.includes(button))
 }
 
-function sameButtons(first: readonly string[], second: readonly string[]): boolean {
+// Pre-attempt holds can still release during the attempt.
+export function ignoreButtons<TSample extends Pick<InputHistorySample, 'pressed' | 'held' | 'released'>>(
+  sample: TSample,
+  ignored: readonly string[],
+  usedReleases: readonly string[],
+): TSample {
+  const isKept = (button: string) => !ignored.includes(button)
+  return {
+    ...sample,
+    pressed: sample.pressed.filter((button) => isKept(button)),
+    held: sample.held.filter((button) => isKept(button)),
+    released: sample.released.filter((button) => isKept(button) || usedReleases.includes(button)),
+  }
+}
+
+export function sameButtons(first: readonly string[], second: readonly string[]): boolean {
   const firstButtons = new Set(first)
   const secondButtons = new Set(second)
   return firstButtons.size === secondButtons.size && [...firstButtons].every((button) => secondButtons.has(button))

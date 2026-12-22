@@ -77,9 +77,22 @@ export type InputReaderDefinition = {
   commands: CommandDefinition[]
 }
 
+export const MATCHED_INPUT_KIND = {
+  DIRECTION: 'direction',
+  BUTTON: 'button',
+  HOLD: 'hold',
+} as const
+
+export const BUTTON_EDGE = {
+  PRESS: 'press',
+  RELEASE: 'release',
+} as const
+
+export type ButtonEdge = typeof BUTTON_EDGE[keyof typeof BUTTON_EDGE]
+
 export type MatchedInput =
   | {
-    kind: 'direction'
+    kind: typeof MATCHED_INPUT_KIND.DIRECTION
     stage: number
     step: string
     tick: number
@@ -87,16 +100,16 @@ export type MatchedInput =
     gapFromPrevious?: number
   }
   | {
-    kind: 'button'
+    kind: typeof MATCHED_INPUT_KIND.BUTTON
     stage: number
     button: string
     tick: number
-    trigger: 'press' | 'release'
+    trigger: ButtonEdge
   }
   | {
-    kind: 'hold'
+    kind: typeof MATCHED_INPUT_KIND.HOLD
     stage: number
-    inputKind: 'button' | 'direction'
+    inputKind: typeof MATCHED_INPUT_KIND.BUTTON | typeof MATCHED_INPUT_KIND.DIRECTION
     input: string
     startTick: number
     endTick?: number
@@ -122,6 +135,8 @@ export type InputReadContext = {
   // Commands since minSampleTick track consumed inputs.
   recognized?: readonly RecognizedCommand[]
 }
+
+export type InputReadRange = Pick<InputReadContext, 'tick' | 'minSampleTick'>
 
 export const NEUTRAL_INPUT: PlayerInputFrame = {
   direction: {},

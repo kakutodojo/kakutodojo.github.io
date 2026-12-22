@@ -2,7 +2,10 @@ export {
   AXIS_NEGATIVE,
   AXIS_NEUTRAL,
   AXIS_POSITIVE,
+  BUTTON_EDGE,
+  MATCHED_INPUT_KIND,
   type AxisDirection,
+  type ButtonEdge,
   type CommandDefinition,
   type Direction,
   type DirectionalAxisInput,
@@ -10,6 +13,7 @@ export {
   type DirectionalInputDefinition,
   type InputHistorySample,
   type InputReadContext,
+  type InputReadRange,
   type InputReaderDefinition,
   type InputReadResult,
   type MatchedInput,
@@ -27,8 +31,11 @@ export {
 
 export {
   createPlayerState,
+  DEFAULT_INPUT_HISTORY_LIMIT,
   hasInputActivity,
+  ignoreButtons,
   isNeutralDirection,
+  sameButtons,
   sameDirection,
   updateInput,
 } from './input'
@@ -39,6 +46,10 @@ export {
   type InputReaderMetadata,
   type InputReaderStrategy,
 } from './input-reader'
+
+export { isIntegerAtLeast, isRecord } from './guards'
+
+export { getButtonInput, getPresses, includesPress } from './matched-input'
 
 export {
   createExtensionRegistry,

@@ -75,7 +75,7 @@ describe('input reader registry', () => {
     const commandDescription: CommandDescription = {
       stages: [{
         directions: { pattern: 'alternatives', alternatives: [motion, shortcut] },
-        buttons: { groups: [['LP', 'MP', 'HP']], trigger: 'press' },
+        buttons: [{ groups: [['LP', 'MP', 'HP']], trigger: 'press' }],
       }],
     }
     const definition: InputReaderDefinition = { id: READER_ID, kind, commands: [command] }

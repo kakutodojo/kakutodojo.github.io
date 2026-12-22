@@ -1,0 +1,127 @@
+import { BUTTON_EDGE, type CommandDefinition } from '@/engine'
+import { DIRECTION_STEP, type DirectionStep } from '../directions'
+
+export const SEQUENCE_COMMAND_KIND = 'sequence'
+export const MIN_HOLD_FRAMES = 1
+export const MIN_STAGE_GAP_FRAMES = 0
+export const INPUT_EDGE_FRAMES = 1
+export const DEFAULT_PRIORITY = 0
+export const MIN_TIMING_WINDOW_FRAMES = 0
+
+export const DIRECTION_PATTERN_KIND = {
+  SEQUENCE: 'sequence',
+  ROTATION: 'rotation',
+  ALTERNATIVES: 'alternatives',
+  TAP: 'tap',
+} as const
+
+export const DIRECTION_REGION = {
+  BACK: DIRECTION_STEP.BACK,
+  DOWN: DIRECTION_STEP.DOWN,
+  FORWARD: DIRECTION_STEP.FORWARD,
+  UP: DIRECTION_STEP.UP,
+} as const
+
+export type DirectionRegion = typeof DIRECTION_REGION[keyof typeof DIRECTION_REGION]
+
+export type DirectionStepMatch = {
+  accepts: DirectionStep[] | DirectionRegion
+  minHoldFrames?: number
+  maxHoldFrames?: number
+  // Overrides the reader’s gap limit for the preceding step.
+  maxGapFrames?: number
+  avoids?: DirectionStep[]
+  fresh?: boolean
+}
+
+// Augment this interface to type custom patterns.
+export interface DirectionPatternMap {
+  [DIRECTION_PATTERN_KIND.SEQUENCE]: {
+    kind: typeof DIRECTION_PATTERN_KIND.SEQUENCE
+    steps: DirectionStepMatch[]
+    priority?: number
+    maxFrames?: number
+    // Allows only neutral between steps.
+    direct?: boolean
+  }
+  [DIRECTION_PATTERN_KIND.ROTATION]: {
+    kind: typeof DIRECTION_PATTERN_KIND.ROTATION
+    minDirections: number
+    rotations: number
+    // Counts each turn after its first direction ends.
+    maxFrames?: number
+    // Groups can match in any order within a set.
+    directionSets?: DirectionStep[][][]
+    // Defaults to every direction group in the last turn.
+    lastTurnDirections?: number
+    exampleSteps?: DirectionStep[]
+  }
+  [DIRECTION_PATTERN_KIND.ALTERNATIVES]: {
+    kind: typeof DIRECTION_PATTERN_KIND.ALTERNATIVES
+    patterns: DirectionPattern[]
+  }
+  [DIRECTION_PATTERN_KIND.TAP]: {
+    kind: typeof DIRECTION_PATTERN_KIND.TAP
+    fromNeutral?: boolean
+    step: DirectionStep
+  }
+}
+
+export type DirectionPattern = DirectionPatternMap[keyof DirectionPatternMap]
+
+export const BUTTON_TRIGGER_KIND = {
+  ...BUTTON_EDGE,
+  PRESS_OR_RELEASE: 'press-or-release',
+  HOLD: 'hold',
+} as const
+
+// Augment this interface to type custom triggers.
+export interface ButtonTriggerMap {
+  [BUTTON_TRIGGER_KIND.PRESS]: { kind: typeof BUTTON_TRIGGER_KIND.PRESS }
+  [BUTTON_TRIGGER_KIND.RELEASE]: { kind: typeof BUTTON_TRIGGER_KIND.RELEASE }
+  [BUTTON_TRIGGER_KIND.PRESS_OR_RELEASE]: { kind: typeof BUTTON_TRIGGER_KIND.PRESS_OR_RELEASE }
+  [BUTTON_TRIGGER_KIND.HOLD]: {
+    kind: typeof BUTTON_TRIGGER_KIND.HOLD
+    minFrames: number
+    maxFrames?: number
+    release: boolean
+  }
+}
+
+export type ButtonTrigger = ButtonTriggerMap[keyof ButtonTriggerMap]
+
+export type ButtonEvent<TTrigger extends ButtonTrigger = ButtonTrigger> = {
+  groups: string[][]
+  trigger: TTrigger
+}
+
+export type CommandStage = {
+  directions?: DirectionPattern
+  priority?: number
+  // All triggers must match together.
+  buttons?: ButtonEvent[]
+  minGapFromPrevious?: number
+  maxGapFromPrevious?: number
+  lateButtonFrames?: number
+  // Measured from the last charged frame, even across later directions.
+  chargeToButtonFrames?: number
+  // Limits each tap and the neutral gap separately.
+  doubleTapFrames?: number
+}
+
+// The buttons start the move. The last direction cancels it.
+export type CancelledMove = {
+  minFrames: number
+  // Holding the buttons extends the cancel window.
+  activeFrames: number
+  maxFrames: number
+}
+
+export type SequenceCommand = CommandDefinition & {
+  id: string
+  kind: typeof SEQUENCE_COMMAND_KIND
+  stages: CommandStage[]
+  priority?: number
+  skippedDiagonals?: boolean
+  cancelledMove?: CancelledMove
+}

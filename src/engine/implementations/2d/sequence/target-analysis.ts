@@ -1,13 +1,14 @@
 import { hasInputActivity, ignoreButtons, sameButtons, sameDirection, type InputHistorySample, type MatchedInput } from '@/engine'
 import { DISALLOWED_INPUT_COUNTS, SEQUENCE_CHECK } from './checks'
-import type { FailedTry, MissedCheck, TargetAnalysis } from '@/engine/observers/input-analysis'
+import type { FailedTry, MissedCheck, StageTiming, TargetAnalysis } from '@/engine/observers/input-analysis'
 import { getFirstTick, getMatchedEntryTick, isPartOf, isPreferred, searchCommand, sortMatched, type MatchRun } from './matching'
 import { BUTTON_TRIGGER_KIND, type ButtonEvent } from './command'
 import { LENIENCY } from './leniency'
 import { getDirections } from './matched-inputs'
 import { findPreviousSample, findSampleIndex, getDirectionStep } from './samples'
 import { DIRECTION_STEP, type SignFacing } from '../directions'
-import type { CandidateMatch, CompiledCommand, StageMissCandidate } from './types'
+import { getIdealGap, pickGapBounds } from './stage-metadata'
+import type { CandidateMatch, CompiledCommand, SequenceEngineExtensions, StageMissCandidate } from './types'
 
 function isBetter(candidate: CandidateMatch, current: CandidateMatch): boolean {
   if (candidate.endTick !== current.endTick) return candidate.endTick < current.endTick
@@ -84,6 +85,25 @@ function toMissedCheck({ check, stage, tick, actual, allowed }: StageMissCandida
   return { check, stage, tick, actual, allowed }
 }
 
+function toStageTimings(candidate: CandidateMatch | undefined, extensions: SequenceEngineExtensions): StageTiming[] {
+  if (!candidate) return []
+  const { command, stages } = candidate
+  const definitions = command.stages
+  return stages.map(({ matched, startTick, endTick, inputTick = endTick, gapFromPrevious, holdRules = [] }, index) => {
+    const definition = definitions[index]
+    return {
+      startTick,
+      inputTick,
+      endTick,
+      gapFromPrevious,
+      ...pickGapBounds(definition ?? {}),
+      idealGapFromPrevious: definition?.minGapFromPrevious === undefined ? undefined : getIdealGap(definition, definitions[index - 1], extensions),
+      holds: holdRules.map(({ input, minFrames, maxFrames, hold }) => ({ input, heldFrames: hold.heldFrames, minFrames, maxFrames })),
+      ...extensions.features.reduce<Partial<StageTiming>>((timing, feature) => ({ ...timing, ...feature.measure?.(command, { matched }) }), {}),
+    }
+  })
+}
+
 // A lone direction is likely movement.
 const MIN_TRY_DIRECTIONS = 2
 
@@ -146,6 +166,7 @@ function analyzeLatestTry(command: CompiledCommand, run: MatchRun, getHistoryFra
       stage: stageCount,
       stageCount,
       matched: best.matched,
+      stageTimings: toStageTimings(best, run.extensions),
       startTick: firstTick,
       totalFrames: best.endTick - firstTick + 1,
       leniencyUsed: best.leniencies.length > 0 ? best.leniencies : undefined,
@@ -181,6 +202,7 @@ function analyzeLatestTry(command: CompiledCommand, run: MatchRun, getHistoryFra
     ...(directionsComplete ? { directionsComplete } : {}),
     stageCount,
     matched: usesMiss ? missedInputs : progress,
+    stageTimings: toStageTimings(usesMiss ? lastMiss?.prefix : furthest?.prefix, run.extensions),
     startTick,
     earlyInputs: furthest && furthest.earlyInputs.length > 0 ? furthest.earlyInputs : undefined,
     missed: isNewTry ? newMissed : missed.map((miss) => toMissedCheck(miss)),

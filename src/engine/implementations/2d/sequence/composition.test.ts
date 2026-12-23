@@ -218,6 +218,7 @@ describe('sequence reader composition', () => {
       },
       describe: () => ({ pattern: TEST_ANY_DOWN }),
       requiredHistoryFrames: () => 0,
+      idealFrames: () => 1,
     }
     const pressCountMatcher: ButtonEventMatcher<ButtonTriggerMap[typeof TEST_PRESS_COUNT]> = {
       kind: TEST_PRESS_COUNT,
@@ -231,6 +232,8 @@ describe('sequence reader composition', () => {
         return { matches: last ? [{ matched: [], startTick: presses[0]?.tick ?? last.tick, endTick: last.tick }] : [] }
       },
       requiredHistoryFrames: () => 0,
+      idealFrames: ({ count }) => count * 2 - 1,
+      heldState: () => ({ before: false, after: true }),
     }
     const reader = createSequenceInputReader({
       extensions: { patternMatchers: [anyDownMatcher], buttonMatchers: [pressCountMatcher] },
@@ -264,6 +267,42 @@ describe('sequence reader composition', () => {
     expect(() => sequenceInputReader(definition, player, press, { tick: 5 })).toThrow('unknown direction pattern kind')
   })
 
+  it('describes ideal lengths, stages, and replacement windows', () => {
+    const { getIdealFrames, selectStages, hasSameInput, getReplacementFrames, describeCommand } = createSequenceInputReader().metadata
+    const press = [{ groups: [['P']], trigger: { kind: BUTTON_TRIGGER_KIND.PRESS } }]
+    const command = (id: string, stages: SequenceCommand['stages']): SequenceCommand => ({ id, kind: SEQUENCE_COMMAND_KIND, stages })
+    const rotation = { kind: DIRECTION_PATTERN_KIND.ROTATION, minDirections: 4, rotations: 2 }
+    const tap = { directions: { kind: DIRECTION_PATTERN_KIND.TAP, step: DIRECTION_STEP.FORWARD } }
+    const followUpGap = { minGapFromPrevious: 6, maxGapFromPrevious: 9 }
+    const chain = command('chain', [...QCF_PUNCH.stages, { buttons: press, ...followUpGap }])
+    const lengths = [
+      QCF_PUNCH,
+      command('rotation', [{ directions: rotation, buttons: press }]),
+      command('taps', [tap, tap]),
+      command('motion and tap', [{ directions: QCF_PUNCH.stages[0]!.directions! }, tap]),
+      command('presses', [{ buttons: press }, { buttons: press }]),
+      command('release', [{ buttons: [{ groups: [['P']], trigger: { kind: BUTTON_TRIGGER_KIND.RELEASE } }] }]),
+      command('hold', [{ buttons: [{ groups: [['P']], trigger: { kind: BUTTON_TRIGGER_KIND.HOLD, minFrames: 5, release: true } }] }]),
+      chain,
+      command('release and press', [{ buttons: [{ groups: [['K']], trigger: { kind: BUTTON_TRIGGER_KIND.PRESS } }, { groups: [['P']], trigger: { kind: BUTTON_TRIGGER_KIND.RELEASE } }] }]),
+    ].map((entry) => getIdealFrames(entry))
+    expect(lengths).toEqual([3, 6, 3, 5, 3, 2, 6, 9, 2])
+
+    expect(describeCommand(chain)?.stages[1]).toMatchObject(followUpGap)
+    expect(selectStages(chain, { from: 0, to: 1 })).toBe(chain)
+    const followUp = selectStages(chain, { from: 1, to: 1 })
+    expect(followUp.id).toBe('chain#2')
+    const plainPress = command('P', [{ buttons: press }])
+    expect(hasSameInput(followUp, plainPress)).toBe(true)
+    expect(hasSameInput(followUp, chain)).toBe(false)
+    expect(hasSameInput(command('timed', [{ buttons: press, minGapFromPrevious: 5 }]), plainPress)).toBe(false)
+    const chord = (group: string[]) => command(group.join('+'), [{ buttons: [{ groups: [group], trigger: { kind: BUTTON_TRIGGER_KIND.PRESS } }] }])
+    expect(hasSameInput(chord(['K', 'P']), chord(['P', 'K']))).toBe(true)
+    expect(() => selectStages(chain, { from: 1, to: 2 })).toThrow('has no stages')
+    const earlyButtonFrames = 5
+    expect(getReplacementFrames({ id: 'reader', kind: SEQUENCE_INPUT_READER_ID, config: { earlyButtonFrames }, commands: [] })).toBe(earlyButtonFrames)
+  })
+
   it('lets a reader decide whether a move can be replaced', () => {
     const button = (id: string, group: string[]): SequenceCommand => ({
       id,
@@ -285,8 +324,10 @@ describe('sequence reader composition', () => {
       return reader.strategy(definition, player, second, { tick: 2, recognized }).recognized
     }
     expect(readSecondFrame(createSequenceInputReader())).toMatchObject([{ commandId: 'throw', replaces: { commandId: 'LP', tick: 1 } }])
-    const replacementRule: ReplacementRule = { id: 'never', canReplace: () => false }
-    expect(readSecondFrame(createSequenceInputReader({ extensions: { replacementRule } }))).toMatchObject([{ commandId: 'LK' }])
+    const replacementRule: ReplacementRule = { id: 'never', canReplace: () => false, replacementFrames: () => 0 }
+    const neverReplaces = createSequenceInputReader({ extensions: { replacementRule } })
+    expect(readSecondFrame(neverReplaces)).toMatchObject([{ commandId: 'LK' }])
+    expect(neverReplaces.metadata.getReplacementFrames(definition)).toBe(0)
   })
 
   it('tries added timing origins before the built-in ones', () => {

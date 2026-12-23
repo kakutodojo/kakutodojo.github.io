@@ -21,6 +21,8 @@ const CLOCKWISE = 1
 const COUNTER_CLOCKWISE = -1
 const CARDINALS_PER_ROTATION = 4
 const RING_STEPS_PER_CARDINAL = 2
+// A half turn makes the rotation direction ambiguous.
+const MAX_RING_STEPS_PER_SAMPLE = HALF_RING - 1
 
 type RotationRingEntry = {
   step: DirectionStep
@@ -294,5 +296,13 @@ export const rotationPatternMatcher: DirectionPatternMatcher<RotationPattern> = 
   },
   requiredHistoryFrames() {
     return 0
+  },
+  idealFrames({ minDirections, rotations, directionSets, lastTurnDirections }) {
+    if (directionSets) {
+      const turnDirections = Math.min(...directionSets.map((set) => set.length))
+      return (rotations - 1) * turnDirections + (lastTurnDirections ?? turnDirections)
+    }
+    const ringSteps = (rotations * CARDINALS_PER_ROTATION - 1) * RING_STEPS_PER_CARDINAL
+    return Math.max(minDirections, Math.ceil(ringSteps / MAX_RING_STEPS_PER_SAMPLE) + 1)
   },
 }

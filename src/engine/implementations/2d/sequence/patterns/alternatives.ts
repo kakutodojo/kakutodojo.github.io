@@ -51,4 +51,7 @@ export const alternativesPatternMatcher: DirectionPatternMatcher<AlternativesPat
   requiredHistoryFrames(pattern, patterns) {
     return pattern.patterns.reduce((max, alternative) => Math.max(max, patterns.requiredHistoryFrames(alternative)), 0)
   },
+  idealFrames(pattern, patterns) {
+    return Math.min(...pattern.patterns.map((alternative) => patterns.idealFrames(alternative)))
+  },
 }

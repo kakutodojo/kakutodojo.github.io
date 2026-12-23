@@ -3,7 +3,7 @@ import { BUTTON_TRIGGER_KIND, type ButtonTriggerMap } from '../command'
 import type { ButtonEventMatcher, SampleWindow, StageMatch } from '../types'
 import { LENIENCY } from '../leniency'
 import { isPressEdge } from '../samples'
-import { createChordMatches } from './common'
+import { createChordMatches, createEdgeMatching } from './common'
 import { getCancelledMove } from '../features/cancelled-move'
 
 function releasesUnmatchedPress(match: StageMatch, window: SampleWindow, previousMatched: readonly MatchedInput[]): boolean {
@@ -21,7 +21,7 @@ function releasesUnmatchedPress(match: StageMatch, window: SampleWindow, previou
 export const pressButtonMatcher: ButtonEventMatcher<ButtonTriggerMap[typeof BUTTON_TRIGGER_KIND.PRESS]> = {
   kind: BUTTON_TRIGGER_KIND.PRESS,
   validate: () => ({ kind: BUTTON_TRIGGER_KIND.PRESS }),
-  requiredHistoryFrames: () => 0,
+  ...createEdgeMatching([BUTTON_EDGE.PRESS], { before: false, after: true }),
   match(event, window, context) {
     const presses = createChordMatches(event, window, context, [BUTTON_EDGE.PRESS])
     const allowsNegativeEdge = context.config.negativeEdgeOnPress && context.command.stages[context.stageIndex]?.directions !== undefined

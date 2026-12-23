@@ -14,6 +14,8 @@ export function createPatternOperations(matchers: ExtensionRegistry<DirectionPat
     match: (pattern, window, context) => matchers.require(pattern.kind).match(pattern, window, context),
     describe: (pattern) => matchers.require(pattern.kind).describe(pattern, operations),
     requiredHistoryFrames: (pattern) => matchers.require(pattern.kind).requiredHistoryFrames(pattern, operations),
+    idealFrames: (pattern) => matchers.require(pattern.kind).idealFrames(pattern, operations),
+    needsReleaseAfter: (pattern, previous) => matchers.require(pattern.kind).needsReleaseAfter?.(pattern, previous) ?? false,
   }
   return operations
 }

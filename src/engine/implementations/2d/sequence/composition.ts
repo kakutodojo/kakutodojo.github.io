@@ -11,10 +11,11 @@ import {
 import type { TargetAnalyzer } from '@/engine/observers/input-analysis'
 import { createCommandCompiler } from './compile'
 import { MIN_STAGE_GAP_FRAMES } from './command'
-import { cancelledMoveFeature } from './features/cancelled-move'
+import { cancelledMoveFeature, getCancelledMove } from './features/cancelled-move'
 import { priorityFeature } from './features/priority'
 import { readerOverridesFeature } from './features/reader-overrides'
 import { createMatchRun } from './matching'
+import { getIdealFrames, hasSameStages, pickGapBounds, selectStagePress, selectStages } from './stage-metadata'
 import { recognizeCommand } from './reader'
 import { createTargetAnalysis } from './target-analysis'
 import { alternativesPatternMatcher } from './patterns/alternatives'
@@ -181,13 +182,14 @@ function describeCommand(command: CompiledCommand, extensions: SequenceEngineExt
     stages: command.stages.map((stage) => ({
       directions: stage.directions && extensions.patterns.describe(stage.directions),
       buttons: stage.buttons?.map(({ groups, trigger }) => ({ groups: groups.map((group) => [...group]), trigger: trigger.kind })),
+      ...pickGapBounds(stage),
     })),
   }
 }
 
 export type SequenceInputReader = {
   strategy: InputReaderStrategy<PlayerState<SignFacing>>
-  metadata: InputReaderMetadata<SignFacing>
+  metadata: Required<InputReaderMetadata<SignFacing>>
   analyze: TargetAnalyzer<PlayerState<SignFacing>>
 }
 
@@ -241,6 +243,14 @@ export function createSequenceInputReader(options?: SequenceReaderFactoryOptions
         commandFrames + HISTORICAL_BUFFER_FRAMES,
       )
     },
+    getIdealFrames: (command, resetAfterStages) => getIdealFrames(compile(command), extensions, resetAfterStages),
+    selectStages: (command, range) => selectStages(command, compile(command), range),
+    selectStagePress: (command, stage) => selectStagePress(command, compile(command), stage),
+    hasSameInput: (first, second) => hasSameStages(compile(first), compile(second)),
+    getCancelFrames: (command) => getCancelledMove(compile(command))?.maxFrames ?? 0,
+    getReplacementFrames: (definition) => (
+      extensions.replacementRule.replacementFrames(resolveSequenceReaderConfig(factoryConfig, definition.config))
+    ),
   }
 
   return { strategy, metadata, analyze }

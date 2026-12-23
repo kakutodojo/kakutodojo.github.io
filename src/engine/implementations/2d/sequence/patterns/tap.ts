@@ -1,6 +1,6 @@
 import { isNeutralDirection, MATCHED_INPUT_KIND, type MatchedInput } from '@/engine'
 import { DISALLOWED_INPUT_COUNTS, SEQUENCE_CHECK } from '../checks'
-import { DIRECTION_PATTERN_KIND, type DirectionPatternMap } from '../command'
+import { DIRECTION_PATTERN_KIND, INPUT_EDGE_FRAMES, type DirectionPattern, type DirectionPatternMap } from '../command'
 import type { DirectionPatternMatcher, MatchContext, SampleWindow, StageMatch, StageMatchResult, StageMiss } from '../types'
 import { findPreviousSample, findSampleIndex, getContiguousRunEndIndex, getDirectionStep } from '../samples'
 import { isDirectionStep } from '../validation'
@@ -49,6 +49,14 @@ function matchTapPattern(
   return { matches, misses: misses.length > 0 ? misses : undefined }
 }
 
+function alwaysEndsOn(pattern: DirectionPattern, step: TapPattern['step']): boolean {
+  if (pattern.kind === DIRECTION_PATTERN_KIND.TAP) return pattern.step === step
+  if (pattern.kind === DIRECTION_PATTERN_KIND.ALTERNATIVES) return pattern.patterns.every((alternative) => alwaysEndsOn(alternative, step))
+  if (pattern.kind !== DIRECTION_PATTERN_KIND.SEQUENCE) return false
+  const accepts = pattern.steps.at(-1)?.accepts
+  return Array.isArray(accepts) && accepts.every((accepted) => accepted === step)
+}
+
 export const tapPatternMatcher: DirectionPatternMatcher<TapPattern> = {
   kind: DIRECTION_PATTERN_KIND.TAP,
   validate(pattern, commandId) {
@@ -61,5 +69,11 @@ export const tapPatternMatcher: DirectionPatternMatcher<TapPattern> = {
   },
   requiredHistoryFrames() {
     return 0
+  },
+  idealFrames() {
+    return INPUT_EDGE_FRAMES
+  },
+  needsReleaseAfter({ step }, previous) {
+    return alwaysEndsOn(previous, step)
   },
 }

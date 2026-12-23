@@ -97,7 +97,7 @@ export const signedDirectionalInput: DirectionalInputStrategy<SignedDirectionalP
 }
 
 export function registerSignedDirectionalInput(
-  registry: ExtensionRegistry<DirectionalInputStrategy<SignedDirectionalPlayer, Directional2DInputDefinition>>,
+  registry: Pick<ExtensionRegistry<typeof signedDirectionalInput>, 'register'>,
 ) {
   registry.register(DEFAULT_EXTENSION_ID, signedDirectionalInput)
 }

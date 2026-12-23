@@ -58,7 +58,7 @@ export function sameButtons(first: readonly string[], second: readonly string[])
   return firstButtons.size === secondButtons.size && [...firstButtons].every((button) => secondButtons.has(button))
 }
 
-function cloneInput(input: PlayerInputFrame): PlayerInputFrame {
+export function cloneInput(input: PlayerInputFrame): PlayerInputFrame {
   return {
     ...input,
     direction: { ...input.direction },
@@ -71,6 +71,7 @@ function cloneInput(input: PlayerInputFrame): PlayerInputFrame {
       released: [...input.directionalButtons.released],
     },
     directionalActions: input.directionalActions && [...input.directionalActions],
+    ...(input.timing ? { timing: { ...input.timing, edges: input.timing.edges.map((edge) => ({ ...edge })) } } : {}),
   }
 }
 

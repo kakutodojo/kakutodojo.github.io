@@ -74,7 +74,7 @@ function toNumpadDirection(numpad: string, facing: SignFacing): PlayerInputFrame
   }
 }
 
-function createFrameInputSource(): (frame: HarnessFrameOptions, facing: SignFacing) => PlayerInputFrame {
+export function createFrameInputSource(): (frame: HarnessFrameOptions, facing: SignFacing) => PlayerInputFrame {
   let heldButtons = new Set<string>()
   return (frame, facing) => {
     const nextHeld = new Set(frame.held ?? heldButtons)

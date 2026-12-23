@@ -11,4 +11,7 @@ export const betterMoveReplacement: ReplacementRule = {
     const morePresses = getPresses(entries).length - getPresses(replaced).length
     return hasLongerMotion || morePresses > 0 || (morePresses === 0 && getButtonInputs(entries).length > getButtonInputs(replaced).length)
   },
+  replacementFrames({ simultaneousButtonWindow, earlyButtonFrames }) {
+    return Math.max(simultaneousButtonWindow, earlyButtonFrames)
+  },
 }

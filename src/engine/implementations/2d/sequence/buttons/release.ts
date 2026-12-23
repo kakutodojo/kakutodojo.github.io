@@ -6,5 +6,5 @@ import { createEdgeMatching } from './common'
 export const releaseButtonMatcher: ButtonEventMatcher<ButtonTriggerMap[typeof BUTTON_TRIGGER_KIND.RELEASE]> = {
   kind: BUTTON_TRIGGER_KIND.RELEASE,
   validate: () => ({ kind: BUTTON_TRIGGER_KIND.RELEASE }),
-  ...createEdgeMatching([BUTTON_EDGE.RELEASE]),
+  ...createEdgeMatching([BUTTON_EDGE.RELEASE], { before: true, after: false }),
 }

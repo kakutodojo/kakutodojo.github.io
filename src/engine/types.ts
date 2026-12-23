@@ -25,6 +25,30 @@ export type DirectionalButtonState = {
   released: string[]
 }
 
+export const INPUT_EDGE_KIND = {
+  BUTTON: 'button',
+  CONTROL: 'control',
+} as const
+
+export const INPUT_EDGE_SOURCE = {
+  EVENT: 'event',
+  POLLED: 'polled',
+} as const
+
+export type InputEdge = {
+  input: string
+  inputKind: typeof INPUT_EDGE_KIND[keyof typeof INPUT_EDGE_KIND]
+  change: ButtonEdge
+  timeMs: number
+  source: typeof INPUT_EDGE_SOURCE[keyof typeof INPUT_EDGE_SOURCE]
+}
+
+export type InputTiming = {
+  sampledTick: number
+  sampledAtMs: number
+  edges: InputEdge[]
+}
+
 export type PlayerInputFrame = {
   direction: Direction
   directionalButtons?: DirectionalButtonState
@@ -32,6 +56,7 @@ export type PlayerInputFrame = {
   held: string[]
   pressed: string[]
   released: string[]
+  timing?: InputTiming
 }
 
 export type InputHistorySample<TFacing = unknown> = {
@@ -43,6 +68,7 @@ export type InputHistorySample<TFacing = unknown> = {
   facing: TFacing
   directionalButtons?: DirectionalButtonState
   directionalActions?: string[]
+  timing?: InputTiming
 }
 
 type InputRunSample = {
@@ -61,6 +87,13 @@ export type PlayerState<TFacing = unknown> = {
   lastInput: PlayerInputFrame
   inputHistory: InputHistorySample<TFacing>[]
   inputRuns: InputRunSample[]
+  systems?: Record<string, unknown>
+}
+
+export type SessionState<TPlayer extends PlayerState<unknown> = PlayerState> = {
+  tick: number
+  seed: number
+  players: TPlayer[]
   systems?: Record<string, unknown>
 }
 
@@ -98,6 +131,8 @@ export type MatchedInput =
     tick: number
     durationFrames: number
     gapFromPrevious?: number
+    // Requires a frame without this direction first.
+    fresh?: true
   }
   | {
     kind: typeof MATCHED_INPUT_KIND.BUTTON

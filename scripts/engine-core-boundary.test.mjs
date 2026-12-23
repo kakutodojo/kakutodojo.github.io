@@ -27,6 +27,10 @@ async function sourceFiles(directory) {
   return nested.flat()
 }
 
+async function sourceFilesIn(...directories) {
+  return (await Promise.all(directories.map((directory) => sourceFiles(path.join(engineDirectory, directory))))).flat()
+}
+
 async function findViolations(files, forbiddenTerms, describe) {
   const violations = []
   for (const file of files) {
@@ -45,4 +49,11 @@ test('engine core does not expose quality-analyzer concepts', async () => {
 test('engine core does not mention 2D or controller-specific concepts', async () => {
   const forbiddenTerms = /\b(?:STICK_CONTROL|DIRECTION_AXIS|DIRECTION_STEP|SignFacing|horizontal|vertical|toward|away)\b/i
   assert.deepEqual(await findViolations(await sourceFiles(engineDirectory), forbiddenTerms, (match) => `mentions ${match[0]}`), [])
+})
+
+test('character-free game modes do not reference fighters', async () => {
+  const files = await sourceFilesIn('systems/game-modes', 'implementations/game-modes')
+  assert.notEqual(files.length, 0)
+  const forbiddenTerms = /\b(?:FighterState|FighterCatalog|moveId|fighterId)\b/
+  assert.deepEqual(await findViolations(files, forbiddenTerms, (match) => `mentions ${match[0]}`), [])
 })

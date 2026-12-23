@@ -1,4 +1,5 @@
 import {
+  dropReplacedCommands,
   getPresses,
   includesPress,
   MATCHED_INPUT_KIND,
@@ -87,12 +88,6 @@ function getPlainButtons(commands: readonly CompiledCommand[]): Set<string> {
   }))
 }
 
-function dropReplaced(recognized: readonly RecognizedCommand[]): RecognizedCommand[] {
-  return recognized.filter((move) => !recognized.some(({ replaces }) => (
-    replaces?.commandId === move.commandId && replaces.tick === move.tick
-  )))
-}
-
 function startsHold(entries: readonly MatchedInput[]): boolean {
   return entries.some((entry) => entry.kind === MATCHED_INPUT_KIND.HOLD && entry.inputKind === MATCHED_INPUT_KIND.BUTTON)
 }
@@ -103,7 +98,7 @@ export function trackUsedInputs(
   replacementRule: ReplacementRule,
 ): UsedInputs {
   const recognized = knownCommands ?? []
-  const moves = dropReplaced(recognized).map((command) => toUsedMove(command))
+  const moves = dropReplacedCommands(recognized).map((command) => toUsedMove(command))
   const latest = moves.at(-1)
   const plainButtons = getPlainButtons(commands)
   // Replacing a chord keeps its omitted presses consumed.

@@ -11,7 +11,10 @@ const ENGINE_NON_PRODUCTION = [...TEST_FILES, '\\.bench\\.[cm]?[jt]sx?$']
 const TOP_LEVEL_TYPESCRIPT_FILE_PATTERN = '[^/]+\\.ts$'
 const OBSERVERS_DIRECTORY = 'observers'
 const IMPLEMENTATIONS_DIRECTORY = 'implementations'
-const ENGINE_INTERNAL_LAYERS = `${ENGINE_PATH}(systems|${OBSERVERS_DIRECTORY}|integrations|${IMPLEMENTATIONS_DIRECTORY}|loading)/`
+const SYSTEMS_DIRECTORY = 'systems'
+const LOADING_DIRECTORY = 'loading'
+const GAME_MODES_DIRECTORY = 'game-modes'
+const ENGINE_INTERNAL_LAYERS = `${ENGINE_PATH}(${SYSTEMS_DIRECTORY}|${OBSERVERS_DIRECTORY}|integrations|${IMPLEMENTATIONS_DIRECTORY}|${LOADING_DIRECTORY})/`
 const SEQUENCE_PATH = `${ENGINE_PATH}${IMPLEMENTATIONS_DIRECTORY}/2d/sequence/`
 
 module.exports = {
@@ -90,6 +93,19 @@ module.exports = {
       name: 'engine-observers-not-to-implementations',
       severity: 'error',
       from: { path: `${ENGINE_PATH}${OBSERVERS_DIRECTORY}/`, pathNot: ENGINE_NON_PRODUCTION },
+      to: { path: `${ENGINE_PATH}${IMPLEMENTATIONS_DIRECTORY}/` },
+    },
+    {
+      name: 'engine-game-modes-not-to-observers',
+      comment: 'Game mode analyzers are injected.',
+      severity: 'error',
+      from: { path: `${ENGINE_PATH}(${SYSTEMS_DIRECTORY}|${IMPLEMENTATIONS_DIRECTORY}/${GAME_MODES_DIRECTORY})/`, pathNot: ENGINE_NON_PRODUCTION },
+      to: { path: `${ENGINE_PATH}${OBSERVERS_DIRECTORY}/` },
+    },
+    {
+      name: 'engine-shared-layers-not-to-implementations',
+      severity: 'error',
+      from: { path: `${ENGINE_PATH}(${SYSTEMS_DIRECTORY}|${LOADING_DIRECTORY})/`, pathNot: ENGINE_NON_PRODUCTION },
       to: { path: `${ENGINE_PATH}${IMPLEMENTATIONS_DIRECTORY}/` },
     },
     {

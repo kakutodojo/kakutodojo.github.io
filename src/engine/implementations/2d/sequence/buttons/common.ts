@@ -1,6 +1,6 @@
 import { BUTTON_EDGE, MATCHED_INPUT_KIND, type ButtonEdge, type MatchedInput } from '@/engine'
-import { type ButtonEvent } from '../command'
-import type { MatchContext, SampleWindow, StageMatch } from '../types'
+import { INPUT_EDGE_FRAMES, type ButtonEvent } from '../command'
+import type { ButtonEventMatcher, MatchContext, SampleWindow, StageMatch } from '../types'
 import { findButtonHoldStartTick, getContiguousRunEndIndex, isPressEdge, isReleaseEdge } from '../samples'
 
 type ButtonOccurrence = {
@@ -135,10 +135,14 @@ export function createChordMatches(
   return matches
 }
 
-export function createEdgeMatching(triggers: readonly ButtonEdge[]) {
+type HeldState = ReturnType<ButtonEventMatcher['heldState']>
+
+export function createEdgeMatching(triggers: readonly ButtonEdge[], heldState: HeldState) {
   return {
     match: (event: ButtonEvent, window: SampleWindow, context: MatchContext) => ({ matches: createChordMatches(event, window, context, triggers) }),
     requiredHistoryFrames: () => 0,
+    idealFrames: () => INPUT_EDGE_FRAMES,
+    heldState: () => heldState,
   }
 }
 

@@ -11,7 +11,7 @@ function isCancelledMove(value: unknown): value is CancelledMove {
   return isRecord(value) && [value.minFrames, value.activeFrames, value.maxFrames].every((frames) => typeof frames === 'number')
 }
 
-function getCancelStage(stages: readonly CompiledCommand['stages'][number][]): number {
+export function getCancelStage(stages: readonly CompiledCommand['stages'][number][]): number {
   return stages.filter(({ directions, buttons }) => directions !== undefined && buttons !== undefined).at(-1)?.index ?? -1
 }
 
@@ -40,5 +40,10 @@ export const cancelledMoveFeature: CommandFeature<CancelledMove> = {
     assertBoundsOrder(move.minFrames, move.activeFrames, id, CANCELLED_MOVE_LABEL)
     assertBoundsOrder(move.activeFrames, move.maxFrames, id, CANCELLED_MOVE_LABEL)
     return move
+  },
+  measure(command, stage) {
+    const move = getCancelledMove(command, stage.matched[0]?.stage)
+    const lead = move && getButtonLead(stage)
+    return lead ? { cancelledMove: { frames: Math.max(move.minFrames, lead.frames), minFrames: move.minFrames } } : {}
   },
 }

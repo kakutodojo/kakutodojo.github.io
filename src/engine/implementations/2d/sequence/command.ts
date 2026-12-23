@@ -5,6 +5,7 @@ export const SEQUENCE_COMMAND_KIND = 'sequence'
 export const MIN_HOLD_FRAMES = 1
 export const MIN_STAGE_GAP_FRAMES = 0
 export const INPUT_EDGE_FRAMES = 1
+export const REPEAT_INPUT_RELEASE_FRAMES = 1
 export const DEFAULT_PRIORITY = 0
 export const MIN_TIMING_WINDOW_FRAMES = 0
 

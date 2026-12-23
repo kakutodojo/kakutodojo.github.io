@@ -1,5 +1,5 @@
 import { MATCHED_INPUT_KIND } from '@/engine'
-import { BUTTON_TRIGGER_KIND, MIN_HOLD_FRAMES, type ButtonTriggerMap } from '../command'
+import { BUTTON_TRIGGER_KIND, INPUT_EDGE_FRAMES, MIN_HOLD_FRAMES, type ButtonTriggerMap } from '../command'
 import { makeHoldEntry, makeHoldRule } from '../hold-rules'
 import type { ButtonEventMatcher, StageMatch, StagePartial } from '../types'
 import { assertBoundsOrder, readBoolean, readFrames, readOptionalFrames } from '../validation'
@@ -18,6 +18,12 @@ export const holdButtonMatcher: ButtonEventMatcher<ButtonTriggerMap[typeof BUTTO
   },
   requiredHistoryFrames(trigger) {
     return Math.max(trigger.minFrames, trigger.maxFrames ?? 0)
+  },
+  idealFrames({ minFrames, release }) {
+    return release ? minFrames + INPUT_EDGE_FRAMES : minFrames
+  },
+  heldState({ release }) {
+    return { before: false, after: !release }
   },
   match(event, window, context) {
     const { minFrames, maxFrames, release } = event.trigger

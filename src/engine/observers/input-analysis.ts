@@ -14,6 +14,26 @@ export type MissedCheck = {
   allowed: number
 }
 
+type StageHold = {
+  input: string
+  heldFrames: number
+  minFrames?: number
+  maxFrames?: number
+}
+
+export type StageTiming = {
+  startTick: number
+  // Activation tick, before a hold completes.
+  inputTick: number
+  endTick: number
+  gapFromPrevious?: number
+  minGapFromPrevious?: number
+  maxGapFromPrevious?: number
+  idealGapFromPrevious?: number
+  cancelledMove?: { frames: number; minFrames: number }
+  holds: StageHold[]
+}
+
 export type FailedTry = Pick<TargetAnalysis, 'stage' | 'matched' | 'missed' | 'directionsComplete'>
 
 export type TargetAnalysis = {
@@ -23,6 +43,7 @@ export type TargetAnalysis = {
   directionsComplete?: true
   stageCount: number
   matched: MatchedInput[]
+  stageTimings: StageTiming[]
   startTick?: number
   totalFrames?: number
   leniencyUsed?: string[]

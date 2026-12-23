@@ -8,7 +8,7 @@ import type {
   RecognizedCommand,
 } from '@/engine'
 import type { ButtonEvent, ButtonTrigger, DirectionPattern } from './command'
-import type { EarlyInput } from '@/engine/observers/input-analysis'
+import type { EarlyInput, StageTiming } from '@/engine/observers/input-analysis'
 import type { SequenceReaderConfig } from './presets'
 import type { HoldRule } from './hold-rules'
 import type { RawKinded } from './validation'
@@ -116,6 +116,7 @@ export type StageMissCandidate = StageMiss & {
 export type CommandFeature<TFields = unknown> = {
   id: string
   validate(command: CommandDefinition, stages: readonly CompiledStage[]): TFields | undefined
+  measure?(command: CompiledCommand, stage: Pick<StageMatch, 'matched'>): Partial<StageTiming>
 }
 
 export type PatternOperations = {
@@ -123,6 +124,8 @@ export type PatternOperations = {
   match(pattern: DirectionPattern, window: SampleWindow, context: MatchContext): StageMatchResult
   describe(pattern: DirectionPattern): DirectionDescription
   requiredHistoryFrames(pattern: DirectionPattern): number
+  idealFrames(pattern: DirectionPattern): number
+  needsReleaseAfter(pattern: DirectionPattern, previous: DirectionPattern): boolean
 }
 
 export type DirectionPatternMatcher<TPattern extends DirectionPattern = DirectionPattern> = {
@@ -131,6 +134,8 @@ export type DirectionPatternMatcher<TPattern extends DirectionPattern = Directio
   match(pattern: TPattern, window: SampleWindow, context: MatchContext): StageMatchResult
   describe(pattern: TPattern, patterns: PatternOperations): DirectionDescription
   requiredHistoryFrames(pattern: TPattern, patterns: PatternOperations): number
+  idealFrames(pattern: TPattern, patterns: PatternOperations): number
+  needsReleaseAfter?(pattern: TPattern, previous: DirectionPattern): boolean
 }
 
 export type ButtonEventMatcher<TTrigger extends ButtonTrigger = ButtonTrigger> = {
@@ -138,6 +143,9 @@ export type ButtonEventMatcher<TTrigger extends ButtonTrigger = ButtonTrigger> =
   validate(trigger: RawKinded, commandId: string): TTrigger
   match(event: ButtonEvent<TTrigger>, window: SampleWindow, context: MatchContext): StageMatchResult
   requiredHistoryFrames(trigger: TTrigger): number
+  idealFrames(trigger: TTrigger): number
+  // Required before the event and still held afterward.
+  heldState(trigger: TTrigger): { before: boolean; after: boolean }
 }
 
 export type ConstraintResult =
@@ -168,6 +176,7 @@ export type CandidateResolver = {
 export type ReplacementRule = {
   id: string
   canReplace(entries: readonly MatchedInput[], move: RecognizedCommand): boolean
+  replacementFrames(config: SequenceReaderConfig): number
 }
 
 export type SequenceEngineExtensions = {

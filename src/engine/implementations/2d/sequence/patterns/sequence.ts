@@ -1,6 +1,6 @@
 import { isRecord, MATCHED_INPUT_KIND, type InputHistorySample, type MatchedInput } from '@/engine'
 import { DISALLOWED_INPUT_COUNTS, SEQUENCE_CHECK } from '../checks'
-import { DEFAULT_PRIORITY, DIRECTION_PATTERN_KIND, INPUT_EDGE_FRAMES, MIN_HOLD_FRAMES, type DirectionPatternMap, type DirectionRegion, type DirectionStepMatch } from '../command'
+import { DEFAULT_PRIORITY, DIRECTION_PATTERN_KIND, INPUT_EDGE_FRAMES, MIN_HOLD_FRAMES, REPEAT_INPUT_RELEASE_FRAMES, type DirectionPatternMap, type DirectionRegion, type DirectionStepMatch } from '../command'
 import { getCommandConfig } from '../features/reader-overrides'
 import { makeHoldEntry, makeHoldRule, type HoldRule } from '../hold-rules'
 import { mergePartials } from '../partials'
@@ -287,6 +287,7 @@ function enterStep(run: SequenceRun, step: DirectionStepMatch, walk: Walk, attem
     tick: sample.tick,
     durationFrames: runEndTick - sample.tick + 1,
     gapFromPrevious: walk.lastMatchedTick === undefined ? undefined : sample.tick - walk.lastMatchedTick,
+    fresh: step.fresh || undefined,
   }
   walkSteps(run, {
     ...walk,
@@ -510,5 +511,10 @@ export const sequencePatternMatcher: DirectionPatternMatcher<SequencePattern> = 
   },
   requiredHistoryFrames(pattern) {
     return pattern.steps.reduce((total, step) => total + Math.max(step.minHoldFrames ?? 0, step.maxHoldFrames ?? 0), 0)
+  },
+  idealFrames(pattern) {
+    return pattern.steps.reduce((total, step) => (
+      total + (step.minHoldFrames ?? MIN_HOLD_FRAMES) + (step.fresh === true ? REPEAT_INPUT_RELEASE_FRAMES : 0)
+    ), 0)
   },
 }

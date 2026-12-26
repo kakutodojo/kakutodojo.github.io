@@ -1,7 +1,6 @@
 import { NUMPAD_DIRECTION_STEPS } from '@/engine/implementations/2d/directions'
 import { getHeldInput, INPUT_CHANGE_KIND, parseInputChange, SIMULTANEOUS_INPUT_SEPARATOR } from './eddieinput-grammar'
-
-const MOVE_INPUT_CHAIN_SEPARATOR = '>'
+import { MOVE_INPUT_CHAIN_SEPARATOR } from './motion-notation.js'
 
 export const MOVE_INPUT_TRIGGER = {
   PRESS: 'press',

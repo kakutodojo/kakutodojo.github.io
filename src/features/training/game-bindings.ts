@@ -48,7 +48,7 @@ export function getBoundButtonId(bindings: Record<string, string>, actionId: str
   return Object.entries(bindings).find(([, action]) => action === actionId)?.[0]
 }
 
-export function getDefaultBindings(actions: BindingAction[], scheme: InputScheme, layout: BindingLayout) {
+export function getDefaultBindings(actions: readonly Pick<BindingAction, 'key'>[], scheme: InputScheme, layout: BindingLayout) {
   const layoutDefaults = scheme.defaultBindings[layout] ?? scheme.defaultBindings[DEFAULT_BINDING_PROFILE]
   return Object.fromEntries(Object.entries(layoutDefaults).filter(([, action]) => actions.some((item) => item.key === action)))
 }

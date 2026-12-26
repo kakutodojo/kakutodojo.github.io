@@ -22,6 +22,8 @@ test('opens the SF6 generator from the home page', async ({ page }) => {
   await expect(page.getByRole('heading', { name: E2E_LABELS.selectGame })).toBeVisible()
   await expect(page.getByRole('link', { name: /choose avatar legends/i })).toBeVisible()
   await expect(page.getByRole('link', { name: /choose marvel tōkon/i })).toBeVisible()
+  await page.getByRole('link', { name: 'Back to the dojo', exact: true }).click()
+  await expect(page).toHaveURL('/')
 })
 
 test('opens the Avatar Legends generator with Flow controls', async ({ page }) => {

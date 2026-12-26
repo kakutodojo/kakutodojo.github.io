@@ -24,13 +24,13 @@ import {
 } from '@/engine/implementations/2d/sequence/command'
 import { MOVE_INPUT_TRIGGER, parseMoveInput, type MoveInputStep, type MoveInputTrigger } from './move-input'
 import { getHeldInput, SIMULTANEOUS_INPUT_SEPARATOR } from './eddieinput-grammar'
-import { MOTION_STEP_SEPARATOR } from './motion-notation.js'
+import { DOUBLE_TAP_COUNT, MOTION_STEP_SEPARATOR } from './motion-notation.js'
 
 const DEFAULT_CHARGE_FRAMES = 40
 const DEFAULT_TAP_GAP_FRAMES = 14
 const DEFAULT_ROTATION_MIN_DIRECTIONS = 4
 const DEFAULT_ROTATION_COUNT = 1
-const DOUBLE_TAP_COUNT = 2
+const DOUBLE_TAP_GAP_INTERVALS = 2
 
 export type DurationBounds = {
   min?: number
@@ -44,14 +44,14 @@ export type RotationPatternOptions = Partial<Omit<DirectionPatternMap[typeof DIR
 type MotionForm = {
   steps: string
   buttons?: readonly string[]
-  // A scalar applies to every gap.
+  sameButtonsAs?: string
   stepGapFrames?: number | readonly number[]
   priority?: number
   // Allows only neutral between steps.
   direct?: boolean
 }
 
-type MotionRule = {
+export type MotionRule = {
   priority?: number
   choices?: readonly string[]
   // Accepted forms start with the full motion. Defaults to the written form.
@@ -96,7 +96,7 @@ function assertFrameCount(value: number | undefined, name: string, minimum = 1) 
   if (value !== undefined && !isIntegerAtLeast(value, minimum)) throw new Error(`Invalid ${name}.`)
 }
 
-function getStageOption<T>(value: PerStage<T> | undefined, stageIndex: number, scalarApplies = true): T | undefined {
+export function getStageOption<T>(value: PerStage<T> | undefined, stageIndex: number, scalarApplies = true): T | undefined {
   if (value === undefined) return undefined
   // Array.isArray cannot narrow readonly arrays out of the other branch.
   const isList = (option: PerStage<T>): option is readonly (T | undefined)[] => Array.isArray(option)
@@ -117,7 +117,7 @@ function toBounds(value: number | DurationBounds | undefined, numberIsExact: boo
   return bounds.min === undefined && bounds.max === undefined ? undefined : bounds
 }
 
-function getStepForDigit(digit: string): DirectionStep {
+export function getStepForDigit(digit: string): DirectionStep {
   const step = NUMPAD_DIRECTION_STEPS.get(digit)
   if (!step) throw new Error(`Unknown direction “${digit}”.`)
   return step
@@ -127,11 +127,11 @@ function getMotionDigits(stage: MoveInputStep): string[] {
   return [stage.chargedDirection, ...stage.directions].filter((digit) => digit !== undefined)
 }
 
-function getMotionKey({ chargedDirection, directions }: MoveInputStep): string {
+export function getMotionKey({ chargedDirection, directions }: MoveInputStep): string {
   return `${chargedDirection === undefined ? '' : getHeldInput(chargedDirection)}${directions.join('')}`
 }
 
-function getMotionRule(stage: MoveInputStep, { motions, exact, buttonAliases }: Pick<MoveInputCommandOptions, 'motions' | 'exact' | 'buttonAliases'>): MotionRule {
+export function getMotionRule(stage: MoveInputStep, { motions, exact, buttonAliases }: Pick<MoveInputCommandOptions, 'motions' | 'exact' | 'buttonAliases'>): MotionRule {
   const key = getMotionKey(stage)
   const rule = motions && Object.hasOwn(motions, key) ? motions[key] ?? {} : {}
   if (exact) return { ...rule, forms: undefined, rotation: undefined }
@@ -263,7 +263,7 @@ function createStageDrafts(input: string, options: MoveInputCommandOptions): Sta
     if (isDoubleTapStage(stage) && digit) {
       const directions = { kind: DIRECTION_PATTERN_KIND.TAP, step: getStepForDigit(digit) }
       const { doubleTapFrames } = rule
-      const maxGapFromPrevious = options.tapWindowFrames ?? (doubleTapFrames === undefined ? DEFAULT_TAP_GAP_FRAMES : doubleTapFrames * DOUBLE_TAP_COUNT)
+      const maxGapFromPrevious = options.tapWindowFrames ?? (doubleTapFrames === undefined ? DEFAULT_TAP_GAP_FRAMES : doubleTapFrames * DOUBLE_TAP_GAP_INTERVALS)
       assertFrameCount(maxGapFromPrevious, 'tap window frames')
       // Avoid treating the two 6s in 236236 as a dash.
       const secondTap: DirectionPattern = { ...directions, fromNeutral: true }
@@ -370,7 +370,7 @@ const withAlternatives: StageOptionMapper = (stage, writtenIndex, options, { fir
   }
 }
 
-function getRuleRotation({ rotation }: MotionRule): RotationPatternOptions | undefined {
+export function getRuleRotation({ rotation }: MotionRule): RotationPatternOptions | undefined {
   return rotation && {
     ...rotation,
     directionSets: rotation.directionSets?.map((set) => set.split(MOTION_STEP_SEPARATOR).map((digits) => [...digits].map((digit) => getStepForDigit(digit)))),

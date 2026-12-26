@@ -5,11 +5,14 @@ import {
   AXIS_POSITIVE,
   createPlayerState,
   hasInputActivity,
+  INPUT_EDGE_KIND,
+  INPUT_EDGE_SOURCE,
   isNeutralDirection,
   sameDirection,
   updateInput,
   type AxisDirection,
   type InputHistorySample,
+  type InputSourceHold,
   type PlayerInputFrame,
 } from './index'
 
@@ -69,6 +72,18 @@ describe('input tracking', () => {
         directionalActions: undefined,
       },
     ])
+  })
+
+  it('keeps the recorded holds of a sample apart from their source', () => {
+    const player = createPlayerState(PLAYER_ID, PLAYER_FACING)
+    const bound = { input: LIGHT_PUNCH, inputKind: INPUT_EDGE_KIND.BUTTON }
+    const hold: InputSourceHold = { sourceId: 'KeyT', source: INPUT_EDGE_SOURCE.EVENT, startMs: 4, inputs: [bound] }
+    updateInput(player, { ...frame(AXIS_NEUTRAL, AXIS_NEUTRAL), timing: { sampledTick: 1, sampledAtMs: 16, edges: [], sourceHolds: [hold] } }, 1)
+    hold.endMs = 20
+    bound.input = MEDIUM_PUNCH
+    const recorded = [{ sourceId: 'KeyT', source: INPUT_EDGE_SOURCE.EVENT, startMs: 4, inputs: [{ input: LIGHT_PUNCH, inputKind: INPUT_EDGE_KIND.BUTTON }] }]
+    expect(player.lastInput.timing?.sourceHolds).toEqual(recorded)
+    expect(player.inputHistory[0]?.timing?.sourceHolds).toEqual(recorded)
   })
 
   it('writes the facing at each tick onto its sample', () => {

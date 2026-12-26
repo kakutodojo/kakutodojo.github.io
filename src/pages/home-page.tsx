@@ -15,11 +15,11 @@ export function HomePage() {
           <span>Generate your Eddienput training material.</span>
           <span className="choice-action">Start setup →</span>
         </Link>
-        <span className="choice choice-disabled" aria-disabled="true">
+        <Link to="/input" className="choice">
           <span className="choice-title">Input practice</span>
           <span>Practice and refine your input.</span>
-          <span className="choice-action">Coming soon</span>
-        </span>
+          <span className="choice-action">Start practice →</span>
+        </Link>
       </nav>
     </main>
   )

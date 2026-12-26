@@ -19,7 +19,7 @@ type MotionGroupChipsProps = {
   gameId: string
   scheme: InputScheme
   side: PlayerSide
-  tokens: MotionToken[]
+  tokens: readonly (MotionToken & { separatorBefore?: string })[]
   className?: string
 }
 
@@ -46,11 +46,13 @@ export function MotionGroupChips({ gameId, scheme, side, tokens, className = 'co
       const notation = actionLabels[token.id] ?? token.id
       const ariaLabel = markerLabel === undefined ? undefined : `${markerLabel} ${notation}`
 
-      return <span
-        className={`action compact-input-action ${getActionStyleClass(ACTION_STYLE_SURFACE.action, gameId, scheme.styleId ?? scheme.id, token.id)}`}
-        key={key}
-        aria-label={ariaLabel}
-      >{marker}{notation}</span>
+      return <Fragment key={key}>
+        {token.separatorBefore && <span className="compact-input-separator">{token.separatorBefore}</span>}
+        <span
+          className={`action compact-input-action ${getActionStyleClass(ACTION_STYLE_SURFACE.action, gameId, scheme.styleId ?? scheme.id, token.id)}`}
+          aria-label={ariaLabel}
+        >{marker}{notation}</span>
+      </Fragment>
     })}
   </span>
 }

@@ -1,5 +1,6 @@
-import { Link } from '@tanstack/react-router'
+import { BackLink, PageNavigation } from '@/components/page-navigation'
 import type { Game } from '../types'
+import { SettingsLink } from './settings-link'
 
 type TrainingHeaderProps = {
   game: Game
@@ -8,22 +9,21 @@ type TrainingHeaderProps = {
 
 export function TrainingHeader({ game, settingsOnly }: TrainingHeaderProps) {
   return (
-    <header className="training-header">
-      <Link to={settingsOnly ? '/training/$gameId' : '/training'} params={settingsOnly ? { gameId: game.id } : undefined} className="back-link">
-        {settingsOnly ? '← Back to training' : '← Change game'}
-      </Link>
-      <div className="training-header-actions">
-        {!settingsOnly && (
-          <Link className="game-settings-link" to="/training/$gameId/settings" params={{ gameId: game.id }} aria-label="Game settings" title="Game settings">
-            <span aria-hidden="true">⚙</span>
-            <span className="game-settings-label">Settings</span>
-          </Link>
-        )}
-        <a className="eddienput-link" href="https://github.com/nirgoren/Eddienput" target="_blank" rel="noreferrer">Eddienput ↗</a>
-      </div>
-      <p className="eyebrow">{game.name}</p>
-      <h1>{settingsOnly ? 'Game settings' : 'Eddienput generator'}</h1>
-      <p className="message">{settingsOnly ? 'Configure the game and controller bindings.' : 'Choose a character and starting side to prepare a practice input.'}</p>
-    </header>
+    <>
+      <PageNavigation>
+        {settingsOnly
+          ? <BackLink to="/training/$gameId" params={{ gameId: game.id }}>Back to training</BackLink>
+          : <BackLink to="/training">Change game</BackLink>}
+        <div className="training-header-actions">
+          {!settingsOnly && <SettingsLink gameId={game.id} label="Game settings" />}
+          <a className="eddienput-link" href="https://github.com/nirgoren/Eddienput" target="_blank" rel="noreferrer">Eddienput ↗</a>
+        </div>
+      </PageNavigation>
+      <header className="training-header">
+        <p className="eyebrow">{game.name}</p>
+        <h1>{settingsOnly ? 'Game settings' : 'Eddienput generator'}</h1>
+        <p className="message">{settingsOnly ? 'Configure the game and controller bindings.' : 'Choose a character and starting side to prepare a practice input.'}</p>
+      </header>
+    </>
   )
 }

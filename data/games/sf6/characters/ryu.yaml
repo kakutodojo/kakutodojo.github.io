@@ -1,2 +1,28 @@
 id: ryu
 name: Ryu
+moves:
+  classic:
+    - { id: denjin-charge, name: Denjin Charge, inputs: { numpad: 22P } }
+    - { id: lp-hadoken, name: LP Hadoken, inputs: { numpad: 236LP } }
+    - { id: mp-hadoken, name: MP Hadoken, inputs: { numpad: 236MP } }
+    - { id: hp-hadoken, name: HP Hadoken, inputs: { numpad: 236HP } }
+    - { id: od-hadoken, name: OD Hadoken, inputs: { numpad: 236PP } }
+    - { id: lp-shoryuken, name: LP Shoryuken, inputs: { numpad: 623LP } }
+    - { id: mp-shoryuken, name: MP Shoryuken, inputs: { numpad: 623MP } }
+    - { id: hp-shoryuken, name: HP Shoryuken, inputs: { numpad: 623HP } }
+    - { id: od-shoryuken, name: OD Shoryuken, inputs: { numpad: 623PP } }
+    - { id: lk-tatsumaki-senpukyaku, name: LK Tatsumaki Senpukyaku, inputs: { numpad: 214LK } }
+    - { id: mk-tatsumaki-senpukyaku, name: MK Tatsumaki Senpukyaku, inputs: { numpad: 214MK } }
+    - { id: hk-tatsumaki-senpukyaku, name: HK Tatsumaki Senpukyaku, inputs: { numpad: 214HK } }
+    - { id: od-tatsumaki-senpukyaku, name: OD Tatsumaki Senpukyaku, inputs: { numpad: 214KK } }
+    - { id: lk-high-blade-kick, name: LK High Blade Kick, inputs: { numpad: 236LK } }
+    - { id: mk-high-blade-kick, name: MK High Blade Kick, inputs: { numpad: 236MK } }
+    - { id: hk-high-blade-kick, name: HK High Blade Kick, inputs: { numpad: 236HK } }
+    - { id: od-high-blade-kick, name: OD High Blade Kick, inputs: { numpad: 236KK } }
+    - { id: lp-hashogeki, name: LP Hashogeki, inputs: { numpad: 214LP } }
+    - { id: mp-hashogeki, name: MP Hashogeki, inputs: { numpad: 214MP } }
+    - { id: hp-hashogeki, name: HP Hashogeki, inputs: { numpad: 214HP } }
+    - { id: od-hashogeki, name: OD Hashogeki, inputs: { numpad: 214PP } }
+    - { id: shinku-hadoken, name: Shinku Hadoken, inputs: { numpad: 236236P } }
+    - { id: shin-hashogeki, name: Shin Hashogeki, inputs: { numpad: 214214P } }
+    - { id: shin-shoryuken, name: Shin Shoryuken, inputs: { numpad: 236236K } }

@@ -76,7 +76,7 @@ test('persists mixup highlighting across preview modes, reloads, and games', asy
   }
   await page.reload()
   await expect(toggle).not.toBeChecked()
-  await page.getByRole('link', { name: '← Back to training', exact: true }).click()
+  await page.getByRole('link', { name: 'Back to training', exact: true }).click()
   await openPreview(preview)
   await expectPreviewHighlighting(preview, false, inputColor)
 

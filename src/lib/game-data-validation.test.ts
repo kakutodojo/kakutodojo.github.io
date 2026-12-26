@@ -203,6 +203,117 @@ describe('game data validation', () => {
     expect(() => validateGameData(invalidGame, 'test-game.yaml')).toThrow('game.inputSchemes[0].defaultBindings.default.BtnX must be a non-empty string')
   })
 
+  it('validates input exercises', () => {
+    const validate = (exercise: object, ...others: object[]) => () => validateGameData({ ...VALID_GAME, inputExercises: [{ id: 'qcf-p', name: 'Fireball', input: '236P', ...exercise }, ...others] }, 'test-game.yaml')
+    const path = 'game.inputExercises[0]'
+
+    expect(validate({})).not.toThrow()
+    expect(validate({
+      description: 'Press down first.', reps: 5, stages: { from: 0, to: 0 }, stageGaps: [{}, { min: 6, max: 12 }], holdDurations: 8, chargeDurations: { min: 45 },
+      regions: { 4: 'back' }, rotation: [false, { rotations: 2 }], alternatives: ['323'], conditions: { minGrade: 'good', earlyInputs: 'fail' }, gradeFirstHold: true, views: ['history'],
+    })).not.toThrow()
+    expect(validate({ input: '' })).toThrow(`${path}.input must be a non-empty string`)
+    for (const input of ['[4]', '[4]LP', '236P>', '> LP', '5', '0P', '236 P', '[5]6P', 'LP+', '[236]']) expect(validate({ input }), input).toThrow(`${path}.input must be a move input`)
+    for (const input of ['[4]6P', 'LP > LP > 6LK > HP', '236]P[', '[214LP]', '[LP+MP] + LK', '5LP', '66']) expect(validate({ input }), input).not.toThrow()
+    expect(validate({ alternatives: ['66'] })).toThrow(`${path}.alternatives[0] must not be a double tap (66)`)
+    for (const alternative of ['', '[4]', '323P', '5']) expect(validate({ alternatives: [alternative] }), alternative).toThrow(`${path}.alternatives[0] must be a motion`)
+    expect(validate({ views: ['timeline'] })).toThrow(`${path}.views[0] must be one of controller, history, inspector`)
+    expect(validate({ views: ['history', 'history'] })).toThrow(`${path}.views must not repeat a value (history)`)
+    expect(validate({ stages: { from: 5, to: 6 } })).toThrow(`${path}.stages must stay within the 1 stages of 236P`)
+    expect(validate({ input: 'LP > 66', stages: { from: 1, to: 2 } }), 'a dash has two stages').not.toThrow()
+    expect(validate({ id: 'Bad Id' })).toThrow(`${path}.id must use lowercase`)
+    expect(validate({ id: 'settings' })).toThrow('must not be a reserved ID (settings)')
+    expect(validate({}, { id: 'qcf-p', name: 'Again', input: '236P' })).toThrow('game.inputExercises must not repeat a value (qcf-p)')
+    expect(validate({ window: 30 })).toThrow(`${path}.window is not a supported field`)
+    expect(validate({ conditions: { strict: true } })).toThrow(`${path}.conditions.strict is not a supported field`)
+    expect(validate({ reps: 0 })).toThrow(`${path}.reps must be an integer of at least 1`)
+    expect(validate({ stageGaps: [{ minimum: 6 }] })).toThrow(`${path}.stageGaps[0].minimum is not a supported field`)
+    expect(validate({ holdDurations: { min: 1.5 } })).toThrow(`${path}.holdDurations.min must be an integer`)
+    expect(validate({ stages: { from: 2, to: 1 } })).toThrow(`${path}.stages must have from and to in order`)
+    const cancelledMove = { name: 'Parry', minFrames: 3, activeFrames: 12, maxFrames: 30 }
+    expect(validate({ cancelledMove })).not.toThrow()
+    expect(validate({ cancelledMove: { ...cancelledMove, maxFrames: 6 } })).toThrow('must have minFrames, activeFrames, and maxFrames in order')
+    expect(validate({ holdDurations: 0 })).toThrow('must be an integer of at least 1')
+    expect(validate({ chargeDurations: { min: 45, max: 40 } })).toThrow('must have min and max in order')
+    expect(validate({ cancelledMove: { ...cancelledMove, maxFrames: undefined } })).toThrow(`${path}.cancelledMove.maxFrames must be an integer of at least 1`)
+    expect(validate({ gradeFirstHold: 'yes' })).toThrow(`${path}.gradeFirstHold must be a boolean`)
+    expect(() => validateGameData({ ...VALID_GAME, inputDelayFrames: -1 }, 'test-game.yaml')).toThrow('game.inputDelayFrames must be an integer of at least 0')
+  })
+
+  it('checks the moves of a character', () => {
+    const validate = (...moves: object[]) => () => validateCharacterData({ id: 'guile', name: 'Guile', moves: { classic: moves } }, 'guile.yaml')
+    const move = { id: 'lp-sonic-boom', name: 'LP Sonic Boom', inputs: { numpad: '[4]6LP' }, chargeDurations: 45 }
+    expect(validate(move)).not.toThrow()
+    expect(() => validateCharacterData({ id: 'guile', name: 'Guile', moves: [move] }, 'guile.yaml')).toThrow('character.moves')
+    expect(validate(move, move)).toThrow('character.moves.classic must not repeat a value (lp-sonic-boom)')
+    expect(validate({ ...move, id: undefined })).toThrow('character.moves.classic[0].id must be a non-empty string')
+    expect(validate({ ...move, id: 'LP Sonic Boom' })).toThrow('character.moves.classic[0].id must use lowercase letters, digits, and dashes')
+    expect(validate({ ...move, name: '' })).toThrow('character.moves.classic[0].name must be a non-empty string')
+    expect(validate({ ...move, inputs: undefined })).toThrow('character.moves.classic[0].inputs must be an object')
+    expect(validate({ ...move, inputs: {} })).toThrow('character.moves.classic[0].inputs.numpad must be a non-empty string')
+    expect(validate({ ...move, inputs: { numpad: 'boom!' } })).toThrow('character.moves.classic[0].inputs.numpad must be a move input')
+    expect(validate({ ...move, chargeDurations: 0 })).toThrow('character.moves.classic[0].chargeDurations must be an integer of at least 1')
+    expect(validate({ ...move, damage: 600 })).toThrow('character.moves.classic[0].damage is not a supported field')
+  })
+
+  it('keeps digits out of buttons and checks their aliases', () => {
+    const [scheme] = VALID_GAME.inputSchemes
+    const validate = (fields: object) => () => validateGameData({ ...VALID_GAME, inputSchemes: [{ ...scheme, actions: ['LP', 'MP'], ...fields }] }, 'test-game.yaml')
+
+    expect(validate({ buttonAliases: { P: ['LP', 'MP'] } })).not.toThrow()
+    expect(validate({ actions: ['1'] })).toThrow('game.inputSchemes[0].actions[0] must contain only letters, because digits are directions')
+    expect(validate({ buttonAliases: { P1: ['LP'] } })).toThrow('buttonAliases.P1 must contain only letters')
+    expect(validate({ buttonAliases: { LP: ['MP'] } })).toThrow('buttonAliases.LP must not have the name of an action')
+    expect(validate({ buttonAliases: { P: ['HP'] } })).toThrow('buttonAliases.P must list action IDs of this input scheme')
+    expect(validate({ buttonAliases: { P: ['LP', 'LP'] } })).toThrow('buttonAliases.P must not repeat a value (LP)')
+  })
+
+  it('checks the input reader', () => {
+    const validate = (inputReader: unknown) => () => validateGameData({ ...VALID_GAME, inputReader }, 'test-game.yaml')
+    expect(validate({ lateButtonFrames: 3, skippedDiagonals: false })).not.toThrow()
+    expect(validate({ lateButtonFrames: -1 })).toThrow('game.inputReader.lateButtonFrames must be an integer of at least 0')
+    expect(validate({ skippedDiagonals: 1 })).toThrow('game.inputReader.skippedDiagonals must be a boolean')
+    expect(validate({ preset: 'strict' })).toThrow('game.inputReader.preset is not a supported field')
+  })
+
+  it('checks the moves that win over others', () => {
+    const validate = (move: object) => () => validateGameData({ ...VALID_GAME, inputMoves: [move] }, 'test-game.yaml')
+    expect(validate({ input: '623P', priority: 1 })).not.toThrow()
+    expect(validate({ input: '623P' }), 'its motion has a priority').not.toThrow()
+    expect(validate({ input: '[4]6PP', chargeDurations: 45 })).not.toThrow()
+    expect(validate({ input: '[4]6PP', chargeDurations: 0 })).toThrow('game.inputMoves[0].chargeDurations must be an integer of at least 1')
+    for (const input of ['LP+LP', 'LP+]LP[', '2MK > 236P+P']) expect(validate({ input }), input).toThrow('game.inputMoves[0].input must not repeat a button')
+    expect(validate({ input: 'LP > LP' })).not.toThrow()
+    expect(validate({ input: '623P', priority: -1 })).toThrow('game.inputMoves[0].priority must be an integer of at least 0')
+    expect(validate({ input: '623P', priority: 1, name: 'DP' })).toThrow('game.inputMoves[0].name is not a supported field')
+  })
+
+  it('checks how the game reads each motion', () => {
+    const validate = (inputMotions: unknown) => () => validateGameData({ ...VALID_GAME, inputMotions }, 'test-game.yaml')
+    const forms = [{ steps: '639 213 36', buttons: ['P'], stepGapFrames: [7, 8], priority: 1 }]
+    expect(validate({ '[4]6': { stepGapFrames: 9, chargeToButtonFrames: 9 }, 623: { forms, lateButtonFrames: 8, choices: ['623', '[2]8'] }, 66: { doubleTapFrames: 8 }, 6248: { rotation: { maxFrames: 20, directionSets: ['2 4 6 789', '1 3 7 9'], lastTurnDirections: 3 } } })).not.toThrow()
+    expect(validate({ 6248: { rotation: { directionSets: ['2, 4'] } } })).toThrow('game.inputMotions.6248.rotation.directionSets[0] must list the directions of each step')
+    expect(validate({ '236P': {} })).toThrow('game.inputMotions.236P must be a motion such as 236 or [4]6')
+    expect(validate({ 236: { steps: '2 3 6' } })).toThrow('game.inputMotions.236.steps is not a supported field')
+    expect(validate({ 236: { forms: [{ steps: '4 2 3 6', sameButtonsAs: '623P' }] } })).toThrow('game.inputMotions.236.forms[0].sameButtonsAs must be a motion such as 236 or [4]6')
+    expect(validate({ 236: { forms: [{ steps: '4 2 3 6', sameButtonsAs: 623 }] } }), 'an unquoted motion').toThrow('sameButtonsAs must be a motion such as 236 or [4]6')
+    expect(validate({ 6248: { rotation: { directionSets: [2468] } } }), 'an unquoted step').toThrow('directionSets[0] must list the directions of each step')
+    for (const motion of ['5', '55']) expect(validate({ [motion]: {} }), motion).toThrow(`game.inputMotions.${motion} must be a motion`)
+    for (const motion of ['22', '66']) expect(validate({ 623: { choices: [motion] } }), motion).toThrow(`game.inputMotions.623.choices[0] must not be a double tap (${motion})`)
+    expect(validate({ 236: { forms: [] } })).toThrow('game.inputMotions.236.forms must be a non-empty array')
+    expect(validate({ 236: { forms: [{ steps: '2, 3, 6' }] } })).toThrow('game.inputMotions.236.forms[0].steps must list the directions of each step')
+    expect(validate({ 236: { forms: [{ steps: '2 3 6', stepGapFrames: [8] }] } })).toThrow('game.inputMotions.236.forms[0].stepGapFrames must have one value for each of its 2 gaps')
+  })
+
+  it('checks the order of buttons', () => {
+    const [scheme] = VALID_GAME.inputSchemes
+    const validate = (buttonPriority: unknown) => () => validateGameData({ ...VALID_GAME, inputSchemes: [{ ...scheme, actions: ['LP', 'MP'], buttonPriority }] }, 'test-game.yaml')
+    expect(validate([['MP'], ['LP']])).not.toThrow()
+    expect(validate(['MP', 'LP'])).toThrow('buttonPriority[0] must be an array of strings')
+    expect(validate([['HP']])).toThrow('buttonPriority[0] must list action IDs of this input scheme')
+    expect(validate([['MP'], ['LP', 'MP']])).toThrow('buttonPriority[1] must not repeat a button (MP)')
+  })
+
   it('validates the scheme reset action', () => {
     const [scheme] = VALID_GAME.inputSchemes
     const game = (resetAction: unknown) => ({ ...VALID_GAME, inputSchemes: [{ ...scheme, bindableActions: ['P', 'RESET'], resetAction }] })

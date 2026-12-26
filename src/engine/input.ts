@@ -71,7 +71,7 @@ export function cloneInput(input: PlayerInputFrame): PlayerInputFrame {
       released: [...input.directionalButtons.released],
     },
     directionalActions: input.directionalActions && [...input.directionalActions],
-    ...(input.timing ? { timing: { ...input.timing, edges: input.timing.edges.map((edge) => ({ ...edge })) } } : {}),
+    ...(input.timing ? { timing: { ...input.timing, edges: input.timing.edges.map((edge) => ({ ...edge })), sourceHolds: input.timing.sourceHolds?.map((hold) => ({ ...hold, inputs: hold.inputs.map((bound) => ({ ...bound })) })) } } : {}),
   }
 }
 

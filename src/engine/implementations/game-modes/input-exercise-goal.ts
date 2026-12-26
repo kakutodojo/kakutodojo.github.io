@@ -22,6 +22,8 @@ export type InputExerciseGoal = {
   stages?: StageRange
   input?: CommandDefinition
   otherInputs?: readonly CommandDefinition[]
+  // These forms override a match on `input`.
+  excludedInputs?: readonly CommandDefinition[]
   requiredButtons?: readonly string[]
   minGrade?: string
   earlyInputs?: typeof EARLY_INPUTS[keyof typeof EARLY_INPUTS]
@@ -70,10 +72,10 @@ export type ResolvedInputExercise = {
   requiredButtons: readonly string[]
 }
 
-const MIN_REPS = 1
-const DEFAULT_REPS = 10
-const DEFAULT_COUNTDOWN_FRAMES = 60
-const DEFAULT_TIMEOUT_FRAMES = 300
+export const MIN_REPS = 1
+export const DEFAULT_REPS = 10
+export const DEFAULT_COUNTDOWN_FRAMES = 60
+export const DEFAULT_TIMEOUT_FRAMES = 300
 const TRACKING_PRIORITY = { HOLD: -1, PRESS: 0, RELEASE: 1 } as const
 const BUTTON_GROUP_SEPARATOR = '+'
 

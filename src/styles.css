@@ -3,3 +3,5 @@
 @import "./features/training/styles/input-generator.css";
 @import "./features/training/styles/input-graph.css";
 @import "./features/training/styles/playback.css";
+@import "./features/controller/styles/controller.css";
+@import "./features/input-trainer/styles/input-trainer.css";

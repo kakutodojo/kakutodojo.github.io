@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { AXIS_NEGATIVE, AXIS_NEUTRAL, AXIS_POSITIVE } from '@/engine'
 import { STICK_CONTROL } from '../controllers/stick'
-import { resolveRaw2DDirection } from './directional-controls'
+import { getAvailable2DDirectionalControls, resolveRaw2DDirection } from './directional-controls'
 import { DEFAULT_2D_DIRECTIONAL_INPUT, DIRECTION_AXIS, SOCD_2D_RESOLUTION, type Directional2DInputDefinition, type Socd2DResolution } from './directions'
 
-const { LEFT, RIGHT, DOWN } = STICK_CONTROL
+const { LEFT, RIGHT, UP, DOWN } = STICK_CONTROL
 
 function withHorizontalSocd(socd: Socd2DResolution): Directional2DInputDefinition {
   return {
@@ -12,6 +12,21 @@ function withHorizontalSocd(socd: Socd2DResolution): Directional2DInputDefinitio
     [DIRECTION_AXIS.HORIZONTAL]: { negativeControl: LEFT, positiveControl: RIGHT, negative: LEFT, positive: RIGHT, socd },
   }
 }
+
+describe('getAvailable2DDirectionalControls', () => {
+  it('lists every control of the default layout', () => {
+    expect(getAvailable2DDirectionalControls(DEFAULT_2D_DIRECTIONAL_INPUT)).toEqual([LEFT, RIGHT, DOWN, UP])
+  })
+
+  it('counts toward and away actions for both sides', () => {
+    const axis = { negativeControl: LEFT, positiveControl: RIGHT }
+    expect(getAvailable2DDirectionalControls({ [DIRECTION_AXIS.HORIZONTAL]: { ...axis, toward: 'walk' } })).toEqual([LEFT, RIGHT])
+    expect(getAvailable2DDirectionalControls({ [DIRECTION_AXIS.HORIZONTAL]: { ...axis, away: 'block' } })).toEqual([LEFT, RIGHT])
+    expect(getAvailable2DDirectionalControls({ [DIRECTION_AXIS.HORIZONTAL]: { ...axis, positive: 'right' } })).toEqual([RIGHT])
+    expect(getAvailable2DDirectionalControls({ [DIRECTION_AXIS.HORIZONTAL]: axis })).toEqual([])
+    expect(getAvailable2DDirectionalControls({ [DIRECTION_AXIS.HORIZONTAL]: { ...axis, negative: null, positive: 'right', toward: null } })).toEqual([RIGHT])
+  })
+})
 
 describe('resolveRaw2DDirection', () => {
   const getHorizontal = (held: string[], socd: Socd2DResolution, facing: typeof AXIS_NEGATIVE | typeof AXIS_POSITIVE = AXIS_POSITIVE) => (

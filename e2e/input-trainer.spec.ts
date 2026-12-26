@@ -1,0 +1,739 @@
+import { expect, test, type Page } from 'playwright/test'
+import { BINDING_SELECTORS, CONTROLLER_LAYOUT_BY_ID, CONTROLLER_LAYOUTS, DRILL_GO_LABEL, DRILL_KEY_HOLD_MS, DRILL_START_LABEL, DRILL_SUMMARY_LABEL, E2E_LABELS, GAME_CASES, INPUT_TRAINER_PATHS, SF6_SCHEME_CASES, enterFireball, selectControllerLayout, selectSf6Scheme, startDrill } from './support'
+
+const CUSTOMIZE_DRILL = 'Drill options'
+const BACK_TO_DRILL = 'Back to drill'
+const ASSIGNED_GAMEPAD_LABEL = 'Assigned gamepad'
+const ATTEMPT_INSPECTOR_LABEL = 'Attempt inspector'
+const ALL_EXERCISES_LABEL = 'All exercises'
+const INPUT_DELAY_LABEL = 'Input delay (frames)'
+const KEYBOARD_BINDINGS_LABEL = 'Keyboard bindings'
+const LIVE_CONTROLLER_LABEL = 'Live controller'
+const HELD_BUTTON_SELECTOR = '.live-button.is-held'
+const TIME_LIMIT = 'Time for each move (seconds)'
+const TRAINER_SETTINGS_STORAGE_KEY = 'dojo-input-trainer-settings'
+const GAMEPAD_AXES = { NEUTRAL: [0, 0], DOWN: [0, 1], DOWN_RIGHT: [1, 1] } satisfies Record<string, readonly [number, number]>
+const STANDARD_GAMEPAD_BUTTON_COUNT = 16
+const STANDARD_GAMEPAD_BUTTON = { B: 1, X: 2, BACK: 8, START: 9 } as const
+const DRILL_RESTART_CHECK_MS = 140
+const TWO_ATTEMPT_TIMEOUT_MS = 4000
+
+// Poll on one frame and render on the next.
+async function waitForPoll(page: Page) {
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    const { requestAnimationFrame: request } = globalThis as unknown as { requestAnimationFrame: (run: () => void) => void }
+    request(() => request(() => resolve()))
+  }))
+}
+
+function getStages(page: Page) {
+  return page.getByLabel('Input to enter')
+}
+
+test('opens a drill from the home page', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('link', { name: /input practice/i }).click()
+  await expect(page.getByRole('heading', { name: E2E_LABELS.selectGame })).toBeVisible()
+  await page.getByRole('link', { name: /choose sf6/i }).click()
+  await expect(page.getByRole('heading', { name: 'Choose an exercise' })).toBeVisible()
+  await page.getByRole('link', { name: /^quarter circle forward 236P/i }).click()
+  await expect(page).toHaveURL(/\/input\/sf6\/qcf-p$/)
+  await page.getByRole('link', { name: ALL_EXERCISES_LABEL }).click()
+  await page.getByRole('link', { name: 'Change game' }).click()
+  await expect(page).toHaveURL(/\/input$/)
+})
+
+test('explains an unknown game and exercise', async ({ page }) => {
+  await page.goto('/input/unknown')
+  await expect(page.getByText('This game is not available.')).toBeVisible()
+  for (const { id, chooseName } of [GAME_CASES.avatarLegends, GAME_CASES.marvelTokon]) {
+    await page.goto(`${INPUT_TRAINER_PATHS.games}/${id}`)
+    await expect(page.getByText(`${chooseName} has no input practice yet.`)).toBeVisible()
+  }
+  await page.goto(INPUT_TRAINER_PATHS.games)
+  await expect(page.getByRole('link', { name: /^available now/i })).toHaveCount(1)
+  await page.goto('/input/sf6/unknown')
+  await expect(page.getByText('SF6 has no such exercise for Classic.')).toBeVisible()
+  await page.goto('/input/sf6/unknown/customize')
+  await expect(page.getByText('SF6 has no such exercise for Classic.')).toBeVisible()
+})
+
+test('uses Classic when the selected scheme has no input practice', async ({ page }) => {
+  await selectSf6Scheme(page, SF6_SCHEME_CASES.modern.schemeName)
+  for (const search of ['', '?scheme=modern']) {
+    await page.goto(`${INPUT_TRAINER_PATHS.exercises}${search}`)
+    await expect(page.getByRole('link', { name: /^quarter circle forward \+ kick/i })).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Control scheme' })).toHaveCount(0)
+  }
+})
+
+test('runs a drill with the keyboard and explains both attempts', async ({ page }) => {
+  await page.goto(`${INPUT_TRAINER_PATHS.drill}?reps=2&pause=4`)
+  await startDrill(page)
+  await expect(page.getByRole('progressbar', { name: 'Time left' })).toBeVisible()
+  await enterFireball(page)
+  const badge = page.getByRole('status')
+  await expect(badge).toHaveText(/(Perfect|Near-perfect|Good|Fair).*\d+ frames · \d+ ms/)
+  await expect(page.getByRole('progressbar', { name: 'Countdown' })).toBeVisible()
+  await expect(page.getByText(DRILL_GO_LABEL, { exact: true })).toBeVisible()
+  await expect(badge).toBeEmpty()
+  await page.keyboard.press('t', { delay: DRILL_KEY_HOLD_MS })
+  await expect(badge).toContainText('1 of 2 successful')
+  await expect(badge).toContainText('You got LP')
+
+  const summary = page.getByRole('region', { name: DRILL_SUMMARY_LABEL })
+  await expect(summary).toContainText('1 of 2')
+  await summary.getByRole('button', { name: 'Timing and press statistics' }).click()
+  await expect(summary.getByRole('row', { name: /^All buttons 2 \d+ ms/ }), 'the last button was let go after the drill').toBeVisible()
+  await expect(summary.getByRole('row', { name: /^LP T 2 \d+ ms/ })).toBeVisible()
+  await expect(summary.getByRole('row', { name: /^Down S 1 \d+ ms/ })).toBeVisible()
+  const inspector = page.getByRole('region', { name: ATTEMPT_INSPECTOR_LABEL })
+  await expect(inspector).toContainText('You got LP')
+  await expect(inspector).toContainText('Start with down (2).')
+  await expect(inspector.getByRole('button', { name: 'Attempt 2: failed' })).toHaveAttribute('aria-pressed', 'true')
+  await inspector.getByRole('button', { name: 'Attempt 1: success' }).click()
+  await expect(inspector.getByLabel('Result of each part')).toContainText('Completed')
+  await expect(inspector.getByLabel('What you entered')).toContainText('LP')
+  await expect(inspector.getByLabel('Frame by frame')).toContainText('LP')
+  const keys = inspector.getByRole('region', { name: 'Keys and buttons' })
+  await expect(keys.getByRole('term')).toHaveText(['Game', 'S', 'D', 'T'])
+  await expect(keys.locator('.raw-inputs-bar').first()).toHaveText(/^\d+ ms$/)
+  await expect(keys.getByLabel('Timing between inputs')).toContainText(/Down \+ Right were held together for \d+ ms/)
+  const getX = async (selector: string) => (await keys.locator(selector).last().boundingBox())?.x ?? 0
+  const getShownDelay = async () => await getX('.raw-inputs-read') - await getX('.raw-inputs-bar')
+  const shownDelay = await getShownDelay()
+  await keys.getByRole('checkbox', { name: 'Add the input delay (2 frames)' }).check()
+  expect(await getShownDelay(), 'the press moves to where the game read it').toBeLessThan(shownDelay)
+  await page.keyboard.down('t')
+  await expect(page.getByRole('region', { name: LIVE_CONTROLLER_LABEL }).locator(HELD_BUTTON_SELECTOR)).toHaveText('LP')
+  await page.keyboard.up('t')
+  await expect(summary.getByRole('row', { name: /^Last direction to button/ })).toBeVisible()
+})
+
+test('shows what is held before a drill starts', async ({ page }) => {
+  await page.goto(INPUT_TRAINER_PATHS.drill)
+  const controller = page.getByRole('region', { name: LIVE_CONTROLLER_LABEL })
+  await expect(controller).toBeVisible()
+  await page.keyboard.down('t')
+  await page.keyboard.down('s')
+  await expect(controller.locator(HELD_BUTTON_SELECTOR)).toHaveText('LP')
+  await expect(controller.getByRole('img', { name: 'Down', exact: true })).toBeVisible()
+  await page.keyboard.up('t')
+  await page.keyboard.up('s')
+  await expect(controller.locator(HELD_BUTTON_SELECTOR)).toHaveCount(0)
+  if (process.platform === 'darwin') {
+    await page.keyboard.down('t')
+    await expect(controller.locator(HELD_BUTTON_SELECTOR)).toHaveText('LP')
+    await page.keyboard.down('Meta')
+    await page.keyboard.up('t')
+    await page.keyboard.up('Meta')
+    await expect(controller.locator(HELD_BUTTON_SELECTOR)).toHaveCount(0)
+  }
+  await page.keyboard.down('Control')
+  await page.keyboard.down('y')
+  await page.keyboard.up('Control')
+  await page.keyboard.down('u')
+  await expect(controller.locator(HELD_BUTTON_SELECTOR), 'a shortcut presses no button').toHaveText('HP')
+})
+
+test('remaps a key in the settings and uses it in a drill', async ({ page }) => {
+  await page.goto(INPUT_TRAINER_PATHS.settings)
+  const keyboard = page.getByRole('group', { name: KEYBOARD_BINDINGS_LABEL })
+  await keyboard.getByRole('button', { name: 'LP T', exact: true }).click()
+  await page.keyboard.press('z')
+  await expect(keyboard.getByRole('button', { name: 'LP Z', exact: true })).toBeVisible()
+  await page.goto(INPUT_TRAINER_PATHS.drill)
+  const controller = page.getByRole('region', { name: LIVE_CONTROLLER_LABEL })
+  await expect(controller).toBeVisible()
+  await page.keyboard.down('z')
+  await expect(controller.locator(HELD_BUTTON_SELECTOR)).toHaveText('LP')
+  await page.keyboard.up('z')
+  await page.goto(INPUT_TRAINER_PATHS.settings)
+  await page.getByRole('button', { name: 'Reset bindings' }).click()
+  await expect(keyboard.getByRole('button', { name: 'LP T', exact: true })).toBeVisible()
+})
+
+test('leaves Tab and browser shortcuts out of the bindings', async ({ page }) => {
+  await page.addInitScript((storageKey) => localStorage.setItem(storageKey, JSON.stringify({
+    state: { bindings: { 'sf6-classic': { keyboard: { LP: 'Tab', MP: 'KeyY' }, gamepad: {} } } },
+    version: 0,
+  })), TRAINER_SETTINGS_STORAGE_KEY)
+  await page.goto(INPUT_TRAINER_PATHS.settings)
+  const keyboard = page.getByRole('group', { name: KEYBOARD_BINDINGS_LABEL })
+  const lightPunch = keyboard.getByRole('button', { name: 'LP Unassigned', exact: true })
+  const mediumPunch = keyboard.getByRole('button', { name: 'MP Y', exact: true })
+  await lightPunch.click()
+  await page.keyboard.press('Control')
+  await expect(keyboard.getByRole('button', { name: 'LP Press a key…' }), 'a modifier is not a binding').toBeVisible()
+  await page.keyboard.press('Tab')
+  await expect(lightPunch).toBeVisible()
+  await expect(mediumPunch).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(lightPunch).toBeFocused()
+})
+
+test('cancels rebinding when the player moves to a number field', async ({ page }) => {
+  await page.goto(INPUT_TRAINER_PATHS.settings)
+  const keyboard = page.getByRole('group', { name: KEYBOARD_BINDINGS_LABEL })
+  await keyboard.getByRole('button', { name: 'LP T', exact: true }).click()
+  const delay = page.getByRole('spinbutton', { name: INPUT_DELAY_LABEL })
+  await delay.click()
+  await page.keyboard.press('Backspace')
+  await page.keyboard.press('6')
+  await expect(delay).toHaveValue('6')
+  await expect(keyboard.getByRole('button', { name: 'LP T', exact: true })).toBeVisible()
+})
+
+test('presses each page button once when its key is bound', async ({ page }) => {
+  await page.goto(INPUT_TRAINER_PATHS.settings)
+  const keyboard = page.getByRole('group', { name: KEYBOARD_BINDINGS_LABEL })
+  await keyboard.getByRole('button', { name: `${DRILL_START_LABEL} Enter` }).click()
+  await page.keyboard.press('Space', { delay: DRILL_KEY_HOLD_MS })
+  await expect(keyboard.getByRole('button', { name: `${DRILL_START_LABEL} Space` })).toBeVisible()
+  await keyboard.getByRole('button', { name: 'LP T', exact: true }).click()
+  await page.keyboard.press('Enter')
+  await expect(keyboard.getByRole('button', { name: 'LP Enter', exact: true })).toBeVisible()
+  const arrows = page.getByRole('button', { name: 'Arrows', exact: true })
+  await arrows.focus()
+  await page.keyboard.press('Enter')
+  await expect(arrows).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('lets go of keys whose release macOS hides behind Command', async ({ page }) => {
+  await page.goto(INPUT_TRAINER_PATHS.drill)
+  const controller = page.getByRole('region', { name: LIVE_CONTROLLER_LABEL })
+  await expect(controller).toBeVisible()
+  const held = controller.locator(HELD_BUTTON_SELECTOR)
+  await page.keyboard.down('t')
+  await expect(held).toHaveText('LP')
+  await page.keyboard.down('Meta')
+  await page.keyboard.up('Meta')
+  await expect(held).toHaveCount(0)
+})
+
+test('opens links with values that cannot be used', async ({ page }) => {
+  await page.goto(`${INPUT_TRAINER_PATHS.drill}?side=9&buttons=1&reps=1e3&inputs=236&unknown=1`)
+  await expect(page.getByText('Classic · Player 1 · 2F input delay')).toBeVisible()
+  await expect(page.getByText('1 / 10')).toBeVisible()
+  await expect(page).not.toHaveURL(/unknown|side/)
+  await page.goto(`${INPUT_TRAINER_PATHS.exercises}?side=9`)
+  await expect(page.getByRole('navigation', { name: 'Exercises' })).toBeVisible()
+})
+
+test('starts and restarts a drill without the mouse', async ({ page }) => {
+  await page.goto(INPUT_TRAINER_PATHS.drill)
+  await expect(page.getByRole('button', { name: `${DRILL_START_LABEL} Enter` })).toBeVisible()
+  await page.keyboard.press('Enter')
+  await expect(page.getByText(DRILL_GO_LABEL, { exact: true })).toBeVisible()
+  await page.keyboard.press('t', { delay: DRILL_KEY_HOLD_MS })
+  await expect(page.getByRole('status')).toContainText('You got LP')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('status')).not.toContainText('You got LP')
+
+  await page.goto(INPUT_TRAINER_PATHS.settings)
+  const keyboard = page.getByRole('group', { name: KEYBOARD_BINDINGS_LABEL })
+  await keyboard.getByRole('button', { name: `${DRILL_START_LABEL} Enter` }).click()
+  await page.keyboard.press('1')
+  await expect(keyboard.getByRole('button', { name: `${DRILL_START_LABEL} 1` })).toBeVisible()
+  await page.goto(INPUT_TRAINER_PATHS.drill)
+  await expect(page.getByRole('button', { name: `${DRILL_START_LABEL} 1` })).toBeVisible()
+  await page.keyboard.press('1')
+  await expect(page.getByText(DRILL_GO_LABEL, { exact: true })).toBeVisible()
+})
+
+test('gives a key bound to a move to the drill, not to the focused button', async ({ page }) => {
+  for (const key of ['Space', 'Enter']) {
+    await page.goto(INPUT_TRAINER_PATHS.settings)
+    const keyboard = page.getByRole('group', { name: KEYBOARD_BINDINGS_LABEL })
+    await keyboard.getByRole('button', { name: /^LP / }).click()
+    await page.keyboard.press(key)
+    await expect(keyboard.getByRole('button', { name: `LP ${key}`, exact: true })).toBeVisible()
+    await page.goto(`${INPUT_TRAINER_PATHS.drill}?reps=1`)
+    await startDrill(page)
+    await expect(page.getByRole('button', { name: /^Restart drill/ })).toBeFocused()
+    await page.keyboard.press(key, { delay: DRILL_KEY_HOLD_MS })
+    await expect(page.getByRole('region', { name: ATTEMPT_INSPECTOR_LABEL })).toContainText('You got LP')
+    await expect(page.getByText('Drill complete')).toBeVisible()
+    await page.keyboard.press(key, { delay: DRILL_KEY_HOLD_MS })
+    await page.waitForTimeout(DRILL_RESTART_CHECK_MS)
+    await expect(page.getByText('Drill complete'), 'the drill does not restart').toBeVisible()
+  }
+})
+
+test('binds the buttons of a drawn controller', async ({ page }) => {
+  await page.goto(INPUT_TRAINER_PATHS.settings)
+  for (const layout of CONTROLLER_LAYOUTS) {
+    await selectControllerLayout(page, layout)
+    await expect(page.getByLabel('Bind X', { exact: true })).toHaveText('LP')
+  }
+  await selectControllerLayout(page, CONTROLLER_LAYOUT_BY_ID.leverless)
+  await page.getByLabel('Bind X', { exact: true }).click()
+  await page.locator(BINDING_SELECTORS.openOptions).getByRole('button', { name: 'HP', exact: true }).click()
+  await expect(page.getByLabel('Bind X', { exact: true })).toHaveText('HP')
+  await expect(page.getByLabel('Bind RB', { exact: true }), 'an action has one button').toHaveText('—')
+  await page.reload()
+  await expect(page.getByLabel('Bind X', { exact: true })).toHaveText('HP')
+})
+
+test('plays with a gamepad and remaps one of its buttons', async ({ page }) => {
+  await page.addInitScript(({ buttonCount, axes }) => {
+    const pad = {
+      id: 'Test pad', index: 0, connected: true, axes,
+      buttons: Array.from({ length: buttonCount }, () => ({ pressed: false, touched: false, value: 0 })),
+    }
+    Object.assign(globalThis, { testPad: pad })
+    Object.assign(navigator, { getGamepads: () => [pad, null] })
+  }, { buttonCount: STANDARD_GAMEPAD_BUTTON_COUNT, axes: GAMEPAD_AXES.NEUTRAL })
+  const setPad = (axes: number[], pressed: number[]) => page.evaluate(([nextAxes, indexes]) => {
+    const { testPad } = globalThis as unknown as { testPad: { axes: number[]; buttons: { pressed: boolean }[] } }
+    testPad.axes = nextAxes ?? []
+    for (const [index, button] of testPad.buttons.entries()) button.pressed = indexes?.includes(index) ?? false
+  }, [axes, pressed])
+  await page.goto(INPUT_TRAINER_PATHS.settings)
+  const controller = page.getByRole('region', { name: LIVE_CONTROLLER_LABEL })
+  await expect(controller).toBeVisible()
+
+  await setPad(GAMEPAD_AXES.DOWN_RIGHT, [STANDARD_GAMEPAD_BUTTON.X])
+  await expect(controller.getByRole('img', { name: 'Down-forward', exact: true })).toBeVisible()
+  await expect(controller.locator(HELD_BUTTON_SELECTOR)).toHaveText('LP')
+  await setPad(GAMEPAD_AXES.NEUTRAL, [])
+  await expect(controller.locator(HELD_BUTTON_SELECTOR)).toHaveCount(0)
+
+  await selectControllerLayout(page, CONTROLLER_LAYOUT_BY_ID.gamepad)
+  const setConnected = (connected: boolean) => page.evaluate((isConnected) => {
+    const { testPad, dispatchEvent: dispatch } = globalThis as unknown as { testPad: { connected: boolean }; dispatchEvent: (event: Event) => void }
+    Object.assign(testPad, { connected: isConnected })
+    dispatch.call(globalThis, Object.assign(new Event(isConnected ? 'gamepadconnected' : 'gamepaddisconnected'), { gamepad: testPad }))
+  }, connected)
+  await setConnected(false)
+  await expect(page.getByLabel(ASSIGNED_GAMEPAD_LABEL)).toHaveValue('')
+  await setConnected(true)
+  await expect(page.getByLabel(ASSIGNED_GAMEPAD_LABEL)).toHaveValue('0')
+  await page.getByRole('button', { name: 'Bind by pressing a button' }).click()
+  const gamepad = page.getByRole('group', { name: 'Gamepad bindings' })
+  await gamepad.getByRole('button', { name: 'LP X' }).click()
+  await setPad(GAMEPAD_AXES.NEUTRAL, [STANDARD_GAMEPAD_BUTTON.BACK])
+  await expect(gamepad.getByRole('button', { name: 'LP Back' })).toBeVisible()
+  await expect(page.getByLabel('Bind Back', { exact: true })).toHaveText('LP')
+
+  await page.getByLabel(ASSIGNED_GAMEPAD_LABEL).selectOption('None')
+  await page.getByRole('button', { name: 'Assign by button press' }).click()
+  await waitForPoll(page)
+  await expect(page.getByLabel(ASSIGNED_GAMEPAD_LABEL), 'a held button does not claim').toHaveValue('')
+  await setPad(GAMEPAD_AXES.NEUTRAL, [])
+  await setPad(GAMEPAD_AXES.NEUTRAL, [STANDARD_GAMEPAD_BUTTON.B])
+  await expect(page.getByLabel(ASSIGNED_GAMEPAD_LABEL)).toHaveValue('0')
+
+  await setPad(GAMEPAD_AXES.NEUTRAL, [])
+  const claim = page.getByRole('button', { name: 'Assign by button press' })
+  const claiming = page.getByRole('button', { name: 'Press a button…' })
+  await claim.click()
+  await expect(claiming).toHaveAttribute('aria-pressed', 'true')
+  await claiming.click()
+  await expect(claim, 'a second click cancels').toHaveAttribute('aria-pressed', 'false')
+  await claim.click()
+  await page.keyboard.press('Escape')
+  await expect(claim, 'Esc cancels').toHaveAttribute('aria-pressed', 'false')
+  await claim.click()
+  await setConnected(false)
+  await setConnected(true)
+  await expect(claim, 'a disconnected gamepad ends the claim').toBeVisible()
+
+  await page.getByLabel(ASSIGNED_GAMEPAD_LABEL).selectOption('None')
+  await page.getByRole('link', { name: ALL_EXERCISES_LABEL }).click()
+  await page.getByRole('link', { name: /^quarter circle forward 236P/i }).click()
+  await setPad(GAMEPAD_AXES.DOWN_RIGHT, [])
+  await expect(controller).toBeVisible()
+  await waitForPoll(page)
+  await expect(controller.getByRole('img', { name: 'Down-forward', exact: true }), 'the choice stays in a drill').toHaveCount(0)
+  const shortcut = page.getByRole('button', { name: /^Start drill/ }).locator('kbd')
+  await expect(shortcut).toHaveText('Enter')
+  await setPad(GAMEPAD_AXES.NEUTRAL, [])
+  await page.goto(INPUT_TRAINER_PATHS.drill)
+  await expect(shortcut).toHaveText('Start')
+  await setConnected(false)
+  await expect(shortcut).toHaveText('Enter')
+  await setConnected(true)
+  await expect(shortcut).toHaveText('Start')
+  await setPad(GAMEPAD_AXES.NEUTRAL, [STANDARD_GAMEPAD_BUTTON.START])
+  await expect(page.getByRole('button', { name: /^Restart drill/ }).locator('kbd'), 'Start starts the drill').toHaveText('Start')
+  await setPad(GAMEPAD_AXES.NEUTRAL, [])
+  await expect(page.getByText(DRILL_GO_LABEL, { exact: true })).toBeVisible()
+  await setPad(GAMEPAD_AXES.DOWN, [STANDARD_GAMEPAD_BUTTON.BACK])
+  const keys = page.getByRole('region', { name: 'Keys and buttons' })
+  await expect(keys.getByRole('term')).toHaveText(['Game', 'Back', 'Stick ↓'])
+  await expect(keys).toContainText('less exact')
+})
+
+test('keeps drill options in the link', async ({ page }) => {
+  await page.goto(`${INPUT_TRAINER_PATHS.drill}?reps=10&timeout=3&side=p2&delay=2`)
+  await page.getByRole('link', { name: CUSTOMIZE_DRILL }).click()
+  await expect(page).toHaveURL(/\/qcf-p\/customize\?/)
+  await expect(page.getByRole('button', { name: 'Player 2' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByLabel('Reps', { exact: true })).toHaveValue('10')
+  await expect(page.getByLabel(TIME_LIMIT, { exact: true })).toHaveValue('3')
+  await page.getByLabel('Reps', { exact: true }).fill('3')
+  await expect(page).toHaveURL(/reps=3/)
+  await page.getByLabel(TIME_LIMIT, { exact: true }).fill('4')
+  const firstTryOnly = page.getByRole('checkbox', { name: 'First try only' })
+  await firstTryOnly.check()
+  await expect(page).toHaveURL(/firstTry=true/)
+  await firstTryOnly.uncheck()
+  await expect(page).not.toHaveURL(/firstTry/)
+  await firstTryOnly.check()
+  await page.getByRole('link', { name: BACK_TO_DRILL }).click()
+  await expect(page).toHaveURL(/firstTry=true/)
+  await expect(page).toHaveURL(/\/qcf-p\?.*timeout=4/)
+  await expect(page.getByText('1 / 3')).toBeVisible()
+  await page.goto(`${INPUT_TRAINER_PATHS.exercises}/charge-down-k?timeout=0.5`)
+  await expect(page.getByRole('heading', { name: 'Vertical charge' })).toBeVisible()
+  await expect(page.getByRole('alert')).toContainText('needs at least 46')
+  await page.getByRole('link', { name: CUSTOMIZE_DRILL }).click()
+  await expect(page.getByRole('alert'), 'next to the option that causes it').toContainText('needs at least 46')
+  await page.getByLabel(TIME_LIMIT, { exact: true }).fill('5')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Player 2' }).click()
+  await expect(page).toHaveURL(/side=p2/)
+})
+
+test('chooses which inputs of a drill count', async ({ page }) => {
+  await page.goto(`${INPUT_TRAINER_PATHS.alternativesDrill}/customize`)
+  const inputs = page.getByRole('group', { name: 'Inputs that count' })
+  const any = inputs.getByRole('button', { name: 'Any', exact: true })
+  const written = inputs.getByRole('button', { name: '623', exact: true })
+  await expect(any).toHaveAttribute('aria-pressed', 'true')
+  await written.click()
+  await inputs.getByRole('button', { name: '323', exact: true }).click()
+  await expect(any).toHaveAttribute('aria-pressed', 'false')
+  await expect(page).toHaveURL(/inputs=/)
+  await page.getByRole('link', { name: BACK_TO_DRILL }).click()
+  await expect(page.getByText('Only 623 or 323 counts.')).toBeVisible()
+  await page.goBack()
+  await written.click()
+  await inputs.getByRole('button', { name: '323', exact: true }).click()
+  await expect(any).toHaveAttribute('aria-pressed', 'true')
+  await expect(page).not.toHaveURL(/inputs=/)
+  await page.goto(`${INPUT_TRAINER_PATHS.stagedDrill}/customize`)
+  await expect(page.getByLabel('Reps', { exact: true })).toBeVisible()
+  await expect(inputs, 'a dash has only one form').toHaveCount(0)
+})
+
+test('colors each button in a slash-separated drill input', async ({ page }) => {
+  await page.goto(`${INPUT_TRAINER_PATHS.customize}?reps=1`)
+  const choices = page.getByRole('group', { name: 'Buttons that count' })
+  await choices.getByRole('button', { name: 'LP', exact: true }).click()
+  await choices.getByRole('button', { name: 'HP', exact: true }).click()
+  await page.getByRole('link', { name: BACK_TO_DRILL }).click()
+
+  const prompt = getStages(page).getByRole('img', { name: '236LP/HP', exact: true })
+  await expect(prompt.locator('.compact-input-action, .compact-input-separator')).toHaveText(['LP', '/', 'HP'])
+  await expect(prompt.getByText('LP', { exact: true })).toHaveCSS('background-color', 'rgb(147, 197, 253)')
+  await expect(prompt.getByText('HP', { exact: true })).toHaveCSS('background-color', 'rgb(248, 113, 113)')
+
+  await startDrill(page)
+  await enterFireball(page)
+  const result = page.getByLabel('Result of each part').getByRole('img', { name: '236LP/HP', exact: true })
+  await expect(result.getByText('LP', { exact: true })).toHaveCSS('background-color', 'rgb(147, 197, 253)')
+  await expect(result.getByText('HP', { exact: true })).toHaveCSS('background-color', 'rgb(248, 113, 113)')
+})
+
+test('keeps the linked scheme and uses the selected side in prompts and headers', async ({ page }) => {
+  await page.goto(INPUT_TRAINER_PATHS.settings)
+  await page.getByRole('button', { name: 'Arrows', exact: true }).click()
+  await page.goto(`${INPUT_TRAINER_PATHS.exercises}?scheme=classic`)
+  await page.getByRole('link', { name: /^Quarter circle forward \+ kick/ }).click()
+  await expect(page).toHaveURL(/scheme=classic/)
+  await page.getByRole('link', { name: ALL_EXERCISES_LABEL }).click()
+  await expect(page).toHaveURL(/scheme=classic/)
+  await page.goto(`${INPUT_TRAINER_PATHS.customize}?side=p2`)
+  await expect(page.locator('.trainer-title .message')).toContainText('↓↙← + P')
+  await page.getByRole('group', { name: 'Inputs that count' }).getByRole('button', { name: '↓↙←', exact: true }).click()
+  await page.getByRole('link', { name: BACK_TO_DRILL }).click()
+  await expect(page.locator('.trainer-title .message')).toContainText('Only ↓↙← counts')
+  await expect(getStages(page).getByRole('img', { name: '↓↙← + P', exact: true })).toContainText('P')
+})
+
+test('falls back to valid trainer settings when stored values are malformed', async ({ page }) => {
+  await page.addInitScript((storageKey) => localStorage.setItem(storageKey, JSON.stringify({
+    state: {
+      settings: { sf6: { side: 'old-side', notationProfile: 'retired', controllerLayout: true } },
+      bindings: { 'sf6-classic': { keyboard: null } },
+    },
+    version: 0,
+  })), TRAINER_SETTINGS_STORAGE_KEY)
+  await page.goto(INPUT_TRAINER_PATHS.settings)
+  await expect(page.getByRole('button', { name: 'Numpad', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: 'Player 1', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('group', { name: KEYBOARD_BINDINGS_LABEL }).getByRole('button', { name: 'LP T', exact: true })).toBeVisible()
+})
+
+test('offers the drills of a character', async ({ page }) => {
+  await page.goto(INPUT_TRAINER_PATHS.exercises)
+  const character = page.getByRole('combobox', { name: 'Character' })
+  const options = page.getByRole('option')
+  const exercises = page.getByRole('navigation', { name: 'Exercises' })
+  await expect(character).toHaveValue('General motions')
+  await character.click()
+  await expect(options).toHaveText(['General motions', 'Guile', 'Ryu'])
+  await character.fill('zzz')
+  await expect(page.getByText('No match')).toBeVisible()
+  await character.press('Escape')
+  await expect(character, 'leaves the choice as it was').toHaveValue('General motions')
+  await character.fill('gui')
+  await expect(options).toHaveText(['Guile'])
+  await character.press('Enter')
+  await expect(character).toHaveValue('Guile')
+  await expect(exercises.getByRole('link', { name: /^Sonic Boom/ })).toBeVisible()
+  await character.press('ArrowDown')
+  await character.press('ArrowDown')
+  await character.press('Enter')
+  await expect(character).toHaveValue('Ryu')
+  await expect(exercises.getByRole('link')).toHaveCount(12)
+  await exercises.getByRole('link', { name: /^Shoryuken/ }).click()
+  await expect(page.getByRole('heading', { name: 'Ryu: Shoryuken' })).toBeVisible()
+  await page.getByRole('link', { name: CUSTOMIZE_DRILL }).click()
+  await page.getByRole('group', { name: 'Buttons that count' }).getByRole('button', { name: 'LP', exact: true }).click()
+  await page.getByRole('link', { name: BACK_TO_DRILL }).click()
+  await expect(page.getByText('Only LP counts.')).toBeVisible()
+  await expect(getStages(page).getByRole('img', { name: '623LP', exact: true })).toBeVisible()
+  await page.getByRole('link', { name: ALL_EXERCISES_LABEL }).click()
+  await expect(character, 'the choice is kept').toHaveValue('Ryu')
+  await character.click()
+  await options.filter({ hasText: 'General motions' }).click()
+  await exercises.getByRole('link', { name: /^Horizontal charge/ }).click()
+  await expect(page.getByRole('heading', { name: 'Horizontal charge' })).toBeVisible()
+})
+
+test('chooses the character of a drill on the customize page', async ({ page }) => {
+  await page.goto(`${INPUT_TRAINER_PATHS.stagedDrill}/customize?reps=3`)
+  const character = page.getByRole('combobox', { name: 'Character' })
+  const reps = page.getByLabel('Reps', { exact: true })
+  await expect(character).toHaveValue('Any')
+  await character.click()
+  await expect(page.getByRole('option')).toHaveText(['Any', 'Guile', 'Ryu'])
+  await character.fill('ryu')
+  await character.press('Enter')
+  await expect(page.getByText('Ryu: Forward dash, 66')).toBeVisible()
+  await expect(character).toBeFocused()
+  await expect(character).toHaveValue('Ryu')
+  await expect(reps, 'the other options are kept').toHaveValue('3')
+  await page.getByRole('link', { name: BACK_TO_DRILL }).click()
+  await expect(page.getByRole('heading', { name: 'Ryu: Forward dash' })).toBeVisible()
+  await page.getByRole('link', { name: CUSTOMIZE_DRILL }).click()
+  await character.fill('any')
+  await character.press('Enter')
+  await expect(page.getByText('Forward dash, 66', { exact: true })).toBeVisible()
+  await expect(character).toHaveValue('Any')
+  await page.goto(`${INPUT_TRAINER_PATHS.exercises}/rotation-p/customize`)
+  await expect(reps).toBeVisible()
+  await expect(character, 'no character has a drill with this input yet').toHaveCount(0)
+})
+
+test('applies the settings of a game to its drills', async ({ page }) => {
+  await page.goto(INPUT_TRAINER_PATHS.settings)
+  await page.getByRole('button', { name: 'Arrows' }).click()
+  await page.getByRole('button', { name: 'Player 2' }).click()
+  await page.getByLabel(INPUT_DELAY_LABEL, { exact: true }).fill('0')
+  await page.getByRole('link', { name: ALL_EXERCISES_LABEL }).click()
+  await page.getByRole('link', { name: /^quarter circle forward ↓↙← \+ P/i }).click()
+  await expect(getStages(page).getByRole('img', { name: '↓↙← + P', exact: true }), 'arrows show the screen of Player 2').toHaveText('↓↙←P')
+  await page.getByRole('link', { name: CUSTOMIZE_DRILL }).click()
+  await expect(page.getByRole('button', { name: 'Player 2' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByLabel(INPUT_DELAY_LABEL, { exact: true })).toHaveValue('0')
+})
+
+test('draws whole motions as icons', async ({ page }) => {
+  await page.goto(INPUT_TRAINER_PATHS.settings)
+  await page.getByRole('button', { name: 'Motion icons' }).click()
+  await page.getByRole('link', { name: ALL_EXERCISES_LABEL }).click()
+  const getIcons = (name: RegExp) => page.getByRole('link', { name }).locator('.motion-icon')
+  await expect(getIcons(/^double quarter circle ↓/i)).toHaveCount(2)
+  await expect(getIcons(/^forward dash/i)).toHaveAttribute('data-shape', 'double-forward')
+  await page.getByRole('link', { name: /^quarter circle forward ↓↘→ \+ P/i }).click()
+  const icon = getStages(page).locator('.motion-icon')
+  await expect(icon).toHaveAttribute('data-shape', 'quarter-circle')
+  await expect(icon).toHaveAttribute('data-points-left', 'false')
+  await page.goto(`${INPUT_TRAINER_PATHS.drill}?side=p2`)
+  await expect(icon).toHaveAttribute('data-points-left', 'true')
+})
+
+test('mirrors Player 2 prompts even with an old facing-right preference', async ({ page }) => {
+  await page.addInitScript((storageKey) => localStorage.setItem(storageKey, JSON.stringify({
+    state: { settings: { sf6: { side: 'p2', notationProfile: 'motions', playerTwoPrompts: 'facing-right' } } },
+    version: 0,
+  })), TRAINER_SETTINGS_STORAGE_KEY)
+  await page.goto(INPUT_TRAINER_PATHS.settings)
+  await expect(page.getByRole('button', { name: 'Motion icons' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: 'Always face right' })).toHaveCount(0)
+  await page.getByRole('link', { name: ALL_EXERCISES_LABEL }).click()
+  await page.getByRole('link', { name: /^quarter circle forward ↓↙← \+ P/i }).click()
+  await expect(getStages(page).getByRole('img', { name: '↓↙← + P', exact: true }).locator('.motion-icon')).toHaveAttribute('data-points-left', 'true')
+})
+
+test('hides and shows the drill views', async ({ page }) => {
+  await page.goto(INPUT_TRAINER_PATHS.drill)
+  const history = page.getByRole('region', { name: 'Recent inputs' })
+  await expect(history).toBeVisible()
+  await page.getByRole('link', { name: CUSTOMIZE_DRILL }).click()
+  await page.getByRole('button', { name: 'Input history' }).click()
+  await page.getByRole('link', { name: BACK_TO_DRILL }).click()
+  await expect(page.getByRole('region', { name: LIVE_CONTROLLER_LABEL })).toBeVisible()
+  await expect(history).toBeHidden()
+  await page.reload()
+  await expect(page.getByRole('region', { name: LIVE_CONTROLLER_LABEL })).toBeVisible()
+  await expect(history).toBeHidden()
+  await page.getByRole('link', { name: CUSTOMIZE_DRILL }).click()
+  await page.getByRole('button', { name: 'Input history' }).click()
+  await page.getByRole('link', { name: BACK_TO_DRILL }).click()
+  await expect(history).toBeVisible()
+})
+
+test('draws a trail through the gate and removes it', async ({ page }) => {
+  await page.goto(INPUT_TRAINER_PATHS.settings)
+  await page.getByRole('button', { name: 'Gated stick', exact: true }).click()
+  const trails = page.getByRole('region', { name: LIVE_CONTROLLER_LABEL }).locator('.live-gate-trail')
+  await expect(trails).toHaveCount(0)
+  await page.keyboard.down('s')
+  await expect(trails).toHaveCount(1)
+  await page.keyboard.up('s')
+  await expect(trails).toHaveCount(2)
+  await expect(trails).toHaveCount(0)
+})
+
+test('sets the times of a drill and resets them', async ({ page }) => {
+  await page.goto(INPUT_TRAINER_PATHS.customize)
+  const timeLimit = page.getByLabel(TIME_LIMIT, { exact: true })
+  const resetTimeLimit = page.getByRole('button', { name: `Reset ${TIME_LIMIT}` })
+  await expect(timeLimit).toHaveValue('5')
+  await expect(resetTimeLimit).toBeHidden()
+  await timeLimit.fill('8')
+  await resetTimeLimit.click()
+  await expect(timeLimit).toHaveValue('5')
+  await expect(page).not.toHaveURL(/timeout=/)
+  await timeLimit.fill('0.5')
+  await page.getByLabel('Time between attempts (seconds)', { exact: true }).fill('0.8')
+  await page.getByLabel('Reps', { exact: true }).fill('2')
+  await page.getByRole('link', { name: BACK_TO_DRILL }).click()
+  await expect(page.getByRole('button', { name: `${DRILL_START_LABEL} Enter` })).toBeVisible()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('region', { name: DRILL_SUMMARY_LABEL })).toContainText('0 of 2', { timeout: TWO_ATTEMPT_TIMEOUT_MS })
+})
+
+test('keeps completed attempts after stopping a drill early', async ({ page }) => {
+  await page.goto(`${INPUT_TRAINER_PATHS.drill}?reps=5`)
+  await startDrill(page)
+  await enterFireball(page)
+  await expect(page.getByRole('button', { name: 'Attempt 1: success' })).toBeVisible()
+  await expect(page.getByText(DRILL_GO_LABEL, { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Stop', exact: true }).click()
+  await expect(page.getByText('Drill stopped')).toBeVisible()
+  await expect(page.getByRole('region', { name: DRILL_SUMMARY_LABEL })).toContainText('1 of 1')
+  await expect(page.getByRole('button', { name: 'Attempt 1: success' })).toBeVisible()
+  await expect(page.getByRole('status')).toContainText('1 of 1 successful')
+  await expect(page.getByRole('status')).toContainText(/(Perfect|Near-perfect|Good|Fair)/)
+})
+
+test('measures a button that is let go after the drill was stopped', async ({ page }) => {
+  await page.goto(`${INPUT_TRAINER_PATHS.drill}?reps=5`)
+  await startDrill(page)
+  await page.keyboard.down('t')
+  await expect(page.getByRole('button', { name: 'Attempt 1: failed' })).toBeVisible()
+  await page.getByRole('button', { name: 'Stop', exact: true }).click()
+  await expect(page.getByText('Drill stopped')).toBeVisible()
+  await page.keyboard.up('t')
+  const summary = page.getByRole('region', { name: DRILL_SUMMARY_LABEL })
+  await summary.getByRole('button', { name: 'Timing and press statistics' }).click()
+  await expect(summary.getByRole('row', { name: /^LP T 1 \d+ ms/ })).toBeVisible()
+  await expect(page.getByText('Drill stopped')).toBeVisible()
+})
+
+test('follows new attempts again after selecting the newest one', async ({ page }) => {
+  await page.goto(`${INPUT_TRAINER_PATHS.drill}?reps=4&pause=1`)
+  await startDrill(page)
+  const inspector = page.getByRole('region', { name: ATTEMPT_INSPECTOR_LABEL })
+  const go = page.getByText(DRILL_GO_LABEL, { exact: true })
+  const attempt = (number: number) => inspector.getByRole('button', { name: `Attempt ${number}: failed` })
+  const miss = () => page.keyboard.press('t', { delay: DRILL_KEY_HOLD_MS })
+
+  await miss()
+  await expect(attempt(1)).toHaveAttribute('aria-pressed', 'true')
+  await expect(go).toBeVisible()
+  await miss()
+  await expect(attempt(2)).toHaveAttribute('aria-pressed', 'true')
+  await attempt(1).click()
+  await expect(go).toBeVisible()
+  await miss()
+  await expect(attempt(3)).toBeVisible()
+  await expect(attempt(1)).toHaveAttribute('aria-pressed', 'true')
+  await attempt(3).click()
+  await expect(go).toBeVisible()
+  await miss()
+  await expect(attempt(4)).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('returns from trainer settings to the same configured drill', async ({ page }) => {
+  await page.goto(`${INPUT_TRAINER_PATHS.drill}?reps=7&side=p2&scheme=classic&delay=5`)
+  await page.getByRole('link', { name: 'Trainer settings' }).click()
+  await expect(page.getByLabel('Gamepad labels')).toBeHidden()
+  await page.getByRole('button', { name: 'Arrows' }).click()
+  await page.reload()
+  await page.getByRole('link', { name: BACK_TO_DRILL }).click()
+  await expect(page.getByText('Classic · Player 2 · 5F input delay')).toBeVisible()
+  await expect(page.getByText('1 / 7')).toBeVisible()
+  await expect(getStages(page).getByRole('img', { name: '↓↙← + P', exact: true })).toBeVisible()
+})
+
+test('returns from trainer settings to the options of the drill', async ({ page }) => {
+  await page.goto(`${INPUT_TRAINER_PATHS.customize}?reps=7&side=p2&delay=5`)
+  await page.getByRole('link', { name: 'Trainer settings' }).click()
+  await page.getByRole('button', { name: 'Player 1', exact: true }).click()
+  await page.getByRole('spinbutton', { name: INPUT_DELAY_LABEL }).fill('4')
+  await page.getByRole('link', { name: 'Back to drill options' }).click()
+  await expect(page.getByRole('spinbutton', { name: 'Reps' })).toHaveValue('7')
+  await page.getByRole('link', { name: BACK_TO_DRILL }).click()
+  await expect(page.getByText('Player 1 · 4F input delay'), 'the changed settings replace those of the link').toBeVisible()
+})
+
+test('ignores a drill to return to that does not exist', async ({ page }) => {
+  await page.goto(`${INPUT_TRAINER_PATHS.settings}?returnDrill=settings`)
+  await page.getByRole('link', { name: ALL_EXERCISES_LABEL }).click()
+  await expect(page.getByRole('heading', { name: 'Choose an exercise' })).toBeVisible()
+})
+
+test('keeps the caret while a number is typed', async ({ page }) => {
+  await page.goto(`${INPUT_TRAINER_PATHS.customize}?reps=5`)
+  const reps = page.getByRole('spinbutton', { name: 'Reps' })
+  await reps.focus()
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.type('12')
+  await expect(reps).toHaveValue('125')
+  await page.getByRole('button', { name: 'Reset Reps' }).click()
+  await expect(reps).toBeFocused()
+})
+
+test('shows the link when it cannot be copied', async ({ page }) => {
+  await page.goto(INPUT_TRAINER_PATHS.customize)
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error('blocked')) } }))
+  await page.getByRole('button', { name: 'Copy shareable link' }).click()
+  await expect(page.getByRole('status')).toHaveText('Select the link to copy it.')
+  const link = page.getByRole('textbox', { name: 'Shareable drill link' })
+  await expect(link).toHaveValue(new RegExp(INPUT_TRAINER_PATHS.drill))
+  await link.focus()
+  expect(await page.evaluate(() => String((globalThis as unknown as { getSelection: () => unknown }).getSelection())), 'ready to copy').toBe(await link.inputValue())
+})
+
+test('copies the configured drill as a shareable link', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.goto(`${INPUT_TRAINER_PATHS.customize}?reps=7&side=p2`)
+  await page.getByRole('button', { name: 'Copy shareable link' }).click()
+  await expect(page.getByRole('status')).toHaveText('Copied')
+  await expect(page.getByRole('status')).toBeEmpty()
+  const shareUrl = new URL(await page.evaluate(() => {
+    const { clipboard } = navigator as unknown as { clipboard: { readText: () => Promise<string> } }
+    return clipboard.readText()
+  }))
+  expect(shareUrl.pathname).toBe(INPUT_TRAINER_PATHS.drill)
+  expect(Object.fromEntries(shareUrl.searchParams)).toMatchObject({
+    reps: '7', side: 'p2', scheme: 'classic', delay: '2', timeout: '5',
+  })
+})

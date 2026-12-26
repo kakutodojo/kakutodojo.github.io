@@ -257,6 +257,8 @@ describe('an input exercise without an analyzer', () => {
     expect(setup({ goal: { move, earlyInputs: EARLY_INPUTS.ALLOW } })).not.toThrow()
     expect(setup({ goal: { move, input: move } })).toThrow('needs an input analyzer')
     expect(setup({ goal: { move, minGrade: 'perfect' } })).toThrow('needs an input analyzer')
+    expect(setup({ goal: { move, excludedInputs: [move] } })).toThrow('needs an input analyzer')
+    expect(setup({ goal: { move, excludedInputs: [] } })).not.toThrow()
     expect(setup({ goal: { move, earlyInputs: EARLY_INPUTS.FAIL } })).toThrow('needs an input analyzer')
   })
 

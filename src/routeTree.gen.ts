@@ -10,21 +10,43 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as InputRouteImport } from './routes/input'
 import { Route as TrainingRouteImport } from './routes/training'
+import { Route as InputIndexRouteImport } from './routes/input/index'
+import { Route as InputGameIdRouteImport } from './routes/input/$gameId'
 import { Route as TrainingIndexRouteImport } from './routes/training/index'
 import { Route as TrainingGameIdRouteImport } from './routes/training/$gameId'
+import { Route as InputGameIdIndexRouteImport } from './routes/input/$gameId/index'
+import { Route as InputGameIdExerciseIdRouteImport } from './routes/input/$gameId/$exerciseId'
+import { Route as InputGameIdSettingsRouteImport } from './routes/input/$gameId/settings'
 import { Route as TrainingGameIdIndexRouteImport } from './routes/training/$gameId/index'
 import { Route as TrainingGameIdSettingsRouteImport } from './routes/training/$gameId/settings'
+import { Route as InputGameIdExerciseIdCustomizeRouteImport } from './routes/input/$gameId/$exerciseId_.customize'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const InputRoute = InputRouteImport.update({
+  id: '/input',
+  path: '/input',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TrainingRoute = TrainingRouteImport.update({
   id: '/training',
   path: '/training',
   getParentRoute: () => rootRouteImport,
+} as any)
+const InputIndexRoute = InputIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => InputRoute,
+} as any)
+const InputGameIdRoute = InputGameIdRouteImport.update({
+  id: '/$gameId',
+  path: '/$gameId',
+  getParentRoute: () => InputRoute,
 } as any)
 const TrainingIndexRoute = TrainingIndexRouteImport.update({
   id: '/',
@@ -36,6 +58,21 @@ const TrainingGameIdRoute = TrainingGameIdRouteImport.update({
   path: '/$gameId',
   getParentRoute: () => TrainingRoute,
 } as any)
+const InputGameIdIndexRoute = InputGameIdIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => InputGameIdRoute,
+} as any)
+const InputGameIdExerciseIdRoute = InputGameIdExerciseIdRouteImport.update({
+  id: '/$exerciseId',
+  path: '/$exerciseId',
+  getParentRoute: () => InputGameIdRoute,
+} as any)
+const InputGameIdSettingsRoute = InputGameIdSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => InputGameIdRoute,
+} as any)
 const TrainingGameIdIndexRoute = TrainingGameIdIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -46,53 +83,102 @@ const TrainingGameIdSettingsRoute = TrainingGameIdSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => TrainingGameIdRoute,
 } as any)
+const InputGameIdExerciseIdCustomizeRoute =
+  InputGameIdExerciseIdCustomizeRouteImport.update({
+    id: '/$exerciseId_/customize',
+    path: '/$exerciseId/customize',
+    getParentRoute: () => InputGameIdRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/input': typeof InputRouteWithChildren
   '/training': typeof TrainingRouteWithChildren
+  '/input/$gameId': typeof InputGameIdRouteWithChildren
   '/training/$gameId': typeof TrainingGameIdRouteWithChildren
+  '/input/': typeof InputIndexRoute
   '/training/': typeof TrainingIndexRoute
+  '/input/$gameId/$exerciseId': typeof InputGameIdExerciseIdRoute
+  '/input/$gameId/settings': typeof InputGameIdSettingsRoute
   '/training/$gameId/settings': typeof TrainingGameIdSettingsRoute
+  '/input/$gameId/': typeof InputGameIdIndexRoute
   '/training/$gameId/': typeof TrainingGameIdIndexRoute
+  '/input/$gameId/$exerciseId/customize': typeof InputGameIdExerciseIdCustomizeRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/input': typeof InputIndexRoute
   '/training': typeof TrainingIndexRoute
+  '/input/$gameId/$exerciseId': typeof InputGameIdExerciseIdRoute
+  '/input/$gameId/settings': typeof InputGameIdSettingsRoute
   '/training/$gameId/settings': typeof TrainingGameIdSettingsRoute
+  '/input/$gameId': typeof InputGameIdIndexRoute
   '/training/$gameId': typeof TrainingGameIdIndexRoute
+  '/input/$gameId/$exerciseId/customize': typeof InputGameIdExerciseIdCustomizeRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/input': typeof InputRouteWithChildren
   '/training': typeof TrainingRouteWithChildren
+  '/input/$gameId': typeof InputGameIdRouteWithChildren
   '/training/$gameId': typeof TrainingGameIdRouteWithChildren
+  '/input/': typeof InputIndexRoute
   '/training/': typeof TrainingIndexRoute
+  '/input/$gameId/$exerciseId': typeof InputGameIdExerciseIdRoute
+  '/input/$gameId/settings': typeof InputGameIdSettingsRoute
   '/training/$gameId/settings': typeof TrainingGameIdSettingsRoute
+  '/input/$gameId/': typeof InputGameIdIndexRoute
   '/training/$gameId/': typeof TrainingGameIdIndexRoute
+  '/input/$gameId/$exerciseId_/customize': typeof InputGameIdExerciseIdCustomizeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/input'
     | '/training'
+    | '/input/$gameId'
     | '/training/$gameId'
+    | '/input/'
     | '/training/'
+    | '/input/$gameId/$exerciseId'
+    | '/input/$gameId/settings'
     | '/training/$gameId/settings'
+    | '/input/$gameId/'
     | '/training/$gameId/'
+    | '/input/$gameId/$exerciseId/customize'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/training' | '/training/$gameId/settings' | '/training/$gameId'
+  to:
+    | '/'
+    | '/input'
+    | '/training'
+    | '/input/$gameId/$exerciseId'
+    | '/input/$gameId/settings'
+    | '/training/$gameId/settings'
+    | '/input/$gameId'
+    | '/training/$gameId'
+    | '/input/$gameId/$exerciseId/customize'
   id:
     | '__root__'
     | '/'
+    | '/input'
     | '/training'
+    | '/input/$gameId'
     | '/training/$gameId'
+    | '/input/'
     | '/training/'
+    | '/input/$gameId/$exerciseId'
+    | '/input/$gameId/settings'
     | '/training/$gameId/settings'
+    | '/input/$gameId/'
     | '/training/$gameId/'
+    | '/input/$gameId/$exerciseId_/customize'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  InputRoute: typeof InputRouteWithChildren
   TrainingRoute: typeof TrainingRouteWithChildren
 }
 
@@ -105,12 +191,33 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/input': {
+      id: '/input'
+      path: '/input'
+      fullPath: '/input'
+      preLoaderRoute: typeof InputRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/training': {
       id: '/training'
       path: '/training'
       fullPath: '/training'
       preLoaderRoute: typeof TrainingRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/input/': {
+      id: '/input/'
+      path: '/'
+      fullPath: '/input/'
+      preLoaderRoute: typeof InputIndexRouteImport
+      parentRoute: typeof InputRoute
+    }
+    '/input/$gameId': {
+      id: '/input/$gameId'
+      path: '/$gameId'
+      fullPath: '/input/$gameId'
+      preLoaderRoute: typeof InputGameIdRouteImport
+      parentRoute: typeof InputRoute
     }
     '/training/': {
       id: '/training/'
@@ -126,6 +233,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TrainingGameIdRouteImport
       parentRoute: typeof TrainingRoute
     }
+    '/input/$gameId/': {
+      id: '/input/$gameId/'
+      path: '/'
+      fullPath: '/input/$gameId/'
+      preLoaderRoute: typeof InputGameIdIndexRouteImport
+      parentRoute: typeof InputGameIdRoute
+    }
+    '/input/$gameId/$exerciseId': {
+      id: '/input/$gameId/$exerciseId'
+      path: '/$exerciseId'
+      fullPath: '/input/$gameId/$exerciseId'
+      preLoaderRoute: typeof InputGameIdExerciseIdRouteImport
+      parentRoute: typeof InputGameIdRoute
+    }
+    '/input/$gameId/settings': {
+      id: '/input/$gameId/settings'
+      path: '/settings'
+      fullPath: '/input/$gameId/settings'
+      preLoaderRoute: typeof InputGameIdSettingsRouteImport
+      parentRoute: typeof InputGameIdRoute
+    }
     '/training/$gameId/': {
       id: '/training/$gameId/'
       path: '/'
@@ -140,8 +268,45 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TrainingGameIdSettingsRouteImport
       parentRoute: typeof TrainingGameIdRoute
     }
+    '/input/$gameId/$exerciseId_/customize': {
+      id: '/input/$gameId/$exerciseId_/customize'
+      path: '/$exerciseId/customize'
+      fullPath: '/input/$gameId/$exerciseId/customize'
+      preLoaderRoute: typeof InputGameIdExerciseIdCustomizeRouteImport
+      parentRoute: typeof InputGameIdRoute
+    }
   }
 }
+
+interface InputGameIdRouteChildren {
+  InputGameIdExerciseIdRoute: typeof InputGameIdExerciseIdRoute
+  InputGameIdSettingsRoute: typeof InputGameIdSettingsRoute
+  InputGameIdIndexRoute: typeof InputGameIdIndexRoute
+  InputGameIdExerciseIdCustomizeRoute: typeof InputGameIdExerciseIdCustomizeRoute
+}
+
+const InputGameIdRouteChildren: InputGameIdRouteChildren = {
+  InputGameIdExerciseIdRoute: InputGameIdExerciseIdRoute,
+  InputGameIdSettingsRoute: InputGameIdSettingsRoute,
+  InputGameIdIndexRoute: InputGameIdIndexRoute,
+  InputGameIdExerciseIdCustomizeRoute: InputGameIdExerciseIdCustomizeRoute,
+}
+
+const InputGameIdRouteWithChildren = InputGameIdRoute._addFileChildren(
+  InputGameIdRouteChildren,
+)
+
+interface InputRouteChildren {
+  InputGameIdRoute: typeof InputGameIdRouteWithChildren
+  InputIndexRoute: typeof InputIndexRoute
+}
+
+const InputRouteChildren: InputRouteChildren = {
+  InputGameIdRoute: InputGameIdRouteWithChildren,
+  InputIndexRoute: InputIndexRoute,
+}
+
+const InputRouteWithChildren = InputRoute._addFileChildren(InputRouteChildren)
 
 interface TrainingGameIdRouteChildren {
   TrainingGameIdSettingsRoute: typeof TrainingGameIdSettingsRoute
@@ -173,6 +338,7 @@ const TrainingRouteWithChildren = TrainingRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  InputRoute: InputRouteWithChildren,
   TrainingRoute: TrainingRouteWithChildren,
 }
 export const routeTree = rootRouteImport

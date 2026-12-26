@@ -5,7 +5,7 @@ import type { InputMoment } from './input-real-time'
 const FRESH_DIRECTION_BREAK_FRAMES = 1
 const REPEATED_TAP_FRAMES = FRESH_DIRECTION_BREAK_FRAMES + 1
 
-const INPUT_PART = {
+export const INPUT_PART = {
   DIRECTION: 'direction',
   BUTTON: 'button',
   CHORD: 'chord',

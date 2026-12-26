@@ -4,6 +4,136 @@ state: enabled
 name: Street Fighter 6
 shortName: SF6
 description: Build an Eddienput sequence for SF6.
+notationProfile: numpad
+inputDelayFrames: 2
+inputReader:
+  simultaneousButtonWindow: 1
+  earlyButtonFrames: 0
+  lateButtonFrames: 9
+  directionStepGapFrames: 11
+  skippedDiagonals: false
+# Each step lists its accepted directions, with the written direction first.
+inputMotions:
+  "236":
+    priority: 1
+    choices: ["236", "4136"]
+    forms:
+      - { steps: "2 3 6" }
+      # On a character drill, match the buttons of their 623 moves.
+      - { steps: "4 2 3 6", sameButtonsAs: "623", stepGapFrames: 12, priority: 2, direct: true }
+      # Most 623 moves use punches, so general drills use those.
+      - { steps: "4 1 3 6", sameButtonsAs: "623", buttons: [P, PP], stepGapFrames: 12, priority: 2, direct: true }
+      - { steps: "4 1 2 3 6", sameButtonsAs: "623", stepGapFrames: 12, priority: 2, direct: true }
+  "214": { priority: 1 }
+  "623":
+    priority: 2
+    choices: ["623", "323", "626", "636", "326", "616", "316", "613", "313"]
+    stepGapFrames: 7
+    lateButtonFrames: 7
+    forms:
+      - { steps: "639 213 36" }
+  "63214":
+    priority: 2
+    choices: ["63214", "3214", "6214", "6314", "6324"]
+    stepGapFrames: 12
+    forms:
+      - { steps: "6 3 2 1 4" }
+      - { steps: "3 2 1 4" }
+      - { steps: "6 2 1 4" }
+      - { steps: "6 3 1 4" }
+      - { steps: "6 3 2 4" }
+  "6248":
+    priority: 4
+    choices: ["6248", "4268", "2486", "2684"]
+    lateButtonFrames: 20
+    rotation: { maxFrames: 20, directionSets: &turnDirections ["2 4 6 789", "1 3 7 9"] }
+  "62486248":
+    priority: 8
+    choices: ["62486248", "42684268", "6248624", "4268426"]
+    lateButtonFrames: 23
+    rotation: { rotations: 2, lastTurnDirections: 3, maxFrames: 23, directionSets: *turnDirections }
+  "236236":
+    priority: 8
+    choices: ["236236", "26236", "23626"]
+    lateButtonFrames: 9
+    forms:
+      - { steps: "2 3 6 2 3 6", stepGapFrames: [9, 9, 12, 9, 9] }
+      - { steps: "2 6 2 3 6", stepGapFrames: [10, 12, 9, 9] }
+      - { steps: "2 3 6 2 6", stepGapFrames: [9, 9, 12, 10] }
+  "214214":
+    priority: 8
+    choices: ["214214", "24214", "21424"]
+    lateButtonFrames: 9
+    forms:
+      - { steps: "2 1 4 2 1 4", stepGapFrames: [9, 9, 12, 9, 9] }
+      - { steps: "2 4 2 1 4", stepGapFrames: [10, 12, 9, 9] }
+      - { steps: "2 1 4 2 4", stepGapFrames: [9, 9, 12, 10] }
+  "22": { priority: 1, stepGapFrames: 20, lateButtonFrames: 10, doubleTapFrames: 10 }
+  "[4]6": { stepGapFrames: 10, chargeToButtonFrames: 10, choices: ["[4]6", "[1]6", "[7]6"] }
+  "[2]8":
+    choices: ["[2]8", "[1]8", "[3]8", "[2]7", "[1]7", "[3]7", "[2]9", "[1]9", "[3]9"]
+    stepGapFrames: 12
+    chargeToButtonFrames: 12
+    lateButtonFrames: 4
+    forms:
+      - { steps: "2 879" }
+  "[4]646": { priority: 8 }
+  "66": { priority: 5, doubleTapFrames: 8 }
+  "44": { priority: 5, doubleTapFrames: 8 }
+inputMoves:
+  - { input: 236236P }
+  - { input: 236236K }
+  - { input: 214214P }
+  - { input: 214214K }
+  - { input: 62486248P }
+  - { input: 6248P }
+  - { input: 623P }
+  - { input: 623K }
+  - { input: 236P }
+  - { input: 236K }
+  - { input: 214P }
+  - { input: 214K }
+  - { input: "[4]6P", chargeDurations: 45 }
+  - { input: "[2]8K", chargeDurations: 45 }
+  - { input: 22P }
+  - { input: 22K }
+  - { input: 236PP, priority: 9 }
+  - { input: 236KK, priority: 9 }
+  - { input: 623PP, priority: 10 }
+  - { input: 623KK, priority: 10 }
+  - { input: 6248PP, priority: 12 }
+  - { input: 214PP, priority: 9 }
+  - { input: 214KK, priority: 9 }
+  - { input: 63214PP, priority: 9 }
+  - { input: 63214KK, priority: 9 }
+  - { input: 22PP, priority: 9 }
+  - { input: 22KK, priority: 9 }
+  - { input: "[4]6PP", priority: 9, chargeDurations: 45 }
+  - { input: "[2]8KK", priority: 9, chargeDurations: 45 }
+  - { input: HP+HK, priority: 7, isShared: true }
+  - { input: LP+LK, priority: 6, isShared: true }
+  - { input: MP+MK, priority: 5, isShared: true }
+  - { input: 66MP+MK, isShared: true, cancelledMove: &driveRushParry { name: Parry, minFrames: 3, activeFrames: 12, maxFrames: 30 } }
+  - { input: "66", isShared: true }
+  - { input: "44", isShared: true }
+inputExercises:
+  - { id: qcf-p, name: Quarter circle forward, input: 236P, description: The fireball motion with any punch. }
+  - { id: qcb-p, name: Quarter circle back, input: 214P, description: Down to back with any punch. }
+  - { id: qcf-k, name: Quarter circle forward + kick, input: 236K, description: The fireball motion with any kick. }
+  - { id: qcb-k, name: Quarter circle back + kick, input: 214K, description: Down to back with any kick. }
+  - { id: dp-p, name: Dragon punch, input: 623P, description: Any form that the game accepts. }
+  - { id: qcf-pp, name: OD quarter circle forward, input: 236PP, description: The fireball motion with any two punches. }
+  - { id: hcb-p, name: Half circle back, input: 63214P, description: Forward to back through down with any punch. }
+  - { id: charge-back-p, name: Horizontal charge, input: "[4]6P", chargeDurations: 45, reps: 5, description: "Hold any back direction, then press forward and punch." }
+  - { id: charge-down-k, name: Vertical charge, input: "[2]8K", chargeDurations: 45, reps: 5, description: "Hold any down direction, then press any up direction and kick." }
+  - { id: double-qcf-p, name: Double quarter circle, input: 236236P, reps: 5, description: The super motion with any punch. }
+  - { id: double-qcb-p, name: Double quarter circle back, input: 214214P, reps: 5, description: The super motion to the back with any punch. }
+  - { id: down-down-p, name: "Down, down", input: 22P, description: "Tap down twice, with neutral before each tap, then punch." }
+  - { id: rotation-p, name: Full circle, input: 6248P, rotation: true, reps: 5, description: "Press all four directions in any order, then punch." }
+  - { id: double-rotation-p, name: Double full circle, input: 62486248P, rotation: true, reps: 5, description: "Make two full circles in any order, then punch. You can leave out the last direction." }
+  - { id: dash, name: Forward dash, input: "66", description: "Tap forward twice, with neutral in between." }
+  - { id: back-dash, name: Back dash, input: "44", description: "Tap back twice, with neutral in between." }
+  - { id: drive-rush, name: Drive Rush, input: 66MP+MK, cancelledMove: *driveRushParry, description: Parry and dash out of it as early as possible. }
 inputSchemes:
   - id: classic
     name: Classic
@@ -53,6 +183,16 @@ inputSchemes:
       - LK
       - MK
       - HK
+    buttonAliases:
+      P: [LP, MP, HP]
+      K: [LK, MK, HK]
+    buttonPriority:
+      - [HK]
+      - [HP]
+      - [MK]
+      - [MP]
+      - [LK]
+      - [LP]
     defaultBindings:
       default:
         BtnX: LP

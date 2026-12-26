@@ -13,3 +13,5 @@ export const SEQUENCE_CHECK = {
 } as const
 
 export const DISALLOWED_INPUT_COUNTS = { actual: 1, allowed: 0 } as const
+
+export type SequenceCheck = typeof SEQUENCE_CHECK[keyof typeof SEQUENCE_CHECK]

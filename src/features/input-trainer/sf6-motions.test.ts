@@ -1,0 +1,255 @@
+import { describe, expect, it } from 'vitest'
+import { parse } from 'yaml'
+import source from '../../../data/games/sf6/game.yaml?raw'
+import { createFrameInputSource, parseFrames } from '@/engine/implementations/2d/sequence/test-harness'
+import type { Game } from '@/features/training/types'
+import { getInputChoices } from '@/lib/chosen-inputs'
+import { createCommandNotation } from '@/lib/notation-format'
+import { NOTATION_PROFILES } from '@/lib/notation-profiles'
+import { getAttemptFeedback } from './drill-feedback'
+import { DRILL_SIDES, resolveDrillOptions } from './drill-options'
+import { createDrill } from './drill-session'
+import { resolveTrainerSettings } from './trainer-settings'
+
+const SF6 = parse(source) as Game
+const SCHEME = SF6.inputSchemes!.find(({ id }) => id === 'classic')!
+const NOTATION = createCommandNotation(NOTATION_PROFILES.numpad, SCHEME)
+const SUCCESS = 'success'
+
+function play(exerciseId: string, frames: string, side: keyof typeof DRILL_SIDES = 'p1', inputs?: string[]) {
+  const exercise = SF6.inputExercises!.find(({ id }) => id === exerciseId)!
+  const options = resolveDrillOptions({ reps: 1, side, delay: 0, inputs }, resolveTrainerSettings(undefined, {}), {})
+  const drill = createDrill({ exercise, scheme: SCHEME, game: SF6, options })
+  const session = drill.createSession()
+  const toInput = createFrameInputSource()
+  for (const frame of parseFrames(`5*60 ${frames} 5*301`)) session.step(toInput(frame, DRILL_SIDES[side].facing))
+  const { result } = session.getSnapshot().attempts[0]!
+  const { title, details } = getAttemptFeedback(result, { drill, notation: NOTATION })
+  return { move: result.success ? SUCCESS : title.replace('You got ', ''), details }
+}
+
+function enter(exerciseId: string, digits: string, button = 'LP', side?: keyof typeof DRILL_SIDES) {
+  const steps = [...digits]
+  const last = steps.pop()!
+  return play(exerciseId, [...steps.map((digit) => `${digit}*2`), `${last}+${button}`].join(' '), side).move
+}
+
+describe('SF6 motions', () => {
+  const FORMS: Record<string, { valid: string[]; invalid: string[] }> = {
+    'qcf-p': { valid: ['236', '4136', '4236', '41236', '21356'], invalid: ['26', '136', '426', '4126'] },
+    'qcb-p': { valid: ['214', '63214'], invalid: ['24', '314'] },
+    'dp-p': {
+      valid: ['623', '323', '626', '636', '616', '326', '313', '316', '923', '936', '916', '6236'],
+      invalid: ['236', '629', '63', '263'],
+    },
+    'hcb-p': { valid: ['63214', '6324', '3214', '6214', '6314'], invalid: ['624', '324', '314'] },
+    'double-qcf-p': { valid: ['236236', '23626', '26236'], invalid: ['2626', '236'] },
+    'double-qcb-p': { valid: ['214214', '21424', '24214'], invalid: ['2424', '214'] },
+    'rotation-p': { valid: ['6248', '4268', '2468', '4628', '8642', '6247', '1397', '1937', '3197', '6294', '7264', '63214789'], invalid: ['8621', '1398', '1486', '15486', '1268', '6148', '6317', '624', '63214'] },
+    'double-rotation-p': { valid: ['62486248', '6248624', '6248629', '4268426', '42684268', '24682468', '9317931', '7139713'], invalid: ['6248924', '624862', '6248'] },
+    'down-down-p': { valid: ['252', '25252'], invalid: ['212', '232', '262', '3252', '251', '22'] },
+  }
+
+  for (const [exerciseId, { valid, invalid }] of Object.entries(FORMS)) {
+    it(`reads the documented forms of ${exerciseId}`, () => {
+      for (const side of ['p1', 'p2'] as const) expect(valid.filter((digits) => enter(exerciseId, digits, 'LP', side) !== SUCCESS), side).toEqual([])
+      expect(invalid.filter((digits) => enter(exerciseId, digits) === SUCCESS)).toEqual([])
+    })
+  }
+
+  it('picks between a fireball and a dragon punch', () => {
+    const fireballs = ['64236', '654236', '641236', '236']
+    const dragonPunches = ['6236', '2326', '651236', '23636']
+    expect(fireballs.map((digits) => enter('qcf-p', digits))).toEqual(fireballs.map(() => SUCCESS))
+    expect(fireballs.slice(0, -1).map((digits) => enter('dp-p', digits))).toEqual(['236P', '236P', '236P'])
+    expect(dragonPunches.map((digits) => enter('dp-p', digits))).toEqual(dragonPunches.map(() => SUCCESS))
+    expect(dragonPunches.map((digits) => enter('qcf-p', digits))).toEqual(dragonPunches.map(() => '623P'))
+  })
+
+  it('tells a chosen form from a longer one that contains it', () => {
+    const isCounted = (exerciseId: string, frames: string, choice: string) => play(exerciseId, frames, 'p1', [choice]).move === SUCCESS
+    expect(['313', '316', '326'].filter((form) => !isCounted('dp-p', `${form === '326' ? '6 ' : '2 '}${[...form].join(' ')}+LP`, form)), 'a direction before it').toEqual([])
+    expect(isCounted('dp-p', '6 3 1 6+LP', '316')).toBe(true)
+    expect(isCounted('dp-p', '3 2 3 6+LP', '326'), 'is 323 with one more direction').toBe(false)
+    expect(isCounted('double-rotation-p', '6 2 4 8 6 2 4+LP', '6248624')).toBe(true)
+    expect(play('double-rotation-p', '6 2 4 8 6 2 4 8+LP', 'p1', ['6248624']).details).toEqual(['The move came out with 62486248. This drill counts only 6248624.'])
+    expect(isCounted('double-rotation-p', '6 2 4 8 6 2 4 8+LP', '62486248')).toBe(true)
+  })
+
+  it('gives the dragon punch after blocking', () => {
+    const inputs = ['4*30 6*2 2*2 3*2 6+LP', '4*30 5*2 6*2 2*2 3*2 6+LP', '1*30 6*2 2*2 3*2 6+LP', '4*30 1*2 6*2 2*2 3*2 6+LP', '4*30 3*2 2*2 3*2 6+LP', '4*30 6*2 2*2 3+LP']
+    expect(inputs.filter((frames) => play('dp-p', frames).move !== SUCCESS)).toEqual([])
+    expect(inputs.filter((frames) => play('qcf-p', frames).move !== '623P')).toEqual([])
+    expect(play('dp-p', '4*30 2*2 6*2 2*2 3*2 6+LP').move, 'two downs make it a super').toBe('236236P')
+    for (const frames of ['4*30 2*2 3*2 6+LP', '4*30 1*2 2*2 3*2 6+LP', '4*30 5*2 2*2 3*2 6+LP']) expect(play('qcf-p', frames).move, frames).toBe(SUCCESS)
+  })
+
+  it('ranks OD moves over supers, and button pairs over motions', () => {
+    expect(play('double-qcf-p', '2 3 6 5*8 2 3 6+LP+MP').move).toBe('236PP')
+    expect(enter('double-qcf-p', '236236', 'LP+MP'), 'fast enough for a dragon punch').toBe('623PP')
+    expect(enter('qcf-pp', '236', 'LP+MP')).toBe(SUCCESS)
+    expect(enter('qcf-pp', '6236', 'LP+MP')).toBe('623PP')
+    expect(enter('qcf-p', '236', 'LP+LK')).toBe('LP+LK')
+    expect(enter('qcf-p', '236', 'HP+HK')).toBe('HP+HK')
+    expect(enter('qcf-k', '236', 'MP+MK')).toBe('MP+MK')
+  })
+
+  it('names a special of another motion as the wrong move', () => {
+    expect(play('qcf-p', '2 1 4+LP').move).toBe('214P')
+    expect(play('qcf-k', '2 1 4+LK').move).toBe('214K')
+    expect(play('qcf-p', '4*45 6+LP').move).toBe('[4]6P')
+    expect(play('qcf-k', '2*45 8+LK').move).toBe('[2]8K')
+    expect(play('hcb-p', '2 1 4+LP').move).toBe('214P')
+    for (const digits of ['63214', '6324', '3214', '6214', '6314']) expect(enter('hcb-p', digits), digits).toBe(SUCCESS)
+  })
+
+  it('needs the full charge for the OD version too', () => {
+    const [short, full] = [44, 45]
+    expect(play('charge-back-p', `4*${short} 6+LP+MP`).move).not.toBe('[4]6PP')
+    expect(play('charge-back-p', `4*${full} 6+LP+MP`).move).toBe('[4]6PP')
+    expect(play('charge-down-k', `2*${short} 8+LK+MK`).move).not.toBe('[2]8KK')
+    expect(play('charge-down-k', `2*${full} 8+LK+MK`).move).toBe('[2]8KK')
+  })
+
+  it('ranks 720 over 360, and a motion that continues after 22 over it', () => {
+    expect(play('double-rotation-p', '6 2 4 8 6 2+LP').move).toBe('6248P')
+    expect(play('double-rotation-p', '6 2 4 8 6 2 4+LP+MP').move).toBe('6248PP')
+    expect(play('down-down-p', '2 5 2 3 6+LP').move).toBe('236P')
+  })
+
+  it('accepts every input that a drill offers, chosen alone', () => {
+    const offered = SF6.inputExercises!.flatMap(({ id, input }) => getInputChoices(input, SF6.inputMotions).map((choice) => ({ id, input, choice })))
+    expect(offered.length).toBeGreaterThan(0)
+    for (const { id, input, choice } of offered) {
+      const directions = choice.startsWith('[') ? `${choice[1]}*45 ${choice[3]}` : [...choice].join(' ')
+      const [, button] = [['PP', 'LP+MP'], ['K', 'LK'], ['P', 'LP']].find(([suffix]) => input.endsWith(suffix!))!
+      expect(play(id, `${directions}+${button}`, 'p1', [choice]), `${id} ${choice}`).toMatchObject({ move: SUCCESS })
+    }
+  })
+
+  it('accepts any up direction after a vertical charge', () => {
+    for (const direction of ['7', '8', '9']) expect(play('charge-down-k', `2*45 ${direction}+LK`).move, direction).toBe(SUCCESS)
+    for (const direction of ['3', '9']) expect(play('charge-back-p', `4*45 ${direction}+LP`).move, direction).not.toBe(SUCCESS)
+  })
+
+  it('needs both taps of a dash to be short and direct', () => {
+    expect(play('dash', '6 5 6').move).toBe(SUCCESS)
+    expect(play('dash', '6 5 6+MP+MK').move).toBe('66MP+MK')
+    expect(play('dash', '6*8 5*8 6').move).toBe(SUCCESS)
+    for (const frames of ['6*9 5 6', '6 5*9 6', '3 6 5 6', '6 3 5 6', '6 5 3 6']) expect(play('dash', frames).move, frames).not.toBe(SUCCESS)
+    expect(play('back-dash', '4*8 5*8 4').move).toBe(SUCCESS)
+  })
+
+  const LIMITS: [name: string, exerciseId: string, getFrames: (frames: number) => string, limit: number][] = [
+    ['down to diagonal of 236', 'qcf-p', (frames) => `2 5*${frames - 1} 3 6+LP`, 11],
+    ['diagonal to forward of 236', 'qcf-p', (frames) => `2 3*${frames} 6+LP`, 11],
+    ['236 to button', 'qcf-p', (frames) => `2 3 6*${frames} 6+LP`, 9],
+    ['214 to button', 'qcb-p', (frames) => `2 1 4*${frames} 4+LP`, 9],
+    ['between directions of 623', 'dp-p', (frames) => `6 2*${frames} 3+LP`, 7],
+    ['623 to button', 'dp-p', (frames) => `6 2 3*${frames} 3+LP`, 7],
+    ['between directions of 63214', 'hcb-p', (frames) => `6 3 2*${frames} 1 4+LP`, 12],
+    ['63214 to button', 'hcb-p', (frames) => `6 3 2 1 4*${frames} 4+LP`, 9],
+    ['first forward to second down of 236236', 'double-qcf-p', (frames) => `2 3 6*${frames} 2 3 6+LP`, 12],
+    ['first down to first forward of 236236', 'double-qcf-p', (frames) => `2 3*${frames - 1} 6 2 3 6+LP`, 10],
+    ['second down to last forward of 236236', 'double-qcf-p', (frames) => `2 3 6 2*${frames - 1} 3 6+LP`, 10],
+    ['second diagonal to last forward of 236236', 'double-qcf-p', (frames) => `2 3 6 2 3*${frames} 6+LP`, 9],
+    ['236236 to button', 'double-qcf-p', (frames) => `2 3 6 2 3 6*${frames} 6+LP`, 9],
+    ['first back to second down of 214214', 'double-qcb-p', (frames) => `2 1 4*${frames} 2 1 4+LP`, 12],
+    ['214214 to button', 'double-qcb-p', (frames) => `2 1 4 2 1 4*${frames} 4+LP`, 9],
+    ['the first down of 22', 'down-down-p', (frames) => `2*${frames} 5 2+LP`, 10],
+    ['the neutral of 22', 'down-down-p', (frames) => `2 5*${frames} 2+LP`, 10],
+    ['22 to button', 'down-down-p', (frames) => `2 5 2*${frames} 2+LP`, 10],
+    ['the whole 720', 'double-rotation-p', (frames) => `6 2*${frames - 5} 4 8 6 2 4+LP`, 23],
+    ['720 to button', 'double-rotation-p', (frames) => `6 2 4 8 6 2 4*${frames} 4+LP`, 23],
+    ['whole turn of 360', 'rotation-p', (frames) => `6 2 4*${frames - 2} 8 8+LP`, 20],
+    ['360 to button', 'rotation-p', (frames) => `6 2 4 8*${frames} 8+LP`, 20],
+    ['release to forward of a charge', 'charge-back-p', (frames) => `4*45 5*${frames - 1} 6+LP`, 10],
+    ['release to up of a charge', 'charge-down-k', (frames) => `2*45 5*${frames - 1} 8+LK`, 12],
+    ['a back charge to the button', 'charge-back-p', (frames) => `4*45 5 6*${frames - 2} 6+LP`, 10],
+    ['a back charge to the button after a late forward', 'charge-back-p', (frames) => `4*45 5*7 6*${frames - 8} 6+LP`, 10],
+    ['a down charge to the button after a late up', 'charge-down-k', (frames) => `2*45 5*9 8*${frames - 10} 8+LK`, 12],
+    ['up to the button of a down charge', 'charge-down-k', (frames) => `2*45 5 8*${frames} 8+LK`, 4],
+  ]
+
+  for (const [name, exerciseId, getFrames, limit] of LIMITS) {
+    it(`allows ${limit} frames from ${name}`, () => {
+      expect(play(exerciseId, getFrames(limit)).move).toBe(SUCCESS)
+      expect(play(exerciseId, getFrames(limit + 1)).move).not.toBe(SUCCESS)
+    })
+  }
+
+  it('gives what the game gave in the user\'s Eddienput tests', () => {
+    expect(play('dp-p', '6 2*7 3 3+LP').move, 'each step has its own limit').toBe(SUCCESS)
+    expect(play('dp-p', '6 2 3 6*7 6+LP').move).toBe(SUCCESS)
+    expect(play('dp-p', '6 2 3 6*8 6+LP').move, 'only the fireball is still in time').toBe('236P')
+    expect(play('qcf-p', '2 3 6+MP+MK').move).toBe('MP+MK')
+    expect(play('qcf-k', '4 1 3 6+LK').move, 'without a dragon punch to clash with').toBe('LK')
+    expect(play('qcf-k', '4 1 2 3 6+LK').move).toBe(SUCCESS)
+    expect(play('qcb-p', '6 3 1 4+LP').move).toBe('LP')
+    for (const frames of ['6 3 5 3+LP', '3 5 3 6+LP']) expect(play('dp-p', frames).move, frames).toBe(SUCCESS)
+    expect(play('double-qcf-p', '2*2 3 6 5 4*8 1*2 2 3 6*2 6+HP').move, 'a half circle as the second half, 12 frames after the first').toBe(SUCCESS)
+    expect(play('double-qcb-p', '2*18 5*2 4*7 5*3 2*3 3 1*2 4+LP').move, 'one diagonal, and a stray 3').toBe(SUCCESS)
+  })
+
+  it('needs the button after the motion, and the second OD button within a frame', () => {
+    expect(play('qcf-p', '2 3+LP 6')).toEqual({ move: 'LP', details: ['LP came before 6. Press it as you reach that direction.'] })
+    expect(play('qcf-pp', '2 3 6+LP 6+MP').move).toBe(SUCCESS)
+    const missed = { move: '236P', details: ['Press the required buttons together (PP).'] }
+    expect(play('qcf-pp', '2 3 6+LP 6 6+MP')).toEqual(missed)
+    expect(play('qcf-pp', '2 3 6+LP')).toEqual(missed)
+  })
+
+  it.each([
+    ['rotation-p', '6 2 4+LP', 'Complete the 6248 motion before pressing LP.'],
+    ['double-rotation-p', '6 2 4 8 6 2+LP', 'Complete the 62486248 motion before pressing LP.'],
+    ['dp-p', '3+LP', 'Complete the 623 motion before pressing LP.'],
+    ['dash', '6', 'Tap 6 again.'],
+    ['charge-back-p', '4*20 6', 'You held 4 for 20 frames. Hold it for at least 45 frames.'],
+    ['charge-back-p', '4*45 6', 'No button came after the motion.'],
+  ])('coaches an incomplete %s after %s', (exerciseId, frames, detail) => {
+    expect(play(exerciseId, frames).details).toEqual([detail])
+  })
+
+  it('explains every try of an attempt', () => {
+    const skipped = 'The motion skipped a diagonal, and this input needs it.'
+    const cases: [exerciseId: string, frames: string, details: string[]][] = [
+      ['qcf-p', '2 6 5*20 2 3 6*11 6+LP', [skipped, 'The button came 2 frames too late for 236P.']],
+      ['qcf-p', '2 6 5*20 2 6+LP', [skipped, skipped]],
+      ['qcf-p', '2 3 6 5*60 2 6+LP', ['No button came after the motion.', skipped]],
+      ['qcf-p', '2 6 5*20 2 3 5*20 2 6*12 6+LP', [skipped, 'The motion was missing 6.', skipped]],
+      ['hcb-p', '6 2 4 5*20 6 2 1 5*12 4+LP', [skipped, 'The motion took 13 frames between two directions. The game allows 12.']],
+      ['qcf-p', '2 6 5*30 2 3 6 5*30 2 6+LP', [skipped, 'No button came after the motion.', skipped]],
+      ['qcf-p', '2 3 6 5*20 2 3+LP', ['No button came after the motion.', 'The motion was missing 6.']],
+      ['dp-p', '6 2 3 5*20 6 2 5*12 3+LP', ['No button came after the motion.', 'The motion took 13 frames between two directions. The game allows 7.']],
+      ['dp-p', '6 2 5*20 6 2 5*12 3+LP', ['The motion was missing 3.', 'The motion took 13 frames between two directions. The game allows 7.']],
+    ]
+    for (const [exerciseId, frames, details] of cases) {
+      expect(play(exerciseId, frames).details, frames).toEqual(details.map((text, index) => `Try ${index + 1}: ${text}`))
+    }
+    expect(play('qcf-p', '2 6 5*20 2 3 6+LP')).toEqual({ move: SUCCESS, details: [`Try 1: ${skipped}`, 'Try 2 worked: 3 frames'] })
+    expect(play('rotation-p', '2 4 8 5*30 6 2 4 8+LP').details).toEqual(['Try 1: Complete the 6248 motion.', 'Try 2 worked: 4 frames'])
+    for (const frames of ['6 3 2 1 4 7 8 9 6 2 4 8+LP', '6*20 2 4 8+LP']) expect(play('rotation-p', frames).details.join(), frames).not.toContain('Try')
+    for (const frames of ['4*10 2 6+LP', '2*10 5*20 2 6+LP']) expect(play('qcf-p', frames).details, 'one direction is not a try').toEqual([skipped])
+  })
+
+  it('names the limit of the motion that was missed', () => {
+    expect(play('dp-p', '6 2*8 3+LP').details).toEqual(['The motion took 8 frames between two directions. The game allows 7.'])
+    expect(play('rotation-p', '6 2 4*19 8+LP').details).toEqual(['After its first direction, the motion took 21 frames. The game allows 20.'])
+    expect(play('double-rotation-p', '6 2 4 8 6 2*19 4+LP')).toEqual({ move: '6248P', details: ['After its first direction, the motion took 24 frames. The game allows 23.'] })
+    expect(play('rotation-p', '6*30 2 4 8 5*20 5+LP').details, 'the turn itself was in time').toEqual(['It came 1 frame too late for 6248P.'])
+    expect(play('hcb-p', '6 2 4+LP').details).toEqual(['The motion skipped a diagonal, and this input needs it.'])
+    for (const frames of ['2 6+LP', '2 6*15 6+LP', '2*15 6*10 6+LP', '2 6 5*12 5+LP', '2 5*12 6+LP', '2 5*12 6*12 6+LP']) {
+      expect(play('qcf-p', frames).details, frames).toEqual(['The motion skipped a diagonal, and this input needs it.'])
+    }
+    expect(play('hcb-p', '6 3 2 4*10 4+LP').details, 'a valid form with a late button').toEqual(['It came 1 frame too late for 63214P.'])
+    expect(play('hcb-p', '6 5*12 2 4+LP').details).toEqual(['The motion skipped a diagonal, and this input needs it.'])
+    expect(play('double-qcf-p', '2 6 5*12 2 6+LP').details).toEqual(['The motion skipped a diagonal, and this input needs it.'])
+    for (const [exerciseId, frames] of [['qcf-p', '2 3 5*12 6+LP'], ['hcb-p', '6 5*12 2 1 4+LP'], ['hcb-p', '6 2 1 5*12 4+LP'], ['double-qcf-p', '2 3 6 2 5*12 6+LP'], ['double-qcf-p', '2 6 2 3 5*12 6+LP']] as const) {
+      expect(play(exerciseId, frames).details[0], frames).toMatch(/^The motion took 1\d frames between two directions/)
+    }
+    for (const frames of ['2 6 2 3 6*13 6+LP', '2 3 6 2 6*13 6+LP']) expect(play('double-qcf-p', frames).details, frames).toEqual(['It came 4 frames too late for 236236P.'])
+    expect(play('qcf-p', '2 3 6*10 6+LP').details, 'only the button is wrong').toEqual(['It came 1 frame too late for 236P.'])
+    expect(play('hcb-p', '3 2 1+LP').details).toEqual(['LP came before 4. Press it as you reach that direction.'])
+    expect(play('qcf-p', '4 5+LP').details).toEqual(['The motion was missing 2.'])
+  })
+})

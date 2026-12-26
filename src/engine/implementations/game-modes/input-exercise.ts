@@ -33,7 +33,7 @@ export const INPUT_EXERCISE_PHASE = {
   COMPLETE: 'complete',
 } as const
 
-const ATTEMPT_END_REASON = {
+export const ATTEMPT_END_REASON = {
   SUCCESS: 'success',
   WRONG_MOVE: 'wrong-move',
   INPUT_NOT_COMPLETED: 'input-not-completed',
@@ -57,7 +57,7 @@ type InputExerciseAnalyzer<TPlayer extends PlayerState<unknown>, TReport extends
   }
 }
 
-type InputExerciseResult<TReport extends AttemptReport = AttemptReport> = {
+export type InputExerciseResult<TReport extends AttemptReport = AttemptReport> = {
   tick: number
   success: boolean
   reason: AttemptEndReason
@@ -77,7 +77,7 @@ type InputExerciseState<TReport extends AttemptReport = AttemptReport> = {
   moves: RecognizedCommand[]
   report?: TReport
   // Provisional until the replacement window closes.
-  verdict?: MoveVerdict & { report?: TReport; usedInputId?: string; usedWrongButton?: boolean }
+  verdict?: MoveVerdict & { report?: TReport; usedInputId?: string; usedExcludedInput?: boolean }
   results: InputExerciseResult<TReport>[]
 }
 
@@ -115,7 +115,7 @@ function assertGoalSupported<TPlayer extends PlayerState<unknown>, TReport exten
   if (goal.earlyInputs !== undefined && !Object.values(EARLY_INPUTS).includes(goal.earlyInputs)) {
     throw new Error(`Input exercise “${id}” has an unknown early-input rule “${String(goal.earlyInputs)}”.`)
   }
-  const needsAnalyzer = goal.input !== undefined || goal.minGrade !== undefined || goal.earlyInputs === EARLY_INPUTS.FAIL || goal.firstTryOnly === true
+  const needsAnalyzer = goal.input !== undefined || goal.minGrade !== undefined || goal.earlyInputs === EARLY_INPUTS.FAIL || goal.firstTryOnly === true || (goal.excludedInputs ?? []).length > 0
   if (!analyzer && needsAnalyzer) throw new Error(`Input exercise “${id}” needs an input analyzer for its goal.`)
   if (goal.minGrade !== undefined && !analyzer?.grades.includes(goal.minGrade)) {
     throw new Error(`Input exercise “${id}” has an unknown grade “${goal.minGrade}”.`)
@@ -124,10 +124,10 @@ function assertGoalSupported<TPlayer extends PlayerState<unknown>, TReport exten
 
 function getSuccessReason(
   goal: InputExerciseGameModeDefinition['goal'],
-  { report, usedWrongButton }: { report?: AttemptReport; usedWrongButton?: boolean },
+  { report, usedExcludedInput }: { report?: AttemptReport; usedExcludedInput?: boolean },
   grades: readonly string[],
 ): AttemptEndReason {
-  if (usedWrongButton || (goal.input && report?.completed !== true)) return ATTEMPT_END_REASON.INPUT_NOT_COMPLETED
+  if (usedExcludedInput || (goal.input && report?.completed !== true)) return ATTEMPT_END_REASON.INPUT_NOT_COMPLETED
   if (goal.firstTryOnly && (report?.failedTries ?? 0) > 0) return ATTEMPT_END_REASON.NOT_FIRST_TRY
   if (goal.minGrade === undefined) return ATTEMPT_END_REASON.SUCCESS
   const isGoodEnough = report?.grade !== undefined && grades.indexOf(report.grade) <= grades.indexOf(goal.minGrade)
@@ -171,9 +171,10 @@ export function createInputExerciseGameMode<TPlayer extends PlayerState<unknown>
     player: TPlayer,
     events: readonly EngineEvent[],
     { tick, minSampleTick }: InputReadRange,
+    goal: InputExerciseGameModeDefinition['goal'],
     exercise: ResolvedInputExercise,
     assess: () => TReport | undefined,
-    findUsedInput: () => CommandDefinition | undefined,
+    findCompleted: (inputs: readonly CommandDefinition[] | undefined) => CommandDefinition | undefined,
   ): State => {
     const openedAtTick = minSampleTick ?? tick
     const isFirstTick = tick === openedAtTick
@@ -187,15 +188,18 @@ export function createInputExerciseGameMode<TPlayer extends PlayerState<unknown>
     const wrongButton = judged?.success && exercise.requiredButtons.length > 0
       ? judged.command.matched.flatMap((entry) => getButtonInput(entry)?.button ?? []).find((button) => !exercise.requiredButtons.includes(button))
       : undefined
+    const getUsedInputId = () => {
+      if (!judged?.success || !report) return undefined
+      return findCompleted(report.completed ? goal.excludedInputs : goal.otherInputs)?.id
+    }
     const followsCancel = judged?.success === false && exercise.cancelFrames > 0
+    const createVerdict = (move: MoveVerdict): State['verdict'] => {
+      const usedInputId = wrongButton ?? getUsedInputId()
+      return { ...move, report, usedInputId, usedExcludedInput: usedInputId !== undefined }
+    }
     const verdict = !followsCancel && judged && previous.verdict && isSameCommand(judged.command, previous.verdict.command)
       ? previous.verdict
-      : judged && {
-        ...judged,
-        report,
-        usedWrongButton: wrongButton !== undefined,
-        usedInputId: wrongButton ?? (judged.success && report?.completed === false ? findUsedInput()?.id : undefined),
-      }
+      : judged && createVerdict(judged)
     return {
       phase: readingStartedAtTick === undefined ? INPUT_EXERCISE_PHASE.LISTENING : INPUT_EXERCISE_PHASE.READING,
       timeoutFrames: exercise.timeoutFrames,
@@ -260,10 +264,10 @@ export function createInputExerciseGameMode<TPlayer extends PlayerState<unknown>
       const range: InputReadRange = { tick, minSampleTick: progress.attemptStartedAtTick }
       const inspection = analyzer?.inspect(exercise.target, exercise.inputReader, player, range)
       const assess = () => inspection?.assess({ gradeFirstHold: gameMode.gradeFirstHold === true })
-      const findUsedInput = () => gameMode.goal.otherInputs?.find((input) => (
+      const findCompleted = (inputs: readonly CommandDefinition[] | undefined) => inputs?.find((input) => (
         analyzer?.inspect(input, exercise.inputReader, player, range).assess({ gradeFirstHold: false }).completed
       ))
-      const current = readTick(previous, player, events, range, exercise, assess, findUsedInput)
+      const current = readTick(previous, player, events, range, gameMode.goal, exercise, assess, findCompleted)
       const reason = findEndReason(current, gameMode.goal, range, exercise, () => inspection?.hasEarlyInputs() === true)
       if (!reason) {
         const status = current.phase === INPUT_EXERCISE_PHASE.READING ? GAME_MODE_STATUS.ACTIVE : GAME_MODE_STATUS.READY

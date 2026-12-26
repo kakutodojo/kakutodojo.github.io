@@ -8,22 +8,32 @@ import {
 } from './responsive-assertions'
 import {
   BINDING_GROUP_CLASSES,
+  CONTROLLER_LAYOUT_BY_ID,
+  DRILL_SUMMARY_LABEL,
   E2E_LABELS,
   GAME_CASES,
+  INPUT_TRAINER_PATHS,
   MOBILE_BINDING_LAYOUTS,
   PLAYBACK_SELECTORS,
   PLAYBACK_TEXT_MIME_TYPE,
   PREVIEW_MODE_LABELS,
   SF6_PATH,
   SF6_SCHEME_CASES,
+  enterFireball,
   openPlaybackFile,
   openSf6Generator,
+  selectControllerLayout,
   selectSf6Scheme,
+  startDrill,
 } from './support'
 
+const LONG_GAMEPAD_NAME = 'Wireless Controller Extended Gamepad Vendor Edition for Fighting Games (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)'
 const REPEATED_MOVE_COUNT = 30
 const VISUAL_ALIGNMENT_TOLERANCE_PX = 3
-const ACTION_GRID_VIEWPORTS = [VIEWPORTS.narrowMobile, VIEWPORTS.mobile, VIEWPORTS.desktop] as const
+const MAX_NAVIGATION_INSET_PX = 32
+const DESKTOP_VIEWPORTS = [VIEWPORTS.desktop, VIEWPORTS.largeDesktop] as const
+const ACTION_GRID_VIEWPORTS = [VIEWPORTS.narrowMobile, VIEWPORTS.mobile, ...DESKTOP_VIEWPORTS] as const
+const TRAINER_VIEWPORTS = [...ACTION_GRID_VIEWPORTS, VIEWPORTS.breakpointEdge, VIEWPORTS.wideBreakpointEdge]
 const MOBILE_CONTROLLER_VIEWPORTS = [VIEWPORTS.narrowMobile, VIEWPORTS.mobile] as const
 
 const RESPONSIVE_PAGE_PATHS = [
@@ -35,6 +45,7 @@ const RESPONSIVE_PAGE_PATHS = [
   `${GAME_CASES.avatarLegends.path}/settings`,
   GAME_CASES.marvelTokon.path,
   `${GAME_CASES.marvelTokon.path}/settings`,
+  ...Object.values(INPUT_TRAINER_PATHS),
 ] as const
 
 const PLAYBACK_CASES = Object.values(GAME_CASES)
@@ -90,6 +101,43 @@ test('keeps every page within standard viewport widths', async ({ page }) => {
   }
 })
 
+test('keeps back links in the same top-left position across pages', async ({ page }) => {
+  const paths = [...RESPONSIVE_PAGE_PATHS.filter((path) => path !== '/'), '/training/unknown-game', '/input/unknown-game']
+
+  for (const viewport of RESPONSIVE_VIEWPORTS) {
+    await page.setViewportSize(viewport)
+    let reference: { x: number; y: number } | undefined
+
+    for (const path of paths) {
+      await test.step(`${path} at ${viewport.width}×${viewport.height}`, async () => {
+        await page.goto(path)
+        const navigation = page.getByRole('navigation', { name: 'Page navigation' })
+        const backLink = navigation.locator('.back-link')
+        await expect(backLink).toBeVisible()
+        const bounds = (await backLink.boundingBox())!
+        reference ??= bounds
+
+        expect(Math.abs(bounds.x - reference.x)).toBeLessThanOrEqual(VISUAL_ALIGNMENT_TOLERANCE_PX)
+        expect(Math.abs(bounds.y - reference.y)).toBeLessThanOrEqual(VISUAL_ALIGNMENT_TOLERANCE_PX)
+        expect(bounds.x).toBeLessThanOrEqual(MAX_NAVIGATION_INSET_PX)
+        expect(bounds.y).toBeLessThanOrEqual(MAX_NAVIGATION_INSET_PX)
+        expect(bounds.height).toBeGreaterThanOrEqual(MINIMUM_TOUCH_TARGET_PX)
+        const headingBounds = (await page.getByRole('heading', { level: 1 }).boundingBox())!
+        expectBelow(bounds, headingBounds, 'back navigation stays above the page title')
+        const eyebrow = page.locator('.eyebrow').first()
+        if (await eyebrow.count()) expectBelow((await navigation.boundingBox())!, (await eyebrow.boundingBox())!, 'page navigation stays above the game name')
+        const actions = navigation.locator('.training-header-actions, .trainer-nav-actions')
+        if (await actions.count()) {
+          const actionBounds = (await actions.boundingBox())!
+          expect(actionBounds.x).toBeGreaterThanOrEqual(bounds.x + bounds.width)
+          expectSameRow(bounds, actionBounds, 'back navigation aligns with header actions')
+        }
+        await expectNoHorizontalOverflow(page)
+      })
+    }
+  }
+})
+
 test('keeps every controller layout within standard viewport widths', async ({ page }) => {
   for (const viewport of RESPONSIVE_VIEWPORTS) {
     await page.setViewportSize(viewport)
@@ -100,6 +148,74 @@ test('keeps every controller layout within standard viewport widths', async ({ p
     }
   }
 })
+
+test('keeps a gamepad with a long name within mobile widths', async ({ page }) => {
+  await page.addInitScript((id) => {
+    const pad = { id, index: 0, connected: true, axes: [0, 0], buttons: Array.from({ length: 16 }, () => ({ pressed: false, touched: false, value: 0 })) }
+    Object.assign(navigator, { getGamepads: () => [pad] })
+  }, LONG_GAMEPAD_NAME)
+  for (const viewport of MOBILE_CONTROLLER_VIEWPORTS) {
+    await page.setViewportSize(viewport)
+    await page.goto(INPUT_TRAINER_PATHS.settings)
+    await selectControllerLayout(page, CONTROLLER_LAYOUT_BY_ID.gamepad)
+    await expect(page.getByLabel('Assigned gamepad')).toHaveValue('0')
+    await expectNoElementOverflow(page.locator('.controller-assignment'), 'gamepad assignment')
+    await expectNoHorizontalOverflow(page)
+  }
+})
+
+test('keeps every trainer view within standard viewport widths', async ({ page }) => {
+  for (const viewport of TRAINER_VIEWPORTS) {
+    await page.setViewportSize(viewport)
+    const controller = page.getByRole('region', { name: 'Live controller' })
+    await page.goto(INPUT_TRAINER_PATHS.drill)
+    await expectNoElementOverflow(controller, `live controller at ${viewport.width}px`)
+    await expectNoHorizontalOverflow(page)
+
+    await page.goto(INPUT_TRAINER_PATHS.settings)
+    await page.getByRole('button', { name: 'Keyboard', exact: true }).click()
+    await expectNoElementOverflow(controller, `settings controller at ${viewport.width}px`)
+    await expectNoElementOverflow(page.locator('.binding-panel'), `keyboard bindings at ${viewport.width}px`)
+    for (const layout of MOBILE_BINDING_LAYOUTS) {
+      await selectControllerLayout(page, layout)
+      await expectNoHorizontalOverflow(page)
+    }
+    await page.getByRole('button', { name: 'Bind by pressing a button' }).click()
+    await expectNoElementOverflow(page.locator('.binding-panel'), `gamepad bindings at ${viewport.width}px`)
+  }
+})
+
+for (const viewport of TRAINER_VIEWPORTS) {
+  test(`fits an active and completed drill at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await page.goto(INPUT_TRAINER_PATHS.settings)
+    await page.getByRole('button', { name: 'Pad', exact: true }).click()
+    await page.goto(`${INPUT_TRAINER_PATHS.drill}?reps=1&pause=0.5`)
+    await startDrill(page)
+    await expectNoElementOverflow(page.getByRole('region', { name: 'Live controller' }), 'live pad')
+    await enterFireball(page)
+    const summary = page.getByRole('region', { name: DRILL_SUMMARY_LABEL })
+    await expect(summary).toContainText('1 of 1')
+    const result = page.getByRole('region', { name: 'Drill status' }).getByRole('status')
+    await expect(result).toContainText('1 of 1 successful')
+    await expect(result).toContainText(/(Perfect|Near-perfect|Good|Fair)/)
+    await expectNoElementOverflow(result, 'completed drill feedback')
+    if (viewport.width >= VIEWPORTS.desktop.width) {
+      await expect(summary).toBeInViewport()
+      await expect(page.getByRole('region', { name: 'Attempt inspector' })).toBeInViewport()
+    }
+    await summary.getByRole('button', { name: 'Timing and press statistics' }).click()
+    await expect(page.getByRole('table', { name: 'Timing between inputs' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Keys and buttons' })).toBeVisible()
+    await expectNoHorizontalOverflow(page)
+    await page.goto(INPUT_TRAINER_PATHS.settings)
+    await page.getByRole('button', { name: 'Gated stick', exact: true }).click()
+    await expectNoElementOverflow(page.getByRole('region', { name: 'Live controller' }), 'gated stick')
+    await page.goto(`${INPUT_TRAINER_PATHS.customize}?side=p2&timeout=30`)
+    await expect(page.getByRole('group', { name: 'Inputs that count' })).toBeVisible()
+    await expectNoHorizontalOverflow(page)
+  })
+}
 
 function countOverflowingGraphNodes(preview: Locator) {
   return preview.locator('.input-graph-group').evaluateAll((nodes) => nodes.filter((node) => {
@@ -204,7 +320,7 @@ test('renders game-owned action grid geometry at mobile and desktop widths', asy
     { gameCase: GAME_CASES.avatarLegends, firstRow: ['A', 'B', 'C'], secondRow: ['Flow'] },
   ] as const
 
-  for (const viewport of [VIEWPORTS.mobile, VIEWPORTS.desktop]) {
+  for (const viewport of [VIEWPORTS.mobile, ...DESKTOP_VIEWPORTS]) {
     await page.setViewportSize(viewport)
     for (const geometryCase of geometryCases) {
       await test.step(`${geometryCase.gameCase.name} at ${viewport.width}px`, async () => {
@@ -233,36 +349,38 @@ test('renders game-owned action grid geometry at mobile and desktop widths', asy
   }
 })
 
-test('keeps every desktop virtual controller side-by-side', async ({ page }) => {
-  await page.setViewportSize(VIEWPORTS.desktop)
+for (const viewport of DESKTOP_VIEWPORTS) {
+  test(`keeps every desktop virtual controller side-by-side at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport)
 
-  for (const gameCase of CONTROLLER_CASES) {
-    await test.step(gameCase.name, async () => {
-      await openControllerCase(page, gameCase)
-      await page.getByRole('button', { name: E2E_LABELS.openInputBuilder }).click()
+    for (const gameCase of CONTROLLER_CASES) {
+      await test.step(gameCase.name, async () => {
+        await openControllerCase(page, gameCase)
+        await page.getByRole('button', { name: E2E_LABELS.openInputBuilder }).click()
 
-      const controller = page.getByRole('region', { name: E2E_LABELS.actionInputBuilder }).locator('.virtual-controller')
-      const directions = controller.locator('.directional-controls')
-      const actions = controller.locator('.controller-buttons')
-      const [directionBounds, actionBounds] = await Promise.all([
-        directions.boundingBox(),
-        actions.boundingBox(),
-      ])
+        const controller = page.getByRole('region', { name: E2E_LABELS.actionInputBuilder }).locator('.virtual-controller')
+        const directions = controller.locator('.directional-controls')
+        const actions = controller.locator('.controller-buttons')
+        const [directionBounds, actionBounds] = await Promise.all([
+          directions.boundingBox(),
+          actions.boundingBox(),
+        ])
 
-      expect(directionBounds).not.toBeNull()
-      expect(actionBounds).not.toBeNull()
-      expect(
-        Math.abs((directionBounds?.y ?? 0) - (actionBounds?.y ?? 0)),
-        'direction and action regions share a row',
-      ).toBeLessThanOrEqual(VISUAL_ALIGNMENT_TOLERANCE_PX)
-      expect(actionBounds?.x ?? 0, 'action region is to the right of the direction region').toBeGreaterThanOrEqual(
-        (directionBounds?.x ?? 0) + (directionBounds?.width ?? 0) - VISUAL_ALIGNMENT_TOLERANCE_PX,
-      )
-      await expectNoElementOverflow(controller, `${gameCase.name} desktop controller`)
-      await expectNoHorizontalOverflow(page)
-    })
-  }
-})
+        expect(directionBounds).not.toBeNull()
+        expect(actionBounds).not.toBeNull()
+        expect(
+          Math.abs((directionBounds?.y ?? 0) - (actionBounds?.y ?? 0)),
+          'direction and action regions share a row',
+        ).toBeLessThanOrEqual(VISUAL_ALIGNMENT_TOLERANCE_PX)
+        expect(actionBounds?.x ?? 0, 'action region is to the right of the direction region').toBeGreaterThanOrEqual(
+          (directionBounds?.x ?? 0) + (directionBounds?.width ?? 0) - VISUAL_ALIGNMENT_TOLERANCE_PX,
+        )
+        await expectNoElementOverflow(controller, `${gameCase.name} desktop controller`)
+        await expectNoHorizontalOverflow(page)
+      })
+    }
+  })
+}
 
 test('uses one outer mobile virtual-controller contract across games', async ({ page }) => {
   for (const viewport of MOBILE_CONTROLLER_VIEWPORTS) {
@@ -396,7 +514,7 @@ test.describe('mobile game settings', () => {
 
     const [controlSchemeBounds, controllerNotationBounds] = await Promise.all([
       page.getByLabel('Control scheme').locator('..').boundingBox(),
-      page.getByLabel('Controller notation').locator('..').boundingBox(),
+      page.getByLabel('Gamepad labels').locator('..').boundingBox(),
     ])
     expect(controlSchemeBounds).not.toBeNull()
     expect(controllerNotationBounds).not.toBeNull()

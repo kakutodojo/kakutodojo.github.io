@@ -1,9 +1,14 @@
 import type { DirectionNotation } from '@/lib/eddieinput'
 import type { EddienputConfiguration } from '../../../schemas/eddienput-config.generated'
+import type { CancelledMove } from '@/engine/implementations/2d/sequence/command'
+import type { SequenceReaderConfig } from '@/engine/implementations/2d/sequence/presets'
+import type { MoveInputCommandOptions } from '@/lib/move-input-to-command'
+import type { NotationProfileId } from '@/lib/notation-profiles'
+import type { InputExerciseGameModeDefinition, InputExerciseGoal } from '@/engine/implementations/game-modes/input-exercise-goal'
 import { PLAYBACK_BLOCK_KIND } from './constants'
 import type { BINDING_LAYOUT, BUTTON_INPUT_ACTION, CONTROLLER_NOTATION, GAME_STATE, INPUT_HISTORY_ORDER, PLAYER_SIDE } from './constants'
 
-export type GameState = typeof GAME_STATE[keyof typeof GAME_STATE]
+type GameState = typeof GAME_STATE[keyof typeof GAME_STATE]
 export type PlayerSide = typeof PLAYER_SIDE[keyof typeof PLAYER_SIDE]
 export type InputHistoryOrder = typeof INPUT_HISTORY_ORDER[keyof typeof INPUT_HISTORY_ORDER]
 
@@ -33,9 +38,33 @@ export type Game = {
   characters: string[]
   inputSchemes?: InputScheme[]
   configs?: SparseRecord<SchemeId, EddienputConfiguration>
+  notationProfile?: NotationProfileId
+  inputDelayFrames?: number
+  inputReader?: Partial<Omit<SequenceReaderConfig, 'preset' | 'buttonPriority' | 'negativeEdgeOnPress'>>
+  inputMotions?: MoveInputCommandOptions['motions']
+  inputMoves?: InputMove[]
+  inputExercises?: InputExercise[]
 }
 
+export type InputMove = { input: string; isShared?: boolean; cancelledMove?: InputExercise['cancelledMove'] } & Pick<MoveInputCommandOptions, 'priority' | 'chargeDurations'>
+
 export type { EddienputConfiguration }
+
+type ExerciseConditions = Pick<InputExerciseGoal, 'minGrade' | 'earlyInputs'>
+
+export type InputExercise = {
+  id: string
+  name: string
+  description?: string
+  input: string
+  conditions?: ExerciseConditions
+  reps?: number
+  views?: string[]
+  alternatives?: string[]
+  cancelledMove?: { name: string } & CancelledMove
+} & Pick<InputExerciseGoal, 'stages'>
+  & Pick<InputExerciseGameModeDefinition, 'gradeFirstHold'>
+  & Pick<MoveInputCommandOptions, 'stageGaps' | 'holdDurations' | 'chargeDurations' | 'regions' | 'rotation' | 'skippedDiagonals'>
 
 export type InputScheme = {
   id: SchemeId
@@ -43,6 +72,8 @@ export type InputScheme = {
   icon?: string
   color?: string
   actions: string[]
+  buttonAliases?: Record<string, string[]>
+  buttonPriority?: string[][]
   styleId?: string
   specialActions?: string[]
   directionNotation: DirectionNotation
@@ -107,4 +138,10 @@ export type ControllerButton = {
   switchColor?: ControllerButtonColor
 }
 
-export type Character = { id: string; name: string }
+export type CharacterMove = { id: string; name: string; inputs: { numpad: string } } & Pick<MoveInputCommandOptions, 'chargeDurations'>
+
+export type Character = {
+  id: string
+  name: string
+  moves?: Readonly<Record<string, readonly CharacterMove[]>>
+}

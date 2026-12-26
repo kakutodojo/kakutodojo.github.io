@@ -39,7 +39,7 @@ export default defineConfig({
   define: {
     __GAME_DATA_VERSION__: JSON.stringify(gameDataVersion),
   },
-  plugins: [gameDataPlugin(), tanstackRouter(), react()],
+  plugins: [gameDataPlugin(), tanstackRouter({ autoCodeSplitting: true }), react()],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },

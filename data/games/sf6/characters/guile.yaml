@@ -1,2 +1,19 @@
 id: guile
 name: Guile
+moves:
+  classic:
+    - { id: lp-sonic-boom, name: LP Sonic Boom, inputs: { numpad: "[4]6LP" }, chargeDurations: 45 }
+    - { id: mp-sonic-boom, name: MP Sonic Boom, inputs: { numpad: "[4]6MP" }, chargeDurations: 45 }
+    - { id: hp-sonic-boom, name: HP Sonic Boom, inputs: { numpad: "[4]6HP" }, chargeDurations: 45 }
+    - { id: od-sonic-boom, name: OD Sonic Boom, inputs: { numpad: "[4]6PP" }, chargeDurations: 45 }
+    - { id: lk-somersault-kick, name: LK Somersault Kick, inputs: { numpad: "[2]8LK" }, chargeDurations: 45 }
+    - { id: mk-somersault-kick, name: MK Somersault Kick, inputs: { numpad: "[2]8MK" }, chargeDurations: 45 }
+    - { id: hk-somersault-kick, name: HK Somersault Kick, inputs: { numpad: "[2]8HK" }, chargeDurations: 45 }
+    - { id: od-somersault-kick, name: OD Somersault Kick, inputs: { numpad: "[2]8KK" }, chargeDurations: 45 }
+    - { id: lp-sonic-blade, name: LP Sonic Blade, inputs: { numpad: 214LP } }
+    - { id: mp-sonic-blade, name: MP Sonic Blade, inputs: { numpad: 214MP } }
+    - { id: hp-sonic-blade, name: HP Sonic Blade, inputs: { numpad: 214HP } }
+    - { id: od-sonic-blade, name: OD Sonic Blade, inputs: { numpad: 214PP } }
+    - { id: sonic-hurricane, name: Sonic Hurricane, inputs: { numpad: "[4]646P" }, chargeDurations: 45 }
+    - { id: solid-puncher, name: Solid Puncher, inputs: { numpad: 214214P } }
+    - { id: crossfire-somersault, name: Crossfire Somersault, inputs: { numpad: "[4]646K" }, chargeDurations: 45 }

@@ -58,6 +58,41 @@ export const SF6_SCHEME_CASES = {
   }),
 } as const
 
+const INPUT_TRAINER_GAMES_PATH = '/input'
+const SF6_EXERCISES_PATH = `${INPUT_TRAINER_GAMES_PATH}/${GAME_CASES.sf6.id}`
+const FIREBALL_DRILL_PATH = `${SF6_EXERCISES_PATH}/qcf-p`
+
+export const INPUT_TRAINER_PATHS = {
+  games: INPUT_TRAINER_GAMES_PATH,
+  exercises: SF6_EXERCISES_PATH,
+  drill: FIREBALL_DRILL_PATH,
+  customize: `${FIREBALL_DRILL_PATH}/customize`,
+  stagedDrill: `${SF6_EXERCISES_PATH}/dash`,
+  driveRush: `${SF6_EXERCISES_PATH}/drive-rush`,
+  alternativesDrill: `${SF6_EXERCISES_PATH}/dp-p`,
+  settings: `${SF6_EXERCISES_PATH}/settings`,
+} as const
+
+export const DRILL_KEY_HOLD_MS = 35
+export const DRILL_GO_LABEL = 'Go!'
+export const DRILL_START_LABEL = 'Start drill'
+export const DRILL_SUMMARY_LABEL = 'Drill summary'
+
+export async function startDrill(page: Page) {
+  await page.getByRole('button', { name: DRILL_START_LABEL }).click()
+  await expect(page.getByText(DRILL_GO_LABEL, { exact: true })).toBeVisible()
+}
+
+export async function enterFireball(page: Page, attackKey = 't') {
+  await page.keyboard.down('s')
+  await page.waitForTimeout(DRILL_KEY_HOLD_MS)
+  await page.keyboard.down('d')
+  await page.waitForTimeout(DRILL_KEY_HOLD_MS)
+  await page.keyboard.up('s')
+  await page.keyboard.press(attackKey, { delay: DRILL_KEY_HOLD_MS })
+  await page.keyboard.up('d')
+}
+
 export const SF6_PATH = GAME_CASES.sf6.path
 export const MARVEL_TOKON_PATH = GAME_CASES.marvelTokon.path
 
@@ -143,7 +178,7 @@ export async function selectControllerLayout(
   page: Page,
   layout: (typeof CONTROLLER_LAYOUTS)[number],
 ) {
-  await page.getByRole('button', { name: layout.label, exact: true }).click()
+  await page.getByLabel('Binding layout').getByRole('button', { name: layout.label, exact: true }).click()
   await expect(page.getByLabel(`${layout.id} button layout`, { exact: true })).toBeVisible()
 }
 

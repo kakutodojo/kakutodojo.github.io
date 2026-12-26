@@ -12,6 +12,10 @@ const outputDirectory = path.join(rootDirectory, 'public', 'data')
 const dataVersion = process.env.GITHUB_SHA ?? process.env.GAME_DATA_VERSION ?? 'local'
 const versionedOutputDirectory = path.join(outputDirectory, dataVersion)
 const configDirectory = path.join(rootDirectory, 'public', 'configs')
+const GAMES_DIRECTORY = 'games'
+const CHARACTERS_DIRECTORY = 'characters'
+const GAME_FILE_NAME = 'game.yaml'
+const JSON_INDENT_SPACES = 2
 const games = []
 
 async function writeGameConfigs(game, sourcePath) {
@@ -44,12 +48,13 @@ async function convertDirectory(directory, relativeDirectory = '') {
     const contents = await readFile(sourcePath, 'utf8')
     const data = parse(contents)
 
-    if (entry.name === 'game.yaml') validateGameData(data, sourcePath)
-    if (relativeDirectory.includes('characters')) validateCharacterData(data, sourcePath)
+    const isGameDefinition = entry.name === GAME_FILE_NAME
+    if (isGameDefinition) validateGameData(data, sourcePath)
+    if (path.basename(relativeDirectory) === CHARACTERS_DIRECTORY) validateCharacterData(data, sourcePath)
 
-    await writeFile(outputPath, `${JSON.stringify(data, null, 2)}\n`)
+    await writeFile(outputPath, `${JSON.stringify(data, null, JSON_INDENT_SPACES)}\n`)
 
-    if (entry.name === 'game.yaml') {
+    if (isGameDefinition) {
       games.push(data)
       await writeGameConfigs(data, sourcePath)
     }
@@ -62,6 +67,6 @@ await mkdir(versionedOutputDirectory, { recursive: true })
 await mkdir(configDirectory, { recursive: true })
 await convertDirectory(sourceDirectory)
 await writeFile(
-  path.join(versionedOutputDirectory, 'games', 'index.json'),
-  `${JSON.stringify(games.sort((first, second) => (first.order ?? Number.MAX_SAFE_INTEGER) - (second.order ?? Number.MAX_SAFE_INTEGER)), null, 2)}\n`,
+  path.join(versionedOutputDirectory, GAMES_DIRECTORY, 'index.json'),
+  `${JSON.stringify(games.sort((first, second) => (first.order ?? Number.MAX_SAFE_INTEGER) - (second.order ?? Number.MAX_SAFE_INTEGER)), null, JSON_INDENT_SPACES)}\n`,
 )

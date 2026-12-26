@@ -15,6 +15,7 @@ export {
   type DirectionalButtonState,
   type DirectionalInputDefinition,
   type InputEdge,
+  type InputSourceHold,
   type InputHistorySample,
   type InputReadContext,
   type InputReadRange,

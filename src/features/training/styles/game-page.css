@@ -1,8 +1,6 @@
-.training-page { place-content: start; grid-template-columns: minmax(0, 1fr); padding-block: 4rem; }
+.training-page { place-content: start; grid-template-columns: minmax(0, 1fr); padding-bottom: 4rem; }
 
-.training-header { display: grid; position: relative; grid-template-rows: 2.5rem auto; justify-self: stretch; justify-items: center; gap: 1rem; text-align: center; }
-
-.training-header .back-link { align-self: center; justify-self: start; }
+.training-header { display: grid; justify-self: stretch; justify-items: center; gap: 1rem; text-align: center; }
 
 .generator {
   display: grid;
@@ -70,7 +68,9 @@ textarea {
 .input-help { margin: -0.5rem 0 0; color: var(--color-text-subtle); font-size: 0.875rem; line-height: 1.5; }
 
 @media (max-width: 43rem) {
-  .dojo { padding: 1rem; }
+  .training-page { padding-bottom: var(--page-padding); }
+  .training-page:has(> .page-navigation) { padding-top: var(--page-padding); }
+  .training-page > .page-navigation { position: static; }
 
   .generator { width: 100%; min-width: 0; }
 }

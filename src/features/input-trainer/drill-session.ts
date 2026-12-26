@@ -1,0 +1,320 @@
+import { isNeutralDirection, NEUTRAL_INPUT, type CommandDescription, type InputSourceHold } from '@/engine'
+import { createInputGame } from '@/engine/implementations/2d/input-game'
+import { createSequenceInputReader, resolveSequenceReaderConfig, SEQUENCE_INPUT_READER_ID } from '@/engine/implementations/2d/sequence/composition'
+import { INPUT_EXERCISE_PHASE, type InputExerciseResult } from '@/engine/implementations/game-modes/input-exercise'
+import { DEFAULT_COUNTDOWN_FRAMES, INPUT_EXERCISE_GAME_MODE_KIND, type InputExerciseGameModeDefinition } from '@/engine/implementations/game-modes/input-exercise-goal'
+import type { SessionDefinition } from '@/engine/loading/game-definition'
+import { createSession, stepSessionDraft } from '@/engine/loading/session'
+import type { InputQualityReport } from '@/engine/observers/input-quality'
+import { GAME_MODES_SYSTEM_ID, getGameModeState } from '@/engine/systems/game-modes/dispatch'
+import type { SignFacing } from '@/engine/implementations/2d/directions'
+import type { InputRuns } from '@/features/controller/input-recorder'
+import type { LiveSession } from '@/features/controller/use-input-session'
+import { DEFAULT_FRAMES_PER_SECOND } from '@/features/training/constants'
+import type { Game, InputScheme } from '@/features/training/types'
+import { createChosenInputs, selectButtons } from '@/lib/chosen-inputs'
+import { moveInputToCommand, type MoveInputCommandOptions } from '@/lib/move-input-to-command'
+import { getReadableMotions, getReadableMoves } from './character-moves'
+import { DRILL_SIDES, type DrillOptions } from './drill-options'
+import { getChosenButtons, getChosenInputs, isExerciseAvailable, type TrainerExercise } from './exercises'
+import { beganDuring, createRawInputLog, type AttemptTimes } from './raw-inputs'
+import { getAttemptTiming, type AttemptTiming } from './input-timing'
+
+const PLAYER_ID = 'p1'
+const SESSION_SEED = 1
+const LARGEST_COUNTDOWN_SHARE = 0.5
+const DISPLAYED_RUNS = 12
+
+export type DrillResult = InputExerciseResult<InputQualityReport> & { beganBeforeGo?: true }
+export type DrillAttempt = {
+  result: DrillResult
+  runs: InputRuns
+  times: AttemptTimes
+  timing: AttemptTiming
+  ignoredTicks: readonly number[]
+}
+
+export type DrillSnapshot = {
+  phase: typeof INPUT_EXERCISE_PHASE[keyof typeof INPUT_EXERCISE_PHASE]
+  timeLeft?: { frames: number; remainingFrames: number }
+  successes: number
+  streak: number
+  report?: InputQualityReport
+  endedAttempt?: DrillAttempt
+  attempts: readonly DrillAttempt[]
+  attemptRuns: InputRuns
+  holds: readonly InputSourceHold[]
+}
+
+export type Drill = {
+  goal: CommandDescription
+  moves: ReadonlyMap<string, CommandDescription>
+  cancelledMoveName?: string
+  chosenInputs: readonly string[]
+  chosenButtons: readonly string[]
+  buttons: readonly string[]
+  buttonWindowFrames: number
+  createSession: () => LiveSession<DrillSnapshot>
+}
+
+type DrillSessionOptions = Omit<DrillOptions, 'views'>
+
+type DrillDefinition = {
+  exercise: TrainerExercise
+  scheme: Pick<InputScheme, 'actions' | 'buttonAliases' | 'buttonPriority'>
+  game?: Pick<Game, 'inputReader' | 'inputMotions' | 'inputMoves'>
+  options: DrillSessionOptions
+}
+
+const reader = createSequenceInputReader()
+const inputGame = createInputGame({ reader })
+
+function clipRuns(runs: InputRuns, fromTick: number, toTick: number): InputRuns {
+  return runs.flatMap((run) => {
+    const startTick = Math.max(run.startTick, fromTick)
+    const frames = Math.min(run.startTick + run.frames - 1, toTick) - startTick + 1
+    return frames > 0 ? [{ ...run, startTick, frames }] : []
+  })
+}
+
+function hasInput({ direction, held }: InputRuns[number]): boolean {
+  return held.length > 0 || !isNeutralDirection(direction)
+}
+
+// Input delay leaves unread frames after “Go!”.
+function addUnreadFrames(runs: InputRuns, goTick: number, frames: number): InputRuns {
+  if (frames <= 0) return runs
+  const [first, ...others] = runs
+  return first && !hasInput(first)
+    ? [{ ...first, startTick: goTick, frames: first.frames + frames }, ...others]
+    : [{ direction: NEUTRAL_INPUT.direction, held: NEUTRAL_INPUT.held, startTick: goTick, frames }, ...runs]
+}
+
+function isSameSnapshot(first: DrillSnapshot, second: DrillSnapshot): boolean {
+  return (Object.keys(second) as (keyof DrillSnapshot)[]).every((key) => first[key] === second[key])
+}
+
+function toFrames(seconds: number): number {
+  return Math.round(seconds * DEFAULT_FRAMES_PER_SECOND)
+}
+
+function getCountdownFrames({ pauseSeconds }: DrillSessionOptions): number {
+  return Math.min(DEFAULT_COUNTDOWN_FRAMES, Math.floor(toFrames(pauseSeconds) * LARGEST_COUNTDOWN_SHARE))
+}
+
+type Choice = ReturnType<typeof getChosenInputs>
+type GoalChoices = { inputs: Choice; buttons: Choice }
+
+const NO_CHOICE: Choice = { chosen: [], others: [] }
+const NO_CHOICES: GoalChoices = { inputs: NO_CHOICE, buttons: NO_CHOICE }
+
+function createGoal(exercise: TrainerExercise, { buttonAliases }: Pick<InputScheme, 'buttonAliases'>, { motions, priority }: Pick<MoveInputCommandOptions, 'motions' | 'priority'> = {}, { inputs, buttons }: GoalChoices = NO_CHOICES) {
+  const { input, stages, conditions = {}, stageGaps, holdDurations, chargeDurations, regions, rotation, alternatives, skippedDiagonals, cancelledMove } = exercise
+  const moveOptions = { stageGaps, holdDurations, chargeDurations, regions, rotation, alternatives, skippedDiagonals, cancelledMove, buttonAliases }
+  const gameOptions = { ...moveOptions, motions, priority }
+  const move = moveInputToCommand(input, gameOptions)
+  const selectDrilled = (command: typeof move) => stages ? reader.metadata.selectStages(command, stages) : command
+  const hasChosenInputs = inputs.chosen.length > 0
+  const hasChosenButtons = buttons.chosen.length > 0
+  const counted = hasChosenInputs ? createChosenInputs(input, inputs.chosen, gameOptions) : { command: move, shown: moveInputToCommand(input, moveOptions) }
+  const selectCounted = (command: typeof move, chosenButtons: readonly string[]) => selectDrilled(selectButtons(command, chosenButtons))
+  const otherMotions = hasChosenInputs ? inputs.others.map((motion) => ({ ...selectDrilled(createChosenInputs(input, [motion], gameOptions).command), id: motion })) : []
+  // A longer motion can also match its allowed prefix.
+  const excludedInputs = otherMotions.filter(({ id }) => inputs.chosen.some((motion) => id.startsWith(motion)))
+  const otherInputs = [
+    ...otherMotions,
+    ...(hasChosenButtons ? buttons.others.map((button) => ({ ...selectCounted(counted.command, [button]), id: button })) : []),
+  ]
+  const description = reader.metadata.describeCommand(selectCounted(counted.shown, buttons.chosen))
+  if (!description) throw new Error(`The input reader cannot read “${input}”.`)
+  return { goal: { move, stages, input: hasChosenInputs || hasChosenButtons ? selectCounted(counted.command, buttons.chosen) : undefined, otherInputs, excludedInputs, requiredButtons: buttons.chosen, minGrade: conditions.minGrade, earlyInputs: conditions.earlyInputs }, description }
+}
+
+export function describeExercise(exercise: TrainerExercise, scheme: Pick<InputScheme, 'buttonAliases'>): CommandDescription {
+  return createGoal(exercise, scheme).description
+}
+
+function getChoices({ exercise, scheme, game, options }: DrillDefinition): GoalChoices {
+  return { inputs: getChosenInputs(exercise, getReadableMotions(exercise.moves, game ?? {}, scheme), options.inputs, scheme.buttonAliases), buttons: getChosenButtons(exercise, scheme, options.buttons) }
+}
+
+function defineDrill(definition: DrillDefinition): SessionDefinition<SignFacing> & { goal: CommandDescription } {
+  const { exercise, scheme, game = {}, options } = definition
+  const { inputReader, inputMoves = [] } = game
+  const motions = getReadableMotions(exercise.moves, game, scheme)
+  const { id, name, input, gradeFirstHold } = exercise
+  const { buttonAliases } = scheme
+  const { goal, description } = createGoal(exercise, scheme, { motions, priority: inputMoves.find((candidate) => candidate.input === input)?.priority }, getChoices(definition))
+  const countdownFrames = getCountdownFrames(options)
+  const feedbackFrames = toFrames(options.pauseSeconds) - countdownFrames
+  const gameMode: InputExerciseGameModeDefinition = {
+    id,
+    kind: INPUT_EXERCISE_GAME_MODE_KIND,
+    name,
+    description: input,
+    goal: { ...goal, firstTryOnly: options.firstTryOnly },
+    gradeFirstHold,
+    reps: options.reps,
+    countdownFrames: countdownFrames + options.inputDelayFrames,
+    timeoutFrames: toFrames(options.timeoutSeconds),
+  }
+  return {
+    goal: description,
+    engine: {
+      inputReader: {
+        id: exercise.id,
+        kind: SEQUENCE_INPUT_READER_ID,
+        config: { ...inputReader, buttonPriority: scheme.buttonPriority },
+        commands: [
+          ...scheme.actions.map((action) => moveInputToCommand(action)),
+          ...getReadableMoves(exercise.moves, game, scheme)
+            .filter((candidate) => candidate.input !== input && isExerciseAvailable(candidate, scheme))
+            .map(({ input: other, priority, cancelledMove, chargeDurations }) => moveInputToCommand(other, { priority, motions, buttonAliases, cancelledMove, chargeDurations })),
+        ],
+      },
+      inputRunHistoryLimit: getAttemptFrames(description, options),
+      outcomeResetFrames: { failure: feedbackFrames, success: feedbackFrames },
+      systems: { [GAME_MODES_SYSTEM_ID]: { definitions: [gameMode] } },
+    },
+    players: [{ id: PLAYER_ID, facing: DRILL_SIDES[options.side].facing }],
+    gameModeId: id,
+    inputDelayFrames: options.inputDelayFrames,
+  }
+}
+
+// Reserve a full timeout per stage and one for a pending cancel.
+function getAttemptFrames({ stages }: CommandDescription, options: DrillSessionOptions): number {
+  return (stages.length + 1) * toFrames(options.timeoutSeconds) + getCountdownFrames(options) + options.inputDelayFrames
+}
+
+function getExerciseProgress(state: ReturnType<typeof createSession>['state']) {
+  const progress = getGameModeState(state)?.progress
+  const exercise = progress && inputGame.getExerciseState(progress)
+  if (!exercise) throw new Error('The drill has no exercise state.')
+  return { progress, exercise }
+}
+
+function startSession(definition: SessionDefinition<SignFacing> & { goal: CommandDescription }, options: DrillSessionOptions, hasCancelledMove: boolean): LiveSession<DrillSnapshot> {
+  const countdownFrames = getCountdownFrames(options)
+  const { state, runtime } = createSession(inputGame, definition, SESSION_SEED)
+  const rawInputLog = createRawInputLog(options.inputDelayFrames)
+  let attempts: readonly DrillAttempt[] = []
+  let endedRuns: InputRuns = []
+  let shown: DrillSnapshot | undefined
+  let isStopped = false
+
+  const getExercise = () => getExerciseProgress(state)
+  const isFinished = () => isStopped || getExercise().exercise.phase === INPUT_EXERCISE_PHASE.COMPLETE
+  const getRuns = () => state.players[0]?.inputRuns ?? []
+  const getGoTick = ({ progress }: ReturnType<typeof getExercise>) => progress.attemptStartedAtTick - options.inputDelayFrames
+  const getPhase = (current: ReturnType<typeof getExercise>): DrillSnapshot['phase'] => {
+    const { phase } = current.exercise
+    return phase === INPUT_EXERCISE_PHASE.COUNTDOWN && state.tick >= getGoTick(current) ? INPUT_EXERCISE_PHASE.LISTENING : phase
+  }
+
+  const isOpen = (current: ReturnType<typeof getExercise>) => {
+    const phase = getPhase(current)
+    return phase === INPUT_EXERCISE_PHASE.LISTENING || phase === INPUT_EXERCISE_PHASE.READING
+  }
+
+  const getRunsSinceGo = (current: ReturnType<typeof getExercise>, toTick: number): InputRuns => {
+    const goTick = getGoTick(current)
+    const { attemptStartedAtTick } = current.progress
+    const runs = clipRuns(getRuns(), attemptStartedAtTick, toTick)
+    return addUnreadFrames(runs, goTick, Math.min(attemptStartedAtTick - 1, toTick) - goTick + 1)
+  }
+
+  const getAttemptRuns = (current: ReturnType<typeof getExercise>): InputRuns => {
+    const { verdict } = current.exercise
+    const isWaitingForCancel = hasCancelledMove && verdict?.success === false
+    const endTick = isWaitingForCancel ? state.tick : verdict?.command.tick ?? state.tick
+    return isOpen(current) ? getRunsSinceGo(current, endTick).slice(-DISPLAYED_RUNS) : endedRuns
+  }
+
+  const getTimeLeft = (current: ReturnType<typeof getExercise>): DrillSnapshot['timeLeft'] => {
+    const phase = getPhase(current)
+    const goTick = getGoTick(current)
+    const { lastCorrectTick, timeoutFrames, verdict } = current.exercise
+    if (phase === INPUT_EXERCISE_PHASE.COUNTDOWN) return { frames: countdownFrames, remainingFrames: Math.min(countdownFrames, Math.max(0, goTick - state.tick)) }
+    if (!isOpen(current)) return undefined
+    const startTick = lastCorrectTick === undefined ? goTick : lastCorrectTick + 1 - options.inputDelayFrames
+    const enteredTick = verdict ? verdict.command.tick - options.inputDelayFrames : state.tick
+    const remainingFrames = startTick + timeoutFrames - 1 - enteredTick
+    return { frames: timeoutFrames, remainingFrames: Math.min(timeoutFrames, Math.max(0, remainingFrames)) }
+  }
+
+  return {
+    step(input) {
+      if (isFinished()) {
+        rawInputLog.addHolds(input.timing)
+        return
+      }
+      stepSessionDraft(state, runtime, { [PLAYER_ID]: input })
+      rawInputLog.add(state.tick, input.timing)
+      const current = getExercise()
+      const { results } = current.exercise
+      const result = results.at(-1)
+      if (!result || results.length === attempts.length) return
+      const { attemptStartedAtTick } = current.progress
+      const oldRuns = getRuns().filter(({ startTick }) => startTick < attemptStartedAtTick)
+      const countdownStart = attemptStartedAtTick - countdownFrames
+      const beganBeforeGo = !result.success && oldRuns.some((run) => hasInput(run) && run.startTick + run.frames > countdownStart)
+      const times = rawInputLog.takeAttempt(getGoTick(current), result.tick)
+      const timing = getAttemptTiming({ goal: definition.goal, attempt: times, holds: rawInputLog.getHolds(), facing: DRILL_SIDES[options.side].facing, hasCancelledMove, analysis: result.report?.analysis })
+      const runs = getRunsSinceGo(current, result.tick)
+      const beforeGo = oldRuns.at(-1)
+      const firstRead = runs.find(({ startTick }) => startTick === attemptStartedAtTick)
+      const heldBeforeGo = firstRead?.held.some((button) => beforeGo?.held.includes(button)) === true
+      attempts = [...attempts, {
+        result: beganBeforeGo ? { ...result, beganBeforeGo } : result,
+        runs,
+        times,
+        timing,
+        ignoredTicks: heldBeforeGo ? [attemptStartedAtTick] : [],
+      }]
+      endedRuns = runs.slice(-DISPLAYED_RUNS)
+    },
+    stop() {
+      isStopped = true
+    },
+    getSnapshot() {
+      const current = getExercise()
+      const { progress, exercise } = current
+      const isOver = exercise.phase === INPUT_EXERCISE_PHASE.FEEDBACK || exercise.phase === INPUT_EXERCISE_PHASE.COMPLETE
+      const next: DrillSnapshot = {
+        phase: getPhase(current),
+        timeLeft: getTimeLeft(current),
+        successes: progress.successes,
+        streak: progress.streak,
+        report: exercise.report,
+        endedAttempt: isOver ? attempts.at(-1) : undefined,
+        attempts,
+        attemptRuns: getAttemptRuns(current),
+        holds: rawInputLog.getHolds(),
+      }
+      if (!shown || !isSameSnapshot(shown, next)) shown = next
+      return shown
+    },
+    isFinished,
+    isAwaitingRelease: () => rawInputLog.getHolds().some((hold) => hold.endMs === undefined && attempts.some(({ times }) => beganDuring(hold, times))),
+  }
+}
+
+export function createDrill(definition: DrillDefinition): Drill {
+  const session = defineDrill(definition)
+  const choices = getChoices(definition)
+  const { runtime: { inputReader: { commands } } } = createSession(inputGame, session, SESSION_SEED)
+  return {
+    goal: session.goal,
+    moves: new Map(commands.flatMap((command) => {
+      const description = reader.metadata.describeCommand(command)
+      return description ? [[command.id, description]] : []
+    })),
+    cancelledMoveName: definition.exercise.cancelledMove?.name,
+    chosenInputs: choices.inputs.chosen,
+    chosenButtons: choices.buttons.chosen,
+    buttons: definition.scheme.actions,
+    buttonWindowFrames: resolveSequenceReaderConfig(definition.game?.inputReader).simultaneousButtonWindow,
+    createSession: () => startSession(session, definition.options, definition.exercise.cancelledMove !== undefined),
+  }
+}

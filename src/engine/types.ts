@@ -43,10 +43,18 @@ export type InputEdge = {
   source: typeof INPUT_EDGE_SOURCE[keyof typeof INPUT_EDGE_SOURCE]
 }
 
+export type InputSourceHold = Pick<InputEdge, 'source'> & {
+  sourceId: string
+  inputs: Pick<InputEdge, 'input' | 'inputKind'>[]
+  startMs: number
+  endMs?: number
+}
+
 export type InputTiming = {
   sampledTick: number
   sampledAtMs: number
   edges: InputEdge[]
+  sourceHolds?: InputSourceHold[]
 }
 
 export type PlayerInputFrame = {

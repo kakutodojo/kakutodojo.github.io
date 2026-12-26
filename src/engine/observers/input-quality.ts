@@ -23,7 +23,7 @@ import {
 } from './input-quality-parts'
 import { findUnseenInputs, getDurationMs, type ControlDescriber, type UnseenInput } from './input-real-time'
 
-const INPUT_GRADE = {
+export const INPUT_GRADE = {
   PERFECT: 'perfect',
   NEAR_PERFECT: 'near-perfect',
   GOOD: 'good',

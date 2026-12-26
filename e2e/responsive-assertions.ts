@@ -5,8 +5,9 @@ export const VIEWPORTS = {
   mobile: { name: 'mobile', width: 360, height: 800 },
   smallTablet: { name: 'small tablet', width: 504, height: 900 },
   breakpointEdge: { name: 'breakpoint edge', width: 688, height: 900 },
-  desktop: { name: 'desktop', width: 1440, height: 900 },
-  fullHd: { name: 'full hd', width: 1920, height: 1080 },
+  wideBreakpointEdge: { name: 'wide breakpoint edge', width: 928, height: 900 },
+  desktop: { name: 'desktop', width: 1920, height: 1080 },
+  largeDesktop: { name: 'large desktop', width: 2560, height: 1440 },
 } as const
 
 export const MINIMUM_TOUCH_TARGET_PX = 44

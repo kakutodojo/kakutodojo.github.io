@@ -44,6 +44,10 @@ export const NUMPAD_DIRECTION_STEPS: ReadonlyMap<string, DirectionStep> = new Ma
   ['9', DIRECTION_STEP.UP_FORWARD],
 ])
 
+export const NUMPAD_DIRECTION_BY_STEP: ReadonlyMap<string, string> = new Map(
+  [...NUMPAD_DIRECTION_STEPS].map(([digit, step]) => [step, digit]),
+)
+
 export const DIRECTION_STEP_VECTOR: Readonly<Record<DirectionStep, { x: AxisDirection; y: AxisDirection }>> = {
   [DIRECTION_STEP.DOWN_BACK]: { x: AXIS_NEGATIVE, y: AXIS_NEGATIVE },
   [DIRECTION_STEP.DOWN]: { x: AXIS_NEUTRAL, y: AXIS_NEGATIVE },

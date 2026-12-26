@@ -50,3 +50,7 @@ export function loadCharacters(game: Game) {
 export function isGameEnabled(game: Game) {
   return game.state === undefined || game.state === GAME_STATE.enabled
 }
+
+export function hasInputPractice(game: Game) {
+  return isGameEnabled(game) && game.inputReader !== undefined
+}

@@ -4,7 +4,7 @@ import { CONTROLLER_BUTTONS_BY_ID, type BindingLayoutProps } from './binding-lay
 
 export function LeverlessBindingLayout({ actions, bindings, onChange }: BindingLayoutProps) {
   const buttons = CONTROLLER_BUTTONS_BY_ID
-  return <div className="leverless-binding-layout" aria-label="Leverless button layout">
+  return <div className="leverless-binding-layout">
     <BindingButtonGroup group="center">
       <BindingButton actions={actions} bindings={bindings} button={buttons.BtnBack} className="leverless-binding-select" onChange={onChange} /><BindingButton actions={actions} bindings={bindings} button={buttons.BtnStart} className="leverless-binding-start" onChange={onChange} />
     </BindingButtonGroup>

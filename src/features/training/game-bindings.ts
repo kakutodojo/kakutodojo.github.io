@@ -1,17 +1,17 @@
 import { CONTROLLER_BUTTONS, DEFAULT_BINDING_PROFILE } from './constants'
 import { getConfiguredMacroOption, getConfigMacros, isPrimitiveActionOption } from './game-config-macros'
 import { getHeldInput, getReleasedInput, SIMULTANEOUS_INPUT_SEPARATOR } from '@/lib/eddieinput'
-import { getBindableActionId, getEddienputActionNotation } from '@/lib/eddieinput-config-generation.js'
+import { CONFIGURABLE_MACRO_KIND, getBindableActionId, getEddienputActionNotation } from '@/lib/eddieinput-config-generation.js'
 import type { BindingAction, BindingLayout, EddienputConfiguration, InputScheme, ResetShortcutSelection } from './types'
 
 const RESET_BUTTON_SYMBOL = 'RESET_BUTTON'
 
-export const RESET_SHORTCUT_ISSUE = {
+const RESET_SHORTCUT_ISSUE = {
   sameAsModifier: 'sameAsModifier',
   boundWithoutModifier: 'boundWithoutModifier',
 } as const
 
-export type ResetShortcutIssue = typeof RESET_SHORTCUT_ISSUE[keyof typeof RESET_SHORTCUT_ISSUE]
+type ResetShortcutIssue = typeof RESET_SHORTCUT_ISSUE[keyof typeof RESET_SHORTCUT_ISSUE]
 
 const actionNotationLabelsCache = new WeakMap<InputScheme, Record<string, string>>()
 
@@ -89,7 +89,7 @@ export function getRemappedConfig(config: EddienputConfiguration, scheme: InputS
   for (const macro of scheme.configurableMacros ?? []) {
     const option = getConfiguredMacroOption(getConfigMacros(config), scheme, macro)
     if (!option) continue
-    if (macro.kind === 'actionOverride' && !isPrimitiveActionOption(macro, option.actions)) {
+    if (macro.kind === CONFIGURABLE_MACRO_KIND.actionOverride && !isPrimitiveActionOption(macro, option.actions)) {
       const buttonId = getBoundButtonId(bindings, macro.id)
       if (buttonId) {
         actionOverrideSymbols.set(option.actions.map((action) => getEddienputActionNotation(scheme, action)).join(SIMULTANEOUS_INPUT_SEPARATOR), buttonId)

@@ -6,10 +6,14 @@ import type { TrainerSettings } from '@/store/input-trainer-store'
 import type { DrillSearch } from '../drill-options'
 import type { TrainerExercise } from '../exercises'
 
-export type InputTrainer = {
+export type TrainerData = {
   game: Game
   exercises: readonly TrainerExercise[]
   scheme: InputScheme
+}
+
+export type InputTrainer = TrainerData & {
+  untranslated: TrainerData
   settings: Required<TrainerSettings>
   updateSettings: (settings: TrainerSettings) => void
   notation: CommandNotation

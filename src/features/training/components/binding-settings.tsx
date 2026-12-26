@@ -1,7 +1,26 @@
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react'
 import { BindingStyleContext, ControllerNotationContext, GamepadBindingLayout, LeverlessBindingLayout, StickBindingLayout, WasdBindingLayout } from './binding-layouts'
-import { BINDING_LAYOUT, BINDING_LAYOUT_LABELS, BINDING_LAYOUTS, CONTROLLER_NOTATION_LABELS, CONTROLLER_NOTATIONS } from '../constants'
+import { ToggleGroup } from './toggle-group'
+import { BINDING_LAYOUT, BINDING_LAYOUTS, CONTROLLER_NOTATION_LABELS, CONTROLLER_NOTATIONS } from '../constants'
 import type { ComponentType, ReactNode } from 'react'
 import type { BindingAction, BindingLayout, ControllerNotation, Game, InputScheme } from '../types'
+
+const LAYOUT_LABELS = {
+  [BINDING_LAYOUT.leverless]: msg({ id: 'training.bindings.layout.leverless' }),
+  [BINDING_LAYOUT.wasd]: msg({ id: 'training.bindings.layout.wasd' }),
+  [BINDING_LAYOUT.stick]: msg({ id: 'training.bindings.layout.stick' }),
+  [BINDING_LAYOUT.gamepad]: msg({ id: 'common.gamepad' }),
+  [BINDING_LAYOUT.keyboard]: msg({ id: 'training.bindings.keyboard' }),
+}
+
+const LAYOUT_DESCRIPTIONS = {
+  [BINDING_LAYOUT.leverless]: msg({ id: 'training.bindings.layoutLabel.leverless' }),
+  [BINDING_LAYOUT.wasd]: msg({ id: 'training.bindings.layoutLabel.wasd' }),
+  [BINDING_LAYOUT.stick]: msg({ id: 'training.bindings.layoutLabel.stick' }),
+  [BINDING_LAYOUT.gamepad]: msg({ id: 'training.bindings.layoutLabel.gamepad' }),
+  [BINDING_LAYOUT.keyboard]: msg({ id: 'training.bindings.layoutLabel.keyboard' }),
+}
 
 type BindingLayoutComponentProps = {
   actions: BindingAction[]
@@ -16,8 +35,6 @@ const BINDING_LAYOUT_COMPONENTS: Record<BindingLayout, ComponentType<BindingLayo
   [BINDING_LAYOUT.leverless]: LeverlessBindingLayout,
   [BINDING_LAYOUT.keyboard]: LeverlessBindingLayout,
 }
-const BINDING_LAYOUT_OPTION_CLASS = 'binding-layout-option'
-const SELECTED_BINDING_LAYOUT_OPTION_CLASS = `${BINDING_LAYOUT_OPTION_CLASS} selected`
 
 type BindingSettingsProps = {
   game: Game
@@ -35,41 +52,39 @@ type BindingSettingsProps = {
 }
 
 export function BindingSettings({ game, scheme, actions, bindings, layout, notation, onSchemeChange, onNotationChange, onLayoutChange, onBindingChange, keyboardBindings, headingId }: BindingSettingsProps) {
+  const { i18n } = useLingui()
   const BindingLayoutComponent = BINDING_LAYOUT_COMPONENTS[layout]
 
   return (
     <fieldset className="binding-remap" aria-labelledby={headingId}>
-      {headingId === undefined && <legend>Button bindings</legend>}
+      {headingId === undefined && <legend><Trans id="training.bindings.title" /></legend>}
       <div className="binding-remap-controls">
         {(game.inputSchemes?.length ?? 0) > 1 && <div className="game-setting-control">
-          <span>Control scheme</span>
-          <div className="binding-layout-toggle" role="group" aria-label="Control scheme">
-            {game.inputSchemes?.map((item) => <button className={scheme.id === item.id ? SELECTED_BINDING_LAYOUT_OPTION_CLASS : BINDING_LAYOUT_OPTION_CLASS} key={item.id} type="button" aria-pressed={scheme.id === item.id} onClick={() => onSchemeChange(item.id)}>
-              {item.icon && <span className="control-scheme-icon" style={{ color: item.color }}>{item.icon}</span>}
-              {item.name}
-            </button>)}
-          </div>
+          <span><Trans id="common.controlScheme" /></span>
+          <ToggleGroup
+            label={i18n.t('common.controlScheme')}
+            options={(game.inputSchemes ?? []).map(({ id, icon, color, name }) => ({ id, label: <>{icon && <span className="control-scheme-icon" style={{ color }}>{icon}</span>}{name}</> }))}
+            selected={scheme.id}
+            onChange={onSchemeChange}
+          />
         </div>}
         {layout !== BINDING_LAYOUT.keyboard && <div className="controller-notation-setting">
-          <span>Gamepad labels</span>
-          <div className="binding-layout-toggle" role="group" aria-label="Gamepad labels">
-            {CONTROLLER_NOTATIONS.map((item) => <button className={notation === item ? SELECTED_BINDING_LAYOUT_OPTION_CLASS : BINDING_LAYOUT_OPTION_CLASS} key={item} type="button" aria-pressed={notation === item} onClick={() => onNotationChange(item)}>
-              {CONTROLLER_NOTATION_LABELS[item]}
-            </button>)}
-          </div>
+          <span><Trans id="training.bindings.gamepadLabels" /></span>
+          <ToggleGroup label={i18n.t('training.bindings.gamepadLabels')} options={CONTROLLER_NOTATIONS.map((id) => ({ id, label: CONTROLLER_NOTATION_LABELS[id] }))} selected={notation} onChange={onNotationChange} />
         </div>}
       </div>
       <div className="binding-layout-setting">
-        <span>Controller</span>
-        <div className="binding-layout-toggle" role="group" aria-label="Binding layout">
-          {BINDING_LAYOUTS.map((item) => <button className={layout === item ? SELECTED_BINDING_LAYOUT_OPTION_CLASS : BINDING_LAYOUT_OPTION_CLASS} key={item} type="button" aria-pressed={layout === item} disabled={item === BINDING_LAYOUT.keyboard && keyboardBindings === undefined} onClick={() => onLayoutChange(item)}>
-            {BINDING_LAYOUT_LABELS[item]}
-          </button>)}
-        </div>
+        <span><Trans id="common.controller" /></span>
+        <ToggleGroup
+          label={i18n.t('training.bindings.layoutTitle')}
+          options={BINDING_LAYOUTS.map((id) => ({ id, label: i18n.t(LAYOUT_LABELS[id]), disabled: id === BINDING_LAYOUT.keyboard && keyboardBindings === undefined }))}
+          selected={layout}
+          onChange={onLayoutChange}
+        />
       </div>
       {layout === BINDING_LAYOUT.keyboard && keyboardBindings !== undefined ? keyboardBindings : <ControllerNotationContext.Provider value={notation}>
         <BindingStyleContext.Provider value={{ gameId: game.id, styleId: scheme.styleId ?? scheme.id }}>
-          <div className={`binding-layout binding-layout-${layout}`} role="group" aria-label={`${layout} button layout`}>
+          <div className={`binding-layout binding-layout-${layout}`} role="group" aria-label={i18n.t(LAYOUT_DESCRIPTIONS[layout])}>
             <BindingLayoutComponent actions={actions} bindings={bindings} onChange={onBindingChange} />
           </div>
         </BindingStyleContext.Provider>

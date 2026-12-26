@@ -10,7 +10,7 @@ const DIRECTIONS = [
 
 export function GamepadBindingLayout({ actions, bindings, onChange }: BindingLayoutProps) {
   const buttons = CONTROLLER_BUTTONS_BY_ID
-  return <div className="gamepad-binding-layout" aria-label="Gamepad button layout">
+  return <div className="gamepad-binding-layout">
     <span className="gamepad-shoulder-group gamepad-shoulder-group-left" aria-hidden="true" /><span className="gamepad-shoulder-group gamepad-shoulder-group-right" aria-hidden="true" />
     <BindingButtonGroup group="shoulders">
       <BindingButton actions={actions} bindings={bindings} button={buttons.TriggerL} className="gamepad-binding-lt" onChange={onChange} /><BindingButton actions={actions} bindings={bindings} button={buttons.BtnShoulderL} className="gamepad-binding-lb" onChange={onChange} /><BindingButton actions={actions} bindings={bindings} button={buttons.BtnShoulderR} className="gamepad-binding-rb" onChange={onChange} /><BindingButton actions={actions} bindings={bindings} button={buttons.TriggerR} className="gamepad-binding-rt" onChange={onChange} />

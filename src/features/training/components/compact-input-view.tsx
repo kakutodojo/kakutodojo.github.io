@@ -1,19 +1,22 @@
+import type { I18n } from '@lingui/core'
+import { useLingui } from '@lingui/react'
 import { Fragment } from 'react'
 import { mirrorDirection } from '@/lib/eddieinput'
 import { ACTION_STYLE_SURFACE, getActionStyleClass } from '@/lib/action-style-class'
 import { getCompactInputGroups } from '../compact-input'
 import { getActionNotationLabels } from '../game-bindings'
-import { getParseErrorMessage } from '../input-actions'
 import { PLAYER_SIDE } from '../constants'
 import { INPUT_REF_KIND } from '@/lib/eddieinput-types'
-import { MOTION_MARKER, type MotionGroup, type MotionMarker, type MotionToken } from '../input-motion-groups'
+import { MOTION_MARKER, type MotionGroup, type MotionToken } from '../input-motion-groups'
 import type { InputScheme, PlayerSide } from '../types'
+import { InputError } from './input-error'
 
-const MOTION_MARKER_LABELS = {
-  [MOTION_MARKER.hold]: 'Hold',
-  [MOTION_MARKER.compactHold]: 'Hold',
-  [MOTION_MARKER.release]: 'Release',
-} as const satisfies Record<MotionMarker, string>
+const describeHold = (i18n: I18n, input: string) => i18n.t('training.compactInputs.hold', { input })
+const MARKER_DESCRIBERS = {
+  [MOTION_MARKER.hold]: describeHold,
+  [MOTION_MARKER.compactHold]: describeHold,
+  [MOTION_MARKER.release]: (i18n: I18n, input: string) => i18n.t('training.compactInputs.release', { input }),
+}
 
 type MotionGroupChipsProps = {
   gameId: string
@@ -24,19 +27,20 @@ type MotionGroupChipsProps = {
 }
 
 export function MotionGroupChips({ gameId, scheme, side, tokens, className = 'compact-input-group' }: MotionGroupChipsProps) {
+  const { i18n } = useLingui()
   const actionLabels = getActionNotationLabels(scheme)
 
   return <span className={className}>
     {tokens.map((token, index) => {
       const key = `${token.id}-${token.marker ?? 'plain'}-${index}`
-      const markerLabel = token.marker === undefined ? undefined : MOTION_MARKER_LABELS[token.marker]
+      const describeMarked = token.marker === undefined ? undefined : MARKER_DESCRIBERS[token.marker]
       const marker = token.marker === undefined ? null : <span className={`input-marker is-${token.marker}`} aria-hidden="true" />
 
       if (token.kind === INPUT_REF_KIND.direction) {
         const displayedDirection = side === PLAYER_SIDE.playerTwo ? mirrorDirection(token.id, scheme.directionNotation) : token.id
         const directionInput = scheme.directionNotation.directions.find((item) => item.id === displayedDirection)
         const label = directionInput?.label ?? displayedDirection
-        const ariaLabel = markerLabel === undefined ? label : `${markerLabel} ${label}`
+        const ariaLabel = describeMarked ? describeMarked(i18n, label) : label
 
         return <span className="compact-input-direction" key={key} aria-label={ariaLabel} title={ariaLabel}>
           {marker}{directionInput?.symbol ?? displayedDirection}
@@ -44,7 +48,7 @@ export function MotionGroupChips({ gameId, scheme, side, tokens, className = 'co
       }
 
       const notation = actionLabels[token.id] ?? token.id
-      const ariaLabel = markerLabel === undefined ? undefined : `${markerLabel} ${notation}`
+      const ariaLabel = describeMarked && describeMarked(i18n, notation)
 
       return <Fragment key={key}>
         {token.separatorBefore && <span className="compact-input-separator">{token.separatorBefore}</span>}
@@ -70,19 +74,19 @@ type CompactInputViewProps = {
 
 type CompactInputResult = {
   groups: MotionGroup[]
-  error?: string
+  error?: unknown
 }
 
 export function getCompactInputResult(source: string | undefined, scheme: InputScheme, macros: Record<string, string>): CompactInputResult {
   try {
     return { groups: getCompactInputGroups(source, scheme, macros) }
-  } catch (parseError) {
-    return { groups: [], error: getParseErrorMessage(parseError) }
+  } catch (error) {
+    return { groups: [], error }
   }
 }
 
 export function CompactInputView({ gameId, scheme, side, result: { groups, error }, title, mixupLabel, highlightMixups = true, ariaLabel }: CompactInputViewProps) {
-  if (error) return <p className="input-error">{error}</p>
+  if (error !== undefined) return <InputError error={error} />
   if (groups.length === 0) return null
 
   return <ol className="compact-inputs" aria-label={ariaLabel} title={title ?? mixupLabel}>

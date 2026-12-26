@@ -1,10 +1,13 @@
+import type { I18n } from '@lingui/core'
 import { DEFAULT_FRAMES_PER_SECOND, PLAYBACK_BLOCK_KIND } from './constants'
 import { parseSchemeEddieinput } from './input-actions'
+import { DURATION_UNIT_SEPARATOR, formatDecimal } from '@/i18n/format'
 import type { InputScheme, InputSection, InputSequence, MixupBlock } from './types'
 
 export type FrameRange = { min: number; max: number }
 
 const SECONDS_DECIMAL_PLACES = 2
+const DURATION_RANGE_SEPARATOR = '–'
 
 // Editors and previews request durations for the same sources.
 const MAX_CACHED_SOURCES = 1000
@@ -89,15 +92,9 @@ export function getPlaybackDurationRange(sections: InputSection[], scheme: Input
   return { min, max }
 }
 
-function getDurationSeconds(frames: number, fps = DEFAULT_FRAMES_PER_SECOND) {
-  return frames / fps
-}
-
-function formatSeconds(frames: number, fps = DEFAULT_FRAMES_PER_SECOND) {
-  return `${getDurationSeconds(frames, fps).toFixed(SECONDS_DECIMAL_PLACES)}s`
-}
-
-export function formatDurationRange(range: FrameRange, fps = DEFAULT_FRAMES_PER_SECOND) {
-  if (range.min === range.max) return `${range.min}F · ${formatSeconds(range.min, fps)}`
-  return `${range.min}–${range.max}F · ${formatSeconds(range.min, fps)}–${formatSeconds(range.max, fps)}`
+export function formatDurationRange({ min, max }: FrameRange, i18n: I18n, fps = DEFAULT_FRAMES_PER_SECOND) {
+  const [shortest, longest] = [min, max].map((frames) => i18n.t('training.playback.seconds', { value: formatDecimal(i18n, frames / fps, SECONDS_DECIMAL_PLACES) }))
+  return min === max
+    ? `${min}F${DURATION_UNIT_SEPARATOR}${shortest}`
+    : `${min}${DURATION_RANGE_SEPARATOR}${max}F${DURATION_UNIT_SEPARATOR}${shortest}${DURATION_RANGE_SEPARATOR}${longest}`
 }

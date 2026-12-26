@@ -1,4 +1,5 @@
 export const SIMULTANEOUS_INPUT_SEPARATOR = '+'
+export const CONFIGURABLE_MACRO_KIND = { macro: 'macro', actionOverride: 'actionOverride' }
 
 export function getBindableActionId(action) {
   return typeof action === 'string' ? action : action.id

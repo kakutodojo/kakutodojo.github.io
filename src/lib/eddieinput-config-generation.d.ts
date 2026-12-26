@@ -3,6 +3,7 @@ type BindableActionDefinition = string | { id: string; notation?: string }
 type InputSchemeDefaults = { bindableActions?: BindableActionDefinition[]; defaultBindings: { default: Record<string, string> } }
 
 export const SIMULTANEOUS_INPUT_SEPARATOR: '+'
+export const CONFIGURABLE_MACRO_KIND: { readonly macro: 'macro'; readonly actionOverride: 'actionOverride' }
 export function getBindableActionId(action: BindableActionDefinition): string
 export function getEddienputActionNotation(scheme: Pick<InputSchemeDefaults, 'bindableActions'>, actionId: string): string
 export function getOrderedEddienputMacroEntries(macros: Record<string, string>): [string, string][]

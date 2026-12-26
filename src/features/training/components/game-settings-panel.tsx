@@ -1,8 +1,13 @@
+import { Trans, useLingui } from '@lingui/react'
+import { LanguageSetting } from '@/components/language-setting'
+import { formatFrameUnit } from '@/i18n/format'
 import { BindingSettings } from './binding-settings'
 import { ConfigurableMacros } from './configurable-macros'
 import { GameConfigActions } from './game-config-actions'
 import { ResetShortcutSettings } from './reset-shortcut-settings'
 import { PreviewSettings } from './preview-settings'
+import { MAX_PRESS_LENGTH_FRAMES, MIN_PRESS_LENGTH_FRAMES } from '../constants'
+import { getPositiveInteger } from '../positive-integer'
 import { preventNumberInputScroll } from '../prevent-number-input-scroll'
 import type { BindingAction, BindingLayout, ControllerNotation, EddienputConfiguration, Game, InputScheme, ResetShortcutSelection } from '../types'
 
@@ -40,11 +45,13 @@ type GameSettingsActions = {
 }
 
 export function GameSettingsPanel({ game, settings, actions }: GameSettingsPanelProps) {
+  const { i18n } = useLingui()
   return <>
+    <LanguageSetting />
     <label className="default-press-length game-setting-control">
-      Default press length
-      <input type="number" min="1" max="8" step="1" value={settings.defaultPressLength} onWheel={preventNumberInputScroll} onChange={(event) => actions.setDefaultPressLength(Number.parseInt(event.target.value, 10) || 1)} />
-      <span>{settings.defaultPressLength === 1 ? 'frame' : 'frames'}</span>
+      <Trans id="training.gameSettings.defaultPressLength" />
+      <input type="number" min={MIN_PRESS_LENGTH_FRAMES} max={MAX_PRESS_LENGTH_FRAMES} value={settings.defaultPressLength} onWheel={preventNumberInputScroll} onChange={(event) => actions.setDefaultPressLength(getPositiveInteger(event.target.value))} />
+      <span>{formatFrameUnit(i18n, settings.defaultPressLength)}</span>
     </label>
     <section className="game-config">
       <BindingSettings game={game} scheme={settings.scheme} actions={settings.bindingActions} bindings={settings.bindings} layout={settings.bindingLayout} notation={settings.controllerNotation} onSchemeChange={actions.selectScheme} onNotationChange={actions.setControllerNotation} onLayoutChange={actions.setBindingLayout} onBindingChange={actions.updateBinding} />

@@ -3,7 +3,6 @@ import { createEddieinputParser } from '@/lib/eddieinput'
 import { getEddienputActionNotation } from '@/lib/eddieinput-config-generation.js'
 import type { InputScheme } from './types'
 
-const PARSE_ERROR_FALLBACK = 'The input could not be parsed.'
 const nonPhysicalActionsCache = new WeakMap<InputScheme, ReadonlySet<string>>()
 
 export function getNonPhysicalActions(scheme: InputScheme): ReadonlySet<string> {
@@ -33,8 +32,4 @@ export function createSchemeEddieinputParser(scheme: InputScheme, macros: Record
 
 export function parseSchemeEddieinput(source: string, scheme: InputScheme, macros: Record<string, string>) {
   return createSchemeEddieinputParser(scheme, macros).parse(source).frames
-}
-
-export function getParseErrorMessage(error: unknown) {
-  return error instanceof Error ? error.message : PARSE_ERROR_FALLBACK
 }

@@ -1,6 +1,6 @@
 export type ConnectedGamepad = {
   index: number
-  label: string
+  name: string
   buttonCount: number
 }
 
@@ -30,9 +30,9 @@ export function assignGamepad(preferred: GamepadAssignments, playerId: string, g
 }
 
 export function isSameList(first: readonly ConnectedGamepad[], second: readonly ConnectedGamepad[]): boolean {
-  return first.length === second.length && first.every(({ index, label, buttonCount }, position) => {
+  return first.length === second.length && first.every(({ index, name, buttonCount }, position) => {
     const other = second[position]
-    return index === other?.index && label === other.label && buttonCount === other.buttonCount
+    return index === other?.index && name === other.name && buttonCount === other.buttonCount
   })
 }
 

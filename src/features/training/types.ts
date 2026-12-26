@@ -1,4 +1,6 @@
+import type { Locale } from '@/i18n/locale'
 import type { DirectionNotation } from '@/lib/eddieinput'
+import type { CONFIGURABLE_MACRO_KIND } from '@/lib/eddieinput-config-generation.js'
 import type { EddienputConfiguration } from '../../../schemas/eddienput-config.generated'
 import type { CancelledMove } from '@/engine/implementations/2d/sequence/command'
 import type { SequenceReaderConfig } from '@/engine/implementations/2d/sequence/presets'
@@ -44,6 +46,20 @@ export type Game = {
   inputMotions?: MoveInputCommandOptions['motions']
   inputMoves?: InputMove[]
   inputExercises?: InputExercise[]
+  translations?: Partial<Record<Locale, GameTranslation>>
+}
+
+type GameTranslation = {
+  name?: string
+  shortName?: string
+  description?: string
+  directions?: Record<string, string>
+  schemes?: Record<string, string>
+  actions?: Record<string, { label?: string; bindingLabel?: string; compactLabel?: string }>
+  macros?: Record<string, { label?: string; options?: Record<string, string> }>
+  exercises?: Record<string, { name?: string; description?: string }>
+  cancelledMoves?: Record<string, string>
+  characters?: Record<string, string>
 }
 
 export type InputMove = { input: string; isShared?: boolean; cancelledMove?: InputExercise['cancelledMove'] } & Pick<MoveInputCommandOptions, 'priority' | 'chargeDurations'>
@@ -61,7 +77,7 @@ export type InputExercise = {
   reps?: number
   views?: string[]
   alternatives?: string[]
-  cancelledMove?: { name: string } & CancelledMove
+  cancelledMove?: { id: string; name: string } & CancelledMove
 } & Pick<InputExerciseGoal, 'stages'>
   & Pick<InputExerciseGameModeDefinition, 'gradeFirstHold'>
   & Pick<MoveInputCommandOptions, 'stageGaps' | 'holdDurations' | 'chargeDurations' | 'regions' | 'rotation' | 'skippedDiagonals'>
@@ -104,7 +120,7 @@ type BindableActionDefinition = string | {
   fallbackMacros?: string[]
 }
 type BindingDefaults = { default: Record<string, string> } & Partial<Record<BindingLayout, Record<string, string>>>
-export type ConfigurableMacro = { id: string; label?: string; kind?: 'macro' | 'actionOverride'; options: ConfigurableMacroOption[] }
+export type ConfigurableMacro = { id: string; label?: string; kind?: typeof CONFIGURABLE_MACRO_KIND[keyof typeof CONFIGURABLE_MACRO_KIND]; options: ConfigurableMacroOption[] }
 type ConfigurableMacroOption = { id: string; label?: string; actions: string[] }
 
 export type InputSequence = { id: number; description: string; source: string; loops: number }
@@ -144,4 +160,5 @@ export type Character = {
   id: string
   name: string
   moves?: Readonly<Record<string, readonly CharacterMove[]>>
+  translations?: Partial<Record<Locale, { name?: string; moves?: Record<string, string> }>>
 }

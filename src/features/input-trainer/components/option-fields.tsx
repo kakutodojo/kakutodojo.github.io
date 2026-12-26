@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react'
 import { useId, useRef, useState } from 'react'
 import { preventNumberInputScroll } from '@/features/training/prevent-number-input-scroll'
 
@@ -39,6 +40,7 @@ export function NumberField({ label, value, minimum, maximum, step = WHOLE_NUMBE
   | { onReset: () => void; isDefault: boolean }
   | { onReset?: undefined; isDefault?: undefined }
 )) {
+  const { i18n } = useLingui()
   const id = useId()
   const allowsFractions = step < WHOLE_NUMBER_STEP
   const input = useRef<HTMLInputElement>(null)
@@ -72,7 +74,7 @@ export function NumberField({ label, value, minimum, maximum, step = WHOLE_NUMBE
         onBlur={() => setDraft(undefined)}
         onWheel={preventNumberInputScroll}
       />
-      {onReset && !isDefault && <button type="button" className="side-option number-reset" aria-label={`Reset ${label}`} title={`Reset ${label}`} onClick={() => {
+      {onReset && !isDefault && <button type="button" className="side-option number-reset" aria-label={i18n.t('inputTrainer.options.resetOption', { option: label })} title={i18n.t('inputTrainer.options.resetOption', { option: label })} onClick={() => {
         setDraft(undefined)
         onReset()
         // Restore focus before the reset button disappears.

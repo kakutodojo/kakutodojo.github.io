@@ -151,7 +151,7 @@ test('edits generator controls without file actions', async ({ page }) => {
   await page.getByLabel('Wait frames').fill(WAIT_FRAME_COUNT)
   await page.getByRole('button', { name: 'Add wait' }).click()
   await page.getByRole('button', { name: E2E_LABELS.openInputBuilder }).click()
-  await page.locator('.special-action-button').filter({ hasText: 'Add start' }).click()
+  await page.locator('.special-action-button').filter({ hasText: 'Add START' }).click()
   await page.getByRole('button', { name: E2E_LABELS.openInputBuilder }).click()
   await page.locator('.special-action-button').filter({ hasText: 'Add beep' }).click()
   await page.getByRole('button', { name: E2E_LABELS.openInputBuilder }).click()

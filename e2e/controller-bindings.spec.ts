@@ -126,7 +126,7 @@ async function expectBindings(
   expected: ExpectedBindings,
   caseLabel: string,
 ) {
-  const bindingLayout = page.getByLabel(`${layout.id} button layout`, { exact: true })
+  const bindingLayout = page.getByLabel(`${layout.label} button layout`, { exact: true })
   await expect(bindingLayout.getByLabel('Start binding'), `${caseLabel}: START is displayed`).toHaveValue(FIXED_START_BINDING_LABEL)
   await expect(bindingLayout.getByLabel('Start binding'), `${caseLabel}: START remains fixed`).toBeDisabled()
   for (const [control, action] of Object.entries(expected) as [PhysicalControlKey, string][]) {
@@ -142,7 +142,7 @@ async function expectAssignmentLabels(
   expected: readonly string[],
   caseLabel: string,
 ) {
-  const bindingLayout = page.getByLabel(`${layout.id} button layout`, { exact: true })
+  const bindingLayout = page.getByLabel(`${layout.label} button layout`, { exact: true })
   const picker = bindingLayout.getByLabel('Bind Back', { exact: true })
   await picker.click()
   const visibleLabels = await bindingLayout.locator(`${BINDING_SELECTORS.openOptions} > button`).allTextContents()
@@ -176,7 +176,7 @@ test('resolves and restores default bindings for every game and controller layou
         await expectBindings(page, layout, expected, `${gameCase.name} / ${layout.label} defaults`)
         await expectAssignmentLabels(page, layout, gameCase.assignmentLabels, `${gameCase.name} / ${layout.label}`)
         if (gameCase.id === GAME_CASES.marvelTokon.id) {
-          const displayedBindings = await page.getByLabel(`${layout.id} button layout`, { exact: true }).locator(`${BINDING_SELECTORS.bindSummary}, ${BINDING_SELECTORS.optionButtons}`).allTextContents()
+          const displayedBindings = await page.getByLabel(`${layout.label} button layout`, { exact: true }).locator(`${BINDING_SELECTORS.bindSummary}, ${BINDING_SELECTORS.optionButtons}`).allTextContents()
           for (const longLabel of MARVEL_FORBIDDEN_ASSIGNMENT_LABELS) expect(displayedBindings.join('\n'), `${gameCase.name} / ${layout.label}: excludes ${longLabel}`).not.toContain(longLabel)
         }
 
@@ -256,7 +256,7 @@ test('assigns and persists compact MARVEL Tōkon QA, Tag, and chord labels', asy
   await page.goto(`${GAME_CASES.marvelTokon.path}/settings`)
   const layout = CONTROLLER_LAYOUT_BY_ID.leverless
   await selectControllerLayout(page, layout)
-  const bindingLayout = page.getByLabel(`${layout.id} button layout`, { exact: true })
+  const bindingLayout = page.getByLabel(`${layout.label} button layout`, { exact: true })
 
   const backBinding = bindingLayout.getByLabel(`Bind ${MARVEL_COMPACT_ASSIGNMENTS.tag.control}`, { exact: true })
   await backBinding.click()
@@ -317,7 +317,7 @@ test('edits game settings without config downloads', async ({ page }) => {
   }
   for (const layout of CONTROLLER_LAYOUTS) {
     await page.getByRole('button', { name: layout.label, exact: true }).click()
-    await expect(page.getByLabel(`${layout.id} button layout`, { exact: true })).toBeVisible()
+    await expect(page.getByLabel(`${layout.label} button layout`, { exact: true })).toBeVisible()
   }
   await expect(page.getByRole('button', { name: 'Keyboard', exact: true })).toBeDisabled()
   await expect(page.getByLabel('Start binding')).toBeDisabled()

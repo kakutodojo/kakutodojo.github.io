@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { DEFAULT_I18N } from '@/i18n/messages'
 import { AXIS_NEGATIVE, AXIS_POSITIVE, INPUT_EDGE_KIND, INPUT_EDGE_SOURCE, MATCHED_INPUT_KIND, type InputSourceHold } from '@/engine'
 import { createDrill } from './drill-session'
 import { resolveDrillOptions } from './drill-options'
@@ -81,13 +82,13 @@ describe('getAttemptTiming', () => {
   it('tells how far apart two taps were', () => {
     const timing = getTiming('236P', [['down', 35, 38], ['right', 41], ['LP', 45]])
     expect(timing.overlaps).toEqual([{ controls: ['down', 'right'], overlapMs: -3 }])
-    expect(describeAttemptTiming(timing, undefined)).toContain('Down + Right were never held together: 3 ms apart.')
+    expect(describeAttemptTiming(timing, undefined, DEFAULT_I18N)).toContain('Down + Right were never held together: 3 ms apart.')
   })
 
   it('counts directions that swap at the same moment as not held together', () => {
     const timing = getTiming('236P', [['down', 10, 40], ['right', 40], ['LP', 45]])
     expect(timing.overlaps).toEqual([{ controls: ['down', 'right'], overlapMs: 0 }])
-    expect(describeAttemptTiming(timing, undefined)).toContain('Down + Right were never held together: one was let go as the other was pressed.')
+    expect(describeAttemptTiming(timing, undefined, DEFAULT_I18N)).toContain('Down + Right were never held together: one was let go as the other was pressed.')
     expect(getTimingStats([timing], undefined).overlaps[0]?.missedCount).toBe(1)
   })
 
@@ -126,13 +127,13 @@ describe('getTimingStats', () => {
     expect(stats.buttonGap).toMatchObject({ count: 2, averageMs: 20, results: { safe: 1, lucky: 1, late: 0 } })
     expect(stats.buttonDelay).toMatchObject({ count: 2, averageMs: 2, shortestMs: -4, longestMs: 8 })
     expect(stats.overlaps).toMatchObject([{ controls, count: 2, averageMs: 7 }])
-    expect(describeTimingStats(stats)).toEqual([
+    expect(describeTimingStats(stats, DEFAULT_I18N)).toEqual([
       'Gap between the two buttons: 1 × always works, 1 × works only sometimes.',
       'LP came first 2 of 2 times.',
       'The button came before the last direction once.',
       'Down + Right had no overlap once.',
     ])
-    expect(describeAttemptTiming(timings[1]!, 1)).toEqual([
+    expect(describeAttemptTiming(timings[1]!, 1, DEFAULT_I18N)).toEqual([
       'MP came 30 ms after LP: works only sometimes.',
       'The button came 4 ms before the last direction.',
       'Down + Right were never held together: 6 ms apart.',

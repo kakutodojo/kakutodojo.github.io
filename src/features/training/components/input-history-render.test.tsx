@@ -1,5 +1,5 @@
-import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { DEFAULT_I18N } from '@/i18n/messages'
 import { INPUT_HISTORY_ORDER, PLAYBACK_BLOCK_KIND, PLAYER_SIDE } from '../constants'
 import { toSchemeId, type InputHistoryOrder, type InputScheme, type InputSection } from '../types'
 import { getInputHistoryEntries, InputHistory } from './input-history'
@@ -12,6 +12,7 @@ import { PlaybackHistoryContent } from './playback-history-content'
 import { PlaybackSelections } from './playback-selections'
 import { PreviewPanel } from './preview-panel'
 import { SequencePreview } from './sequence-preview'
+import { renderMarkup } from '@tests/render'
 
 const SCHEME: InputScheme = {
   id: toSchemeId('test'),
@@ -45,8 +46,8 @@ const HOLD_SCHEME: InputScheme = {
   },
 }
 
-function renderHistory(source: string, options: { order?: InputHistoryOrder; showHeading?: boolean; side?: typeof PLAYER_SIDE[keyof typeof PLAYER_SIDE]; segments?: Array<{ source: string; mixupLabel?: string }>; highlightMixups?: boolean } = {}) {
-  return renderToStaticMarkup(<InputHistory
+function renderHistory(source: string, options: { order?: InputHistoryOrder; side?: typeof PLAYER_SIDE[keyof typeof PLAYER_SIDE]; segments?: Array<{ source: string; mixupLabel?: string }>; highlightMixups?: boolean } = {}) {
+  return renderMarkup(<InputHistory
     gameId="test"
     source={source}
     segments={options.segments}
@@ -54,7 +55,6 @@ function renderHistory(source: string, options: { order?: InputHistoryOrder; sho
     macros={{}}
     side={options.side ?? PLAYER_SIDE.playerOne}
     order={options.order ?? INPUT_HISTORY_ORDER.topToBottom}
-    showHeading={options.showHeading}
     highlightMixups={options.highlightMixups}
   />)
 }
@@ -98,7 +98,7 @@ describe('InputHistory rendering', () => {
   })
 
   it('renders a total range with the selected path when mixup alternatives differ', () => {
-    const markup = renderToStaticMarkup(<InputHistory
+    const markup = renderMarkup(<InputHistory
       gameId="test"
       source="LP"
       scheme={SCHEME}
@@ -114,7 +114,7 @@ describe('InputHistory rendering', () => {
   })
 
   it('marks a collapsed sequence preview invalid before rendering its contents', () => {
-    const markup = renderToStaticMarkup(<SequencePreview
+    const markup = renderMarkup(<SequencePreview
       gameId="test"
       source="UNKNOWN"
       invalid
@@ -129,7 +129,7 @@ describe('InputHistory rendering', () => {
   })
 
   it('defaults to full input history without branch selections in the sequence preview', () => {
-    const markup = renderToStaticMarkup(<SequencePreview
+    const markup = renderMarkup(<SequencePreview
       gameId="test"
       source="2 3 6+LP W4"
       scheme={SCHEME}
@@ -149,7 +149,7 @@ describe('InputHistory rendering', () => {
   })
 
   it('repeats the sequence preview for its loop count', () => {
-    const markup = renderToStaticMarkup(<SequencePreview
+    const markup = renderMarkup(<SequencePreview
       gameId="test"
       source="6+LP"
       loops={2}
@@ -165,7 +165,7 @@ describe('InputHistory rendering', () => {
   })
 
   it('shows wait-only inputs in the default full preview', () => {
-    const sequenceMarkup = renderToStaticMarkup(<SequencePreview
+    const sequenceMarkup = renderMarkup(<SequencePreview
       gameId="test"
       source="W4"
       scheme={SCHEME}
@@ -183,7 +183,7 @@ describe('InputHistory rendering', () => {
         sequence: { id: 1, description: '', source: 'W4', loops: 1 },
       }],
     }]
-    const previewMarkup = renderToStaticMarkup(<MixupSelectionProvider gameId="test"><PreviewPanel
+    const previewMarkup = renderMarkup(<MixupSelectionProvider gameId="test"><PreviewPanel
       gameId="test"
       scheme={SCHEME}
       macros={{}}
@@ -214,7 +214,7 @@ describe('InputHistory rendering', () => {
         ],
       }],
     }]
-    const historyMarkup = renderToStaticMarkup(<MixupSelectionProvider gameId="test"><PlaybackHistoryContent
+    const historyMarkup = renderMarkup(<MixupSelectionProvider gameId="test"><PlaybackHistoryContent
       gameId="test"
       scheme={SCHEME}
       sections={sections}
@@ -222,8 +222,8 @@ describe('InputHistory rendering', () => {
       side={PLAYER_SIDE.playerOne}
       order={INPUT_HISTORY_ORDER.topToBottom}
     /></MixupSelectionProvider>)
-    const selectionsMarkup = renderToStaticMarkup(<MixupSelectionProvider gameId="test"><PlaybackSelections sections={sections} defaultOpen /></MixupSelectionProvider>)
-    const collapsedSelectionsMarkup = renderToStaticMarkup(<MixupSelectionProvider gameId="test"><PlaybackSelections sections={sections} /></MixupSelectionProvider>)
+    const selectionsMarkup = renderMarkup(<MixupSelectionProvider gameId="test"><PlaybackSelections sections={sections} defaultOpen /></MixupSelectionProvider>)
+    const collapsedSelectionsMarkup = renderMarkup(<MixupSelectionProvider gameId="test"><PlaybackSelections sections={sections} /></MixupSelectionProvider>)
 
     expect(historyMarkup).toContain('Unknown input “UNKNOWN”.')
     expect(historyMarkup).not.toContain('mixup-options')
@@ -234,13 +234,12 @@ describe('InputHistory rendering', () => {
     expect(collapsedSelectionsMarkup).not.toContain('mixup-options')
   })
 
-  it('groups matching frames and supports reversed histories without headings', () => {
+  it('groups matching frames and supports reversed histories', () => {
     expect(getInputHistoryEntries('W2', undefined, SCHEME, {})).toEqual([
       { direction: '5', actions: [], frames: 2 },
     ])
 
-    const markup = renderHistory('5\nLP', { order: INPUT_HISTORY_ORDER.bottomToTop, showHeading: false })
-    expect(markup).not.toContain('<h3>')
+    const markup = renderHistory('5\nLP', { order: INPUT_HISTORY_ORDER.bottomToTop })
     expect(markup.indexOf('>LP<')).toBeLessThan(markup.indexOf('>—<'))
   })
 
@@ -250,7 +249,7 @@ describe('InputHistory rendering', () => {
       actions: ['light'],
       bindableActions: [{ id: 'light', label: 'Light attack', bindingLabel: 'Lt', notation: 'L' }],
     }
-    const markup = renderToStaticMarkup(<InputHistory
+    const markup = renderMarkup(<InputHistory
       gameId="test"
       source="L"
       scheme={scheme}
@@ -265,7 +264,7 @@ describe('InputHistory rendering', () => {
   })
 
   it('renders compact inputs without waits or frame timings', () => {
-    const markup = renderToStaticMarkup(<CompactInputView
+    const markup = renderMarkup(<CompactInputView
       gameId="test"
       scheme={SCHEME}
       result={getCompactInputResult('2 3 6+LP W4', SCHEME, {})}
@@ -284,7 +283,7 @@ describe('InputHistory rendering', () => {
   })
 
   it('joins multiple moves with a greater-than separator', () => {
-    const markup = renderToStaticMarkup(<CompactInputView
+    const markup = renderMarkup(<CompactInputView
       gameId="test"
       scheme={SCHEME}
       result={getCompactInputResult('2 3 6+LP W10 6+LP', SCHEME, {})}
@@ -296,7 +295,7 @@ describe('InputHistory rendering', () => {
   })
 
   it.each([true, false])('renders compact mixup highlighting according to the preference (%s)', (highlightMixups) => {
-    const markup = renderToStaticMarkup(<CompactInputView
+    const markup = renderMarkup(<CompactInputView
       gameId="test"
       scheme={SCHEME}
       result={getCompactInputResult('LP W10 LP', SCHEME, {})}
@@ -311,7 +310,7 @@ describe('InputHistory rendering', () => {
   })
 
   it('omits the separator when directions lead into the next move', () => {
-    const markup = renderToStaticMarkup(<CompactInputView
+    const markup = renderMarkup(<CompactInputView
       gameId="test"
       scheme={SCHEME}
       result={getCompactInputResult('6 6 W4 2 3 6+LP', SCHEME, {})}
@@ -322,7 +321,7 @@ describe('InputHistory rendering', () => {
   })
 
   it('mirrors compact directions and hides empty compact inputs', () => {
-    const markup = renderToStaticMarkup(<CompactInputView
+    const markup = renderMarkup(<CompactInputView
       gameId="test"
       scheme={SCHEME}
       result={getCompactInputResult('6+LP', SCHEME, {})}
@@ -331,7 +330,7 @@ describe('InputHistory rendering', () => {
 
     expect(markup).toContain('aria-label="Back"')
     expect(markup).toContain('←')
-    expect(renderToStaticMarkup(<CompactInputView gameId="test" scheme={SCHEME} result={getCompactInputResult('W4', SCHEME, {})} side={PLAYER_SIDE.playerOne} />)).toBe('')
+    expect(renderMarkup(<CompactInputView gameId="test" scheme={SCHEME} result={getCompactInputResult('W4', SCHEME, {})} side={PLAYER_SIDE.playerOne} />)).toBe('')
   })
 
   it('defaults to full input history for the complete playback', () => {
@@ -344,7 +343,7 @@ describe('InputHistory rendering', () => {
         sequence: { id: 1, description: '', source: '2 3 6+LP W10 6+LP', loops: 1 },
       }],
     }]
-    const markup = renderToStaticMarkup(<MixupSelectionProvider gameId="test"><PreviewPanel
+    const markup = renderMarkup(<MixupSelectionProvider gameId="test"><PreviewPanel
       gameId="test"
       scheme={SCHEME}
       macros={{}}
@@ -353,7 +352,7 @@ describe('InputHistory rendering', () => {
       sections={sections}
       defaultOpen
     /></MixupSelectionProvider>)
-    const collapsedMarkup = renderToStaticMarkup(<MixupSelectionProvider gameId="test"><PreviewPanel
+    const collapsedMarkup = renderMarkup(<MixupSelectionProvider gameId="test"><PreviewPanel
       gameId="test"
       scheme={SCHEME}
       macros={{}}
@@ -391,7 +390,7 @@ describe('InputHistory rendering', () => {
         ],
       }],
     }]
-    const markup = renderToStaticMarkup(<MixupSelectionProvider gameId="test"><PreviewPanel
+    const markup = renderMarkup(<MixupSelectionProvider gameId="test"><PreviewPanel
       gameId="test"
       scheme={SCHEME}
       macros={{}}
@@ -406,7 +405,7 @@ describe('InputHistory rendering', () => {
   })
 
   it('renders compact hold markers for held buttons', () => {
-    const markup = renderToStaticMarkup(<CompactInputView
+    const markup = renderMarkup(<CompactInputView
       gameId="test"
       scheme={HOLD_SCHEME}
       result={getCompactInputResult('[MP]+[MK] W20 ]MP[+]MK[', HOLD_SCHEME, {})}
@@ -419,7 +418,7 @@ describe('InputHistory rendering', () => {
   })
 
   it('renders compact hold and release markers around other inputs', () => {
-    const markup = renderToStaticMarkup(<CompactInputView
+    const markup = renderMarkup(<CompactInputView
       gameId="test"
       scheme={HOLD_SCHEME}
       result={getCompactInputResult('[4]+[LP] W45 ]4[ 6+HP W10 ]LP[', HOLD_SCHEME, {})}
@@ -434,7 +433,7 @@ describe('InputHistory rendering', () => {
 
   it('renders graph nodes, wait labels and neutral inputs', () => {
     const items = getSequenceGraphItems('[1] W45 5 6+HP', 1, HOLD_SCHEME, { '5': ']1[' })
-    const markup = renderToStaticMarkup(<InputGraphView
+    const markup = renderMarkup(<InputGraphView
       gameId="test"
       scheme={HOLD_SCHEME}
       side={PLAYER_SIDE.playerOne}
@@ -449,7 +448,7 @@ describe('InputHistory rendering', () => {
   })
 
   it('can disable graph highlighting while retaining wait timing and hover labels', () => {
-    const markup = renderToStaticMarkup(<InputGraphView
+    const markup = renderMarkup(<InputGraphView
       gameId="test"
       scheme={SCHEME}
       side={PLAYER_SIDE.playerOne}
@@ -464,7 +463,7 @@ describe('InputHistory rendering', () => {
   })
 
   it('offers the graph preview mode', () => {
-    const markup = renderToStaticMarkup(<MixupSelectionProvider gameId="test"><PreviewPanel
+    const markup = renderMarkup(<MixupSelectionProvider gameId="test"><PreviewPanel
       gameId="test"
       scheme={SCHEME}
       macros={{}}
@@ -480,7 +479,7 @@ describe('InputHistory rendering', () => {
   })
 
   it('offers the schema only where sections exist', () => {
-    const markup = renderToStaticMarkup(<SequencePreview
+    const markup = renderMarkup(<SequencePreview
       gameId="test"
       source="6+LP"
       scheme={SCHEME}
@@ -520,8 +519,8 @@ describe('InputHistory rendering', () => {
         ],
       }],
     }]
-    const schema = getInputGraphSchema(sections, { '2:1:0': 2, '2:1:1': 2, '2:1:2': 2 }, HOLD_SCHEME, {})
-    const markup = renderToStaticMarkup(<InputSchemaView
+    const schema = getInputGraphSchema(sections, { '2:1:0': 2, '2:1:1': 2, '2:1:2': 2 }, HOLD_SCHEME, {}, DEFAULT_I18N)
+    const markup = renderMarkup(<InputSchemaView
       gameId="test"
       scheme={HOLD_SCHEME}
       side={PLAYER_SIDE.playerOne}

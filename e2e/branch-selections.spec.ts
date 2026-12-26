@@ -402,7 +402,7 @@ test('connects wrapped graph mixups and displays normalized branch probabilities
       }
       return maxOffset
     }), { message: `${viewport.name} highlighted graph fits and connectors align` }).toBeLessThanOrEqual(CONNECTOR_ALIGNMENT_TOLERANCE_PX)
-    await expect(preview.locator('.is-highlighted[title*="Mixup 2"]').getByLabel('Wait 1 frames', { exact: true })).toHaveCount(1)
+    await expect(preview.locator('.is-highlighted[title*="Mixup 2"]').getByLabel('Wait 1 frame', { exact: true })).toHaveCount(1)
     await expect(preview.locator('.is-highlighted[title*="Mixup 3"]').getByLabel('Wait 2 frames', { exact: true })).toHaveCount(6)
     await expectNoHorizontalOverflow(page)
   }

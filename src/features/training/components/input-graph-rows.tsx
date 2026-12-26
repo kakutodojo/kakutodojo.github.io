@@ -1,8 +1,11 @@
+import type { I18n } from '@lingui/core'
+import { useLingui } from '@lingui/react'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { INPUT_GRAPH_BREAK, INPUT_GRAPH_CONNECTOR_BORDER_WIDTH_PX, INPUT_GRAPH_CONNECTOR_CENTER_RATIO, INPUT_GRAPH_CONNECTOR_ENTRY_INSET_REM, INPUT_GRAPH_GUTTER_WIDTH_REM, INPUT_GRAPH_ITEM_GAP_REM, INPUT_GRAPH_TURN_WIDTH_REM, packInputGraphRows, type InputGraphBreak, type InputGraphRowBreak } from '../input-graph-layout'
 import { INPUT_GRAPH_ITEM_KIND, type InputGraphSchemaChainItem } from '../input-graph'
 import type { InputScheme, PlayerSide } from '../types'
 import { MotionGroupChips } from './compact-input-view'
+import { formatFrames } from '@/i18n/format'
 import { InputGraphHighlights } from './input-graph-highlights'
 
 const DEFAULT_REM_SIZE_PX = 16
@@ -167,8 +170,8 @@ export function getGraphChainItemBreak(item: GraphChainItem) {
   return GRAPH_CHAIN_ITEM_BREAKS[item.kind]
 }
 
-export function getGraphChainConnectorLabel(item: GraphChainItem): InputGraphConnectorLabel | undefined {
-  return item.kind === INPUT_GRAPH_ITEM_KIND.wait ? { text: `${item.frames}F`, ariaLabel: getWaitAriaLabel(item.frames) } : undefined
+export function getGraphChainConnectorLabel(item: GraphChainItem, i18n: I18n): InputGraphConnectorLabel | undefined {
+  return item.kind === INPUT_GRAPH_ITEM_KIND.wait ? { text: `${item.frames}F`, ariaLabel: i18n.t('training.preview.wait', { duration: formatFrames(i18n, item.frames) }) } : undefined
 }
 
 export function renderGraphChainItem(item: GraphChainItem, { gameId, scheme, side }: GraphItemContext): ReactNode {
@@ -186,12 +189,9 @@ export function renderGraphChainItem(item: GraphChainItem, { gameId, scheme, sid
   }
 }
 
-function getWaitAriaLabel(frames: number) {
-  return `Wait ${frames} frames`
-}
-
 function GraphWaitEdge({ frames }: { frames: number }) {
-  return <span className="input-graph-edge" aria-label={getWaitAriaLabel(frames)}>
+  const { i18n } = useLingui()
+  return <span className="input-graph-edge" aria-label={i18n.t('training.preview.wait', { duration: formatFrames(i18n, frames) })}>
     <span className="input-graph-edge-label">{frames}F</span>
   </span>
 }

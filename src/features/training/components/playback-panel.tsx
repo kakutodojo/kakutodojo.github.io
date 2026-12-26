@@ -1,15 +1,17 @@
+import type { I18n } from '@lingui/core'
+import { Trans, useLingui } from '@lingui/react'
 import { useMemo, useState } from 'react'
 import { generatePlayback, getDefaultSections } from '../playback-generation'
 import { getPlaybackDurationRange } from '../playback-duration'
 import { requestPlaybackDownload } from '../playback-download'
-import { importPlayback } from '../playback-file'
+import { getParseErrorMessage } from '@/lib/translated-error'
+import { importPlayback, readPlaybackFile } from '../playback-file'
+import { describePlaybackError, describePlaybackWarning } from '../playback-problem-text'
 import { useAutoResizeTextarea } from '../use-auto-resize-textarea'
 import type { Game, InputHistoryOrder, InputScheme, InputSection, PlayerSide } from '../types'
 import { CollapsiblePanel } from './collapsible-panel'
 import { DurationSummary } from './duration-summary'
 import { PreviewPanel } from './preview-panel'
-
-const PLAYBACK_FILE_LABEL = 'Eddieinput playback'
 
 type PlaybackPanelProps = {
   playback: PlaybackPanelPlayback
@@ -41,7 +43,8 @@ export function PlaybackPanel({
   context,
   actions,
 }: PlaybackPanelProps) {
-  const [playbackActionError, setPlaybackActionError] = useState<string>()
+  const { i18n } = useLingui()
+  const [actionError, setActionError] = useState<{ describe: (i18n: I18n) => string }>()
   const [isPlaybackFileOpen, setIsPlaybackFileOpen] = useState(false)
   const durationRange = useMemo(() => getPlaybackDurationRange(playback.sections, context.scheme, context.macros), [context.macros, context.scheme, playback.sections])
   const generatedPlayback = useMemo(() => (
@@ -51,49 +54,50 @@ export function PlaybackPanel({
 
   const savePlayback = () => {
     const result = generatePlayback(context.game, context.scheme, context.macros, playback.sections, context.unavailableActions)
-    if (result.playbackError) {
-      setPlaybackActionError(`Playback cannot be generated. ${result.playbackError}`)
+    const { playbackError } = result
+    if (playbackError) {
+      setActionError({ describe: (current) => describePlaybackError(playbackError, current) })
       return
     }
-    setPlaybackActionError(undefined)
-    requestPlaybackDownload(context.game.id, result.generatedPlayback)
+    setActionError(undefined)
+    requestPlaybackDownload(context.game.id, result.generatedPlayback, i18n.t('training.playback.chooseFileName'))
   }
 
   const loadPlayback = async (file: File) => {
     try {
-      const sections = importPlayback(await file.text(), playback.configPath, context.game.name, context.scheme.name)
+      const sections = importPlayback(await readPlaybackFile(file), playback.configPath)
       actions.onSectionsChange(() => sections)
-      setPlaybackActionError(undefined)
+      setActionError(undefined)
     } catch (error) {
-      setPlaybackActionError(error instanceof Error ? error.message : 'The playback file could not be read.')
+      setActionError({ describe: (current) => getParseErrorMessage(error, current) })
     }
   }
 
   return (
     <div className="playback-config">
       <PreviewPanel gameId={context.game.id} scheme={context.scheme} sections={playback.sections} macros={context.macros} side={context.side} order={context.inputHistoryOrder} fps={context.fps} />
-      <CollapsiblePanel className="playback-file" summary={<><span>{PLAYBACK_FILE_LABEL}</span><DurationSummary range={durationRange} fps={context.fps} /></>} defaultOpen={false} onOpenChange={setIsPlaybackFileOpen}>
+      <CollapsiblePanel className="playback-file" summary={<><span><Trans id="training.playback.title" /></span><DurationSummary range={durationRange} fps={context.fps} /></>} defaultOpen={false} onOpenChange={setIsPlaybackFileOpen}>
         {generatedPlayback?.playbackError
-          ? <p className="playback-error">Playback cannot be generated. {generatedPlayback.playbackError}</p>
+          ? <p className="playback-error">{describePlaybackError(generatedPlayback.playbackError, i18n)}</p>
           : <>
-              {generatedPlayback?.playbackWarning && <p className="playback-error" role="status">{generatedPlayback.playbackWarning}</p>}
-              <textarea ref={playbackTextareaRef} aria-label={PLAYBACK_FILE_LABEL} readOnly rows={1} value={generatedPlayback?.generatedPlayback ?? ''} />
+              {generatedPlayback?.playbackWarning && <p className="playback-error" role="status">{describePlaybackWarning(generatedPlayback.playbackWarning, i18n)}</p>}
+              <textarea ref={playbackTextareaRef} aria-label={i18n.t('training.playback.title')} readOnly rows={1} value={generatedPlayback?.generatedPlayback ?? ''} />
             </>}
       </CollapsiblePanel>
       <div className="playback-actions">
-        <button className="save-config" type="button" onClick={savePlayback}>Save playback</button>
+        <button className="save-config" type="button" onClick={savePlayback}><Trans id="training.playback.save" /></button>
         <div className="upload-config">
           <label className="save-config">
-            Load playback
+            <Trans id="training.playback.load" />
             <input type="file" accept=".txt,text/plain" onChange={async (event) => {
               const file = event.target.files?.[0]
               event.target.value = ''
               if (file) await loadPlayback(file)
             }} />
           </label>
-          {playbackActionError && <p className="upload-error">{playbackActionError}</p>}
+          {actionError && <p className="upload-error">{actionError.describe(i18n)}</p>}
         </div>
-        <button className="save-config" type="button" onClick={() => actions.onSectionsChange(getDefaultSections)}>Clear</button>
+        <button className="save-config" type="button" onClick={() => actions.onSectionsChange(getDefaultSections)}><Trans id="training.playback.clear" /></button>
       </div>
     </div>
   )

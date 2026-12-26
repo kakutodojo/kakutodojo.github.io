@@ -1,4 +1,5 @@
 import js from '@eslint/js'
+import lingui from 'eslint-plugin-lingui'
 import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 import slop from 'eslint-plugin-slop'
@@ -11,7 +12,7 @@ const ENGINE_FILE_GLOB = 'src/engine/**/*'
 const TYPESCRIPT_EXTENSIONS = '{ts,tsx}'
 
 export default tseslint.config(
-  { ignores: ['dist', 'coverage', 'schemas/eddienput-config.generated.d.ts', 'src/data/generated', 'src/routeTree.gen.ts'] },
+  { ignores: ['dist', 'coverage', 'schemas/eddienput-config.generated.d.ts', 'src/i18n/messages.generated.d.ts', 'src/data/generated', 'src/routeTree.gen.ts'] },
   {
     files: ['**/*.{ts,tsx}'],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
@@ -22,12 +23,15 @@ export default tseslint.config(
     plugins: {
       'react-hooks': reactHooks,
       'react-refresh': reactRefresh,
+      lingui,
       slop,
       sonarjs,
       unicorn,
     },
     rules: {
       ...reactHooks.configs.recommended.rules,
+      ...lingui.configs['flat/recommended'].rules,
+      'lingui/require-explicit-id': ['error', { patterns: ['^[a-z][a-zA-Z]*(\\.[a-z][a-zA-Z]*)+$'] }],
       'react-hooks/set-state-in-effect': 'off',
       'react-refresh/only-export-components': 'off',
       'slop/max-comment-length': 'error',

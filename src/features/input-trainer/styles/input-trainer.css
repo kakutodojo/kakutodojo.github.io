@@ -8,7 +8,7 @@
   text-align: left;
 }
 .trainer-title { display: grid; min-width: 0; gap: 0.5rem; }
-.trainer-nav-actions { display: flex; align-items: center; gap: 0.5rem; }
+.trainer-nav-actions { display: flex; flex-shrink: 0; align-items: center; gap: 0.5rem; }
 .trainer-header-link { display: inline-flex; min-height: var(--training-min-control-height); align-items: center; gap: 0.4rem; padding: 0.45rem 0.7rem; border: 1px solid var(--color-border); border-radius: 0.5rem; color: var(--color-text-muted); background: var(--color-surface-raised); font-size: 0.875rem; font-weight: 700; text-decoration: none; }
 .trainer-header-link:hover { border-color: var(--color-accent); color: var(--color-accent); }
 .trainer-title .eyebrow { font-size: 0.75rem; }
@@ -19,7 +19,8 @@
 .trainer-panel { display: grid; min-width: 0; align-content: start; gap: 1rem; padding: 1.25rem; border: 1px solid var(--color-border-subtle); border-radius: 0.85rem; background: var(--color-surface); }
 .trainer-panel h2, .drill-monitor h2, .attempt-inspector h2, .drill-summary h2 { margin: 0; font-size: 1.1rem; }
 .trainer-settings-grid, .drill-options-panel { width: 100%; min-width: 0; }
-.trainer-settings-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr); grid-template-areas: "defaults bindings" "display bindings"; align-items: start; align-content: start; gap: 1rem; }
+.trainer-settings-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr); grid-template-rows: auto auto 1fr; grid-template-areas: "language bindings" "defaults bindings" "display bindings"; align-items: start; align-content: start; gap: 1rem; }
+.trainer-language { grid-area: language; }
 .trainer-defaults { grid-area: defaults; }
 .controller-display { grid-area: display; }
 .controller-display .live-controller { background: var(--color-surface-raised); }
@@ -213,7 +214,7 @@
 .length-stats-total th, .length-stats-total td { font-weight: 700; }
 
 @media (max-width: 58rem) {
-  .trainer-settings-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "defaults" "display" "bindings"; }
+  .trainer-settings-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; grid-template-areas: "language" "defaults" "display" "bindings"; }
   .drill-workspace:has(> .drill-monitor), .drill-review:has(> .attempt-inspector + .drill-summary) { grid-template-columns: minmax(0, 1fr); }
   .drill-workspace[data-review="true"] { display: contents; }
   .drill-workspace[data-review="true"] > .drill-monitor { order: 1; }
@@ -232,4 +233,8 @@
   .drill-live-feedback:empty { position: absolute; }
   .length-stats table { font-size: 0.8rem; }
   .length-stats-total ~ tr:not(.length-stats-total) th { padding-left: 0.65rem; }
+}
+
+@media (max-width: 22rem) {
+  .trainer-header-link { padding-inline: 0.3rem; font-size: 0.75rem; }
 }

@@ -1,12 +1,12 @@
+import type { I18n } from '@lingui/core'
 import type { Character, CharacterMove, Game, InputExercise, InputScheme } from '@/features/training/types'
+import { formatFrames } from '@/i18n/format'
 import { getInputChoices } from '@/lib/chosen-inputs'
 import { parseMoveInput } from '@/lib/move-input'
 import type { CommandNotation } from '@/lib/notation-format'
 import { getButtonTokens, type NotationButtons } from '@/lib/notation-profiles'
 import { getReadableMoves, type MoveSource } from './character-moves'
 
-export const DRILL_GO_LABEL = 'Go!'
-const DRILL_INSTRUCTIONS = `Start the drill, wait for “${DRILL_GO_LABEL}”, then enter the input.`
 export type TrainerExercise = InputExercise & { character?: Pick<Character, 'id' | 'name'>; moves?: readonly CharacterMove[] }
 
 function getCharacterPrefix({ id }: Pick<Character, 'id'>): string {
@@ -40,9 +40,10 @@ export function getTrainerExercises(game: TrainerGame, characters: readonly Char
   ]
 }
 
-export function getExerciseDescription({ description, chargeDurations, character }: Pick<TrainerExercise, 'description' | 'chargeDurations' | 'character'>): string | undefined {
+export function getExerciseDescription({ description, chargeDurations, character }: Pick<TrainerExercise, 'description' | 'chargeDurations' | 'character'>, i18n: I18n): string | undefined {
   if (typeof chargeDurations !== 'number') return description
-  const charge = `The charge takes ${chargeDurations} frames${character ? '' : ' here, and differs by character'}.`
+  const duration = formatFrames(i18n, chargeDurations)
+  const charge = character ? i18n.t('inputTrainer.exercise.chargeTime', { duration }) : i18n.t('inputTrainer.exercise.chargeTimeByCharacter', { duration })
   return description === undefined ? charge : `${description} ${charge}`
 }
 
@@ -50,34 +51,32 @@ export function getExerciseTitle({ name, character }: Pick<TrainerExercise, 'nam
   return character ? `${character.name}: ${name}` : name
 }
 
-const ANY_CHARACTER_LABEL = 'Any'
-
 function getSharedId({ id, character }: Pick<TrainerExercise, 'id' | 'character'>): string {
   return character ? id.slice(getCharacterPrefix(character).length) : id
 }
 
-export function getCharacterChoices(exercises: readonly TrainerExercise[], exercise: Pick<TrainerExercise, 'id' | 'character'>) {
-  return exercises.filter((other) => getSharedId(other) === getSharedId(exercise)).map(({ id, character }) => ({ id, label: character?.name ?? ANY_CHARACTER_LABEL }))
+export function getCharacterChoices(exercises: readonly TrainerExercise[], exercise: Pick<TrainerExercise, 'id' | 'character'>, anyLabel: string) {
+  return exercises.filter((other) => getSharedId(other) === getSharedId(exercise)).map(({ id, character }) => ({ id, label: character?.name ?? anyLabel }))
 }
 
-const CHOICE_SEPARATOR = ' or '
-
-export function formatChosenInputs(chosen: readonly string[], notation: CommandNotation): string {
-  return chosen.map((motion) => notation.formatInput(motion)).join(CHOICE_SEPARATOR)
+function formatChoice(choices: readonly string[], i18n: I18n): string {
+  return choices.length === 0 ? '' : choices.reduce((list, choice) => i18n.t('inputTrainer.exercise.choice', { list, choice }))
 }
 
-export function formatChosenButtons(chosen: readonly string[], notation: CommandNotation): string {
-  return chosen.map((button) => notation.formatPart(button)).join(CHOICE_SEPARATOR)
+export function formatChosenInputs(chosen: readonly string[], notation: CommandNotation, i18n: I18n): string {
+  return formatChoice(chosen.map((motion) => notation.formatInput(motion)), i18n)
 }
 
-export function getDrillMessage(exercise: Parameters<typeof getExerciseDescription>[0], chosenInputs: string, chosenButtons = ''): string {
-  const chosen = [chosenInputs, chosenButtons].filter((text) => text !== '').join(' with ')
-  if (chosen !== '') return `Only ${chosen} counts. ${DRILL_INSTRUCTIONS}`
-  const description = getExerciseDescription(exercise)
-  return description === undefined ? DRILL_INSTRUCTIONS : `${description} ${DRILL_INSTRUCTIONS}`
+export function formatChosenButtons(chosen: readonly string[], notation: CommandNotation, i18n: I18n): string {
+  return formatChoice(chosen.map((button) => notation.formatPart(button)), i18n)
 }
 
-export const UNAVAILABLE_EXERCISE_TITLE = 'Exercise unavailable'
+export function getDrillMessage(exercise: Parameters<typeof getExerciseDescription>[0], i18n: I18n, chosenInputs: string, chosenButtons = ''): string {
+  const counted = chosenInputs && chosenButtons ? i18n.t('inputTrainer.exercise.inputsWithButtons', { inputs: chosenInputs, buttons: chosenButtons }) : chosenInputs || chosenButtons
+  const description = counted ? i18n.t('inputTrainer.exercise.countedInputs', { counted }) : getExerciseDescription(exercise, i18n)
+  const instructions = i18n.t('inputTrainer.exercise.instructions')
+  return description === undefined ? instructions : `${description} ${instructions}`
+}
 
 export function formatExercise({ input, alternatives }: InputExercise, notation: CommandNotation): string {
   return notation.formatInput(input, alternatives)
@@ -112,8 +111,8 @@ export function getPracticeSchemes({ inputSchemes = [], inputExercises = [] }: P
 
 type ExerciseLookup = { exercise: TrainerExercise; error?: undefined } | { exercise?: undefined; error: string }
 
-export function findExercise(exercises: readonly TrainerExercise[], game: Pick<Game, 'shortName'>, scheme: InputScheme, exerciseId: string): ExerciseLookup {
+export function findExercise(exercises: readonly TrainerExercise[], game: Pick<Game, 'shortName'>, scheme: InputScheme, exerciseId: string, i18n: I18n): ExerciseLookup {
   const exercise = exercises.find(({ id }) => id === exerciseId)
-  if (!exercise) return { error: `${game.shortName} has no such exercise for ${scheme.name}.` }
-  return isExerciseAvailable(exercise, scheme) ? { exercise } : { error: `${exercise.name} needs buttons that ${scheme.name} does not have.` }
+  if (!exercise) return { error: i18n.t('inputTrainer.exercise.notFound', { game: game.shortName, scheme: scheme.name }) }
+  return isExerciseAvailable(exercise, scheme) ? { exercise } : { error: i18n.t('inputTrainer.exercise.missingButtons', { exercise: exercise.name, scheme: scheme.name }) }
 }

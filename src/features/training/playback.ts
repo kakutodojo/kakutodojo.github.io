@@ -1,12 +1,12 @@
-import { getLoopDeclaration, getOptionDeclaration, PLAYBACK_KEYWORD } from '@/lib/playback-config-lines'
-import { PLAYBACK_BLOCK_KIND } from './constants'
+import { getLoopDeclaration, getOptionDeclaration, PLAYBACK_COMMENT_PREFIX, PLAYBACK_KEYWORD } from '@/lib/playback-config-lines'
+import { DEFAULT_PLAYBACK_LOOP_COUNT, PLAYBACK_BLOCK_KIND } from './constants'
 import type { InputSection, InputSequence, MixupBlock } from './types'
 
 const LOOP_CONTENT_INDENTATION = 2
 const MIXUP_CONTENT_INDENTATION = 4
 
 export function createSequence(id: number): InputSequence {
-  return { id, description: '', source: '', loops: 1 }
+  return { id, description: '', source: '', loops: DEFAULT_PLAYBACK_LOOP_COUNT }
 }
 
 function indent(value: string, spaces: number) {
@@ -15,12 +15,12 @@ function indent(value: string, spaces: number) {
 }
 
 export function getLoopConfig(content: string, loops: number) {
-  return loops > 1 ? `${getLoopDeclaration(loops)}\n${indent(content, LOOP_CONTENT_INDENTATION)}\n${PLAYBACK_KEYWORD.endLoop}` : content
+  return loops > DEFAULT_PLAYBACK_LOOP_COUNT ? `${getLoopDeclaration(loops)}\n${indent(content, LOOP_CONTENT_INDENTATION)}\n${PLAYBACK_KEYWORD.endLoop}` : content
 }
 
 function getCommentLines(description: string, prefix = '') {
   const lines = description.split('\n').map((line) => line.trim()).filter(Boolean)
-  return lines.map((line) => `${prefix}# ${line}`)
+  return lines.map((line) => `${prefix}${PLAYBACK_COMMENT_PREFIX} ${line}`)
 }
 
 export function prependDescription(content: string, description: string) {
@@ -48,5 +48,5 @@ export function getSectionConfig(section: InputSection) {
     .filter(Boolean)
     .join('\n')
   const config = getLoopConfig(content, section.loopCount)
-  return section.loopCount > 1 ? prependDescription(config, section.description) : config
+  return section.loopCount > DEFAULT_PLAYBACK_LOOP_COUNT ? prependDescription(config, section.description) : config
 }

@@ -1,9 +1,10 @@
+import type { I18n } from '@lingui/core'
 import { STICK_CONTROL } from '@/engine/implementations/controllers/stick'
 import { CONTROLLER_BUTTONS_BY_ID } from '@/features/training/components/binding-layout-utils'
 import { BINDING_LAYOUT, CONTROLLER_NOTATION_BUTTON_FIELDS, DEFAULT_CONTROLLER_NOTATION, START_CONTROLLER_BUTTON_ID, type ControllerButtonId } from '@/features/training/constants'
 import { getDefaultBindings } from '@/features/training/game-bindings'
 import type { ControllerNotation, InputScheme } from '@/features/training/types'
-import type { BoundInput, ControllerControl } from './controls'
+import { START_CONTROL_ID, type BoundInput, type ControllerControl } from './controls'
 
 export const CONTROLLER_DEVICE = {
   KEYBOARD: 'keyboard',
@@ -22,10 +23,9 @@ export const RESERVED_KEYS: ReadonlySet<string> = new Set(['Tab', 'ControlLeft',
 
 export const KEYBOARD_CODE = { ENTER: 'Enter', ESCAPE: 'Escape' } as const
 
-const START_CONTROL_ID = 'start'
 const DEFAULT_START_KEY = KEYBOARD_CODE.ENTER
 
-export const START_CONTROL: ControllerControl = { id: START_CONTROL_ID, label: 'Start drill', inputs: [] }
+export const START_CONTROL: ControllerControl = { id: START_CONTROL_ID, inputs: [] }
 
 const DIRECTION_KEYS: Readonly<Record<string, string>> = {
   [STICK_CONTROL.LEFT]: 'KeyA',
@@ -50,7 +50,6 @@ const GAMEPAD_CONTROL_IDS: readonly string[] = [...STANDARD_GAMEPAD_BUTTON_IDS, 
 const KEY_LABELS: Readonly<Record<string, string>> = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓' }
 const KEY_CODE_PREFIX_PATTERN = /^(?:Key|Digit)(?=.$)/
 const NUMPAD_KEY_PREFIX_PATTERN = /^Numpad/
-export const UNASSIGNED_LABEL = 'Unassigned'
 
 function getGamepadIndexes(entries: readonly (readonly [control: string, buttonId: string])[]) {
   return Object.fromEntries(entries.flatMap(([control, buttonId]) => {
@@ -92,8 +91,8 @@ export function isStartButtonPressed(bindings: ControllerBindings, buttons: read
   return buttons[START_BUTTON_INDEX]?.pressed === true && canStartWithGamepad(bindings, buttons.length)
 }
 
-export function getGamepadStartLabel(bindings: ControllerBindings, buttonCount: number, notation: ControllerNotation): string | undefined {
-  return canStartWithGamepad(bindings, buttonCount) ? getGamepadButtonLabel(START_BUTTON_INDEX, notation) : undefined
+export function getGamepadStartLabel(bindings: ControllerBindings, buttonCount: number, notation: ControllerNotation, i18n: I18n): string | undefined {
+  return canStartWithGamepad(bindings, buttonCount) ? getGamepadButtonLabel(START_BUTTON_INDEX, i18n, notation) : undefined
 }
 
 function assignBinding<TValue>(bindings: Readonly<Record<string, TValue>>, control: string, value: TValue): Record<string, TValue> {
@@ -145,24 +144,24 @@ function getKeyLabel(code: string): string {
   return KEY_LABELS[code] ?? code.replace(KEY_CODE_PREFIX_PATTERN, '').replace(NUMPAD_KEY_PREFIX_PATTERN, 'Num ')
 }
 
-function getGamepadButtonLabel(index: number, notation: ControllerNotation = DEFAULT_CONTROLLER_NOTATION): string {
+function getGamepadButtonLabel(index: number, i18n: I18n, notation: ControllerNotation = DEFAULT_CONTROLLER_NOTATION): string {
   const buttonId = STANDARD_GAMEPAD_BUTTON_IDS[index]
   if (buttonId) return CONTROLLER_BUTTONS_BY_ID[buttonId][CONTROLLER_NOTATION_BUTTON_FIELDS[notation].label]
   const direction = DIRECTION_ARROWS[index - STANDARD_GAMEPAD_BUTTON_IDS.length]
-  return direction ? `D-pad ${direction.arrow}` : `Button ${index}`
+  return direction ? i18n.t('controller.binding.dpad', { arrow: direction.arrow }) : i18n.t('controller.binding.button', { index })
 }
 
-export function getSourceLabel(sourceId: string, notation: ControllerNotation): string {
-  if (sourceId.startsWith(GAMEPAD_BUTTON_SOURCE_PREFIX)) return getGamepadButtonLabel(Number(sourceId.slice(GAMEPAD_BUTTON_SOURCE_PREFIX.length)), notation)
+export function getSourceLabel(sourceId: string, notation: ControllerNotation, i18n: I18n): string {
+  if (sourceId.startsWith(GAMEPAD_BUTTON_SOURCE_PREFIX)) return getGamepadButtonLabel(Number(sourceId.slice(GAMEPAD_BUTTON_SOURCE_PREFIX.length)), i18n, notation)
   const direction = DIRECTION_ARROWS.find(({ id }) => getStickSourceId(id) === sourceId)
-  return direction ? `Stick ${direction.arrow}` : getKeyLabel(sourceId)
+  return direction ? i18n.t('controller.binding.stick', { arrow: direction.arrow }) : getKeyLabel(sourceId)
 }
 
-export function getBindingLabel(bindings: ControllerBindings, device: ControllerDevice, control: string, notation?: ControllerNotation): string {
+export function getBindingLabel(bindings: ControllerBindings, device: ControllerDevice, control: string, i18n: I18n, notation?: ControllerNotation): string | undefined {
   if (device === CONTROLLER_DEVICE.KEYBOARD) {
     const code = bindings.keyboard[control]
-    return code === undefined ? UNASSIGNED_LABEL : getKeyLabel(code)
+    return code === undefined ? undefined : getKeyLabel(code)
   }
   const index = bindings.gamepad[control]
-  return index === undefined ? UNASSIGNED_LABEL : getGamepadButtonLabel(index, notation)
+  return index === undefined ? undefined : getGamepadButtonLabel(index, i18n, notation)
 }

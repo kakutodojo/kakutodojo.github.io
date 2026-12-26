@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react'
 import { useId } from 'react'
 import { useGeneratorStore } from '@/store/generator-store'
 
@@ -7,11 +8,11 @@ export function PreviewSettings() {
   const helpId = useId()
 
   return <fieldset className="preview-settings">
-    <legend>Preview</legend>
+    <legend><Trans id="training.preview.title" /></legend>
     <label className="checkbox-setting">
       <input type="checkbox" checked={highlightMixups} onChange={(event) => setHighlightMixups(event.target.checked)} aria-describedby={helpId} />
-      Highlight mixups
+      <Trans id="training.preview.highlightMixups" />
     </label>
-    <p className="input-help" id={helpId}>Highlight mixup sequences in Full, Compact, and Graph previews.</p>
+    <p className="input-help" id={helpId}><Trans id="training.preview.highlightMixupsHelp" /></p>
   </fieldset>
 }

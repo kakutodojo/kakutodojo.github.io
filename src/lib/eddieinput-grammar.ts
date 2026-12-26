@@ -1,4 +1,8 @@
+import { msg } from '@lingui/core/macro'
+import { TranslatedError } from './translated-error'
+
 export { SIMULTANEOUS_INPUT_SEPARATOR } from './eddieinput-config-generation.js'
+
 export const INPUT_CHANGE_KIND = {
   tap: 'tap',
   hold: 'hold',
@@ -12,7 +16,9 @@ export type InputChange = {
 
 const HOLD_PATTERN = /^\[(.+)]$/
 const RELEASE_PATTERN = /^](.+)\[$/
-const WAIT_PATTERN = /^W(\d+)$/i
+export const WAIT_PREFIX = 'W'
+export const MIN_WAIT_FRAMES = 1
+const WAIT_PATTERN = new RegExp(`^${WAIT_PREFIX}(\\d+)$`, 'i')
 
 export function parseInputChange(value: string): InputChange {
   const holdMatch = value.match(HOLD_PATTERN)
@@ -44,7 +50,7 @@ export function parseWait(value: string) {
   if (!waitMatch) return undefined
 
   const frames = Number(waitMatch[1])
-  if (frames < 1) throw new Error('Waits must be at least one frame.')
+  if (frames < MIN_WAIT_FRAMES) throw new TranslatedError(msg({ id: 'eddieinput.error.waitTooShort' }))
 
   return frames
 }

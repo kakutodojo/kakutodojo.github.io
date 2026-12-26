@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react'
 import { useMemo } from 'react'
 import { stringifyEddienputConfig } from '@/lib/eddieinput-config-generation.js'
 import { downloadGameConfig } from '../game-config-download'
@@ -15,13 +16,13 @@ export function GameConfigActions({ game, scheme, configPath, config, onRestore 
   const configJson = useMemo(() => stringifyEddienputConfig(config), [config])
 
   return <>
-    <span className="config-path">Config path: <code>{configPath}</code></span>
+    <span className="config-path"><Trans id="training.config.path" /> <code>{configPath}</code></span>
     <div className="game-config-actions">
-      <button className="save-config save-json-config" type="button" onClick={() => downloadGameConfig(game, scheme, config)}>Download JSON config</button>
-      <button className="restore-scheme-settings" type="button" onClick={onRestore}><span aria-hidden="true">↺</span> Restore settings</button>
+      <button className="save-config save-json-config" type="button" onClick={() => downloadGameConfig(game, scheme, config)}><Trans id="training.config.download" /></button>
+      <button className="restore-scheme-settings" type="button" onClick={onRestore}><span aria-hidden="true">↺</span> <Trans id="training.config.restore" /></button>
     </div>
     <details className="game-config-json-preview">
-      <summary>Preview JSON config</summary>
+      <summary><Trans id="training.config.preview" /></summary>
       <pre className="game-config-preview">{configJson}</pre>
     </details>
   </>

@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { SPECIAL_INPUT_ACTIONS } from '../constants'
 import { ActionInputBuilder } from './action-input-builder'
@@ -12,6 +13,7 @@ export function SequenceInput({ source, onSourceChange, preview }: {
   onSourceChange: (source: string) => void
   preview?: ReactNode
 }) {
+  const { i18n } = useLingui()
   const { gameId, scheme, defaultPressLength } = useTrainingInput()
   const [draftSource, setDraftSource] = useState(source)
   const [historySource, setHistorySource] = useState(source)
@@ -71,7 +73,7 @@ export function SequenceInput({ source, onSourceChange, preview }: {
   return (
     <>
       <button className="open-input-builder" type="button" aria-expanded={isInputBuilderOpen} onClick={() => setIsInputBuilderOpen((isOpen) => !isOpen)}>
-        {isInputBuilderOpen ? 'Hide input controls' : '+ Add input'}
+        {isInputBuilderOpen ? i18n.t('training.sequence.hideControls') : i18n.t('training.sequence.addInput')}
       </button>
       {isInputBuilderOpen && <div className="input-builder-modal">
         <ActionInputBuilder
@@ -89,7 +91,7 @@ export function SequenceInput({ source, onSourceChange, preview }: {
       </div>}
       {preview}
       <label>
-        Eddieinput sequence
+        <Trans id="training.sequence.input" />
         <AutoResizeTextarea
           value={draftSource}
           onChange={(event) => setDraftSource(event.target.value)}

@@ -1,44 +1,32 @@
+import type { I18n } from '@lingui/core'
 import type { InputQualityReport } from '@/engine/observers/input-quality'
 import { INPUT_PART } from '@/engine/observers/input-quality-parts'
+import { formatDuration, formatFrames } from '@/i18n/format'
 import type { CommandNotation } from '@/lib/notation-format'
-import { formatDuration, formatFrames } from './drill-feedback'
 
+type InputPart = StageReport['parts'][number]['part']
 type StageReport = InputQualityReport['stages'][number]
-type StagePart = StageReport['parts'][number]
 
-type PartWords = { late: string; early: string; describe: (input: string) => string }
-
-const LATE = 'late'
-const EARLY = 'early'
-const LONGER = 'longer than needed'
-const TOO_SHORT = 'too short'
-const APART = 'apart'
-
-const PART_WORDS: Readonly<Record<StagePart['part'], PartWords>> = {
-  [INPUT_PART.DIRECTION]: { late: 'too long', early: TOO_SHORT, describe: (input) => `${input} held` },
-  [INPUT_PART.BUTTON]: { late: LATE, early: EARLY, describe: (input) => input },
-  [INPUT_PART.CHORD]: { late: APART, early: APART, describe: (input) => input },
-  [INPUT_PART.HOLD]: { late: LONGER, early: TOO_SHORT, describe: (input) => `Hold of ${input}` },
-  [INPUT_PART.STAGE_GAP]: { late: LATE, early: EARLY, describe: () => 'Follow-up' },
-  [INPUT_PART.CANCELLED_MOVE]: { late: LONGER, early: TOO_SHORT, describe: (input) => `${input} active` },
+const PART_DESCRIBERS: Readonly<Record<InputPart, (input: string, duration: string, isPositive: boolean, i18n: I18n) => string>> = {
+  [INPUT_PART.DIRECTION]: (input, duration, isLong, i18n) => isLong ? i18n.t('inputTrainer.stage.directionTooLong', { input, duration }) : i18n.t('inputTrainer.stage.directionTooShort', { input, duration }),
+  [INPUT_PART.BUTTON]: (input, duration, isLate, i18n) => isLate ? i18n.t('inputTrainer.stage.buttonLate', { input, duration }) : i18n.t('inputTrainer.stage.buttonEarly', { input, duration }),
+  [INPUT_PART.CHORD]: (input, duration, _isLate, i18n) => i18n.t('inputTrainer.stage.buttonsApart', { input, duration }),
+  [INPUT_PART.HOLD]: (input, duration, isLong, i18n) => isLong ? i18n.t('inputTrainer.stage.holdTooLong', { input, duration }) : i18n.t('inputTrainer.stage.holdTooShort', { input, duration }),
+  [INPUT_PART.STAGE_GAP]: (_input, duration, isLate, i18n) => isLate ? i18n.t('inputTrainer.stage.followUpLate', { duration }) : i18n.t('inputTrainer.stage.followUpEarly', { duration }),
+  [INPUT_PART.CANCELLED_MOVE]: (input, duration, isLong, i18n) => isLong ? i18n.t('inputTrainer.stage.moveCanceledLate', { input, duration }) : i18n.t('inputTrainer.stage.moveCanceledEarly', { input, duration }),
 }
 
-function describePart({ part, inputs, offsetFrames }: StagePart, notation: CommandNotation): string {
-  const { late, early, describe } = PART_WORDS[part]
-  return `${describe(notation.formatPart(...inputs))} ${formatFrames(Math.abs(offsetFrames))} ${offsetFrames > 0 ? late : early}`
-}
-
-export function describeStage(stage: StageReport, notation: CommandNotation): string[] {
+export function describeStage(stage: StageReport, notation: CommandNotation, i18n: I18n): string[] {
   const { completed, parts, motionFrames, durationMs, firstHold, gapFromPrevious, gapMarginFrames, strayDirections } = stage
-  const idealText = parts.some(({ part }) => part === INPUT_PART.CANCELLED_MOVE) ? 'Canceled as early as possible' : 'Every input on its ideal frame'
+  const idealText = parts.some(({ part }) => part === INPUT_PART.CANCELLED_MOVE) ? i18n.t('inputTrainer.stage.idealCancel') : i18n.t('inputTrainer.stage.idealInputs')
   const offsets = parts.filter(({ offsetFrames }) => offsetFrames !== 0)
   return [
-    ...(motionFrames === undefined ? [] : [`Took ${formatDuration(motionFrames, durationMs)}`]),
-    ...(firstHold ? [`${notation.formatPart(firstHold.step)} held ${formatFrames(firstHold.frames)} first`] : []),
-    ...offsets.map((part) => describePart(part, notation)),
+    ...(motionFrames === undefined ? [] : [i18n.t('inputTrainer.stage.motionLength', { duration: formatDuration(i18n, motionFrames, durationMs) })]),
+    ...(firstHold ? [i18n.t('inputTrainer.stage.firstHold', { input: notation.formatPart(firstHold.step), duration: formatFrames(i18n, firstHold.frames) })] : []),
+    ...offsets.map(({ part, inputs, offsetFrames }) => PART_DESCRIBERS[part](notation.formatPart(...inputs), formatFrames(i18n, Math.abs(offsetFrames)), offsetFrames > 0, i18n)),
     ...(completed && parts.length > 0 && offsets.length === 0 ? [idealText] : []),
-    ...strayDirections.map(({ step, frames }) => `Stray ${notation.formatPart(step)} for ${formatFrames(frames)}`),
-    ...(gapFromPrevious === undefined ? [] : [`${formatFrames(gapFromPrevious)} after the part before`]),
-    ...(gapMarginFrames === undefined ? [] : [`${formatFrames(gapMarginFrames)} to spare`]),
+    ...strayDirections.map(({ step, frames }) => i18n.t('inputTrainer.stage.strayDirection', { input: notation.formatPart(step), duration: formatFrames(i18n, frames) })),
+    ...(gapFromPrevious === undefined ? [] : [i18n.t('inputTrainer.stage.gapFromPrevious', { duration: formatFrames(i18n, gapFromPrevious) })]),
+    ...(gapMarginFrames === undefined ? [] : [i18n.t('inputTrainer.stage.gapMargin', { duration: formatFrames(i18n, gapMarginFrames) })]),
   ]
 }

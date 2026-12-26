@@ -1,0 +1,17 @@
+description: Соберите последовательность Eddienput для Avatar Legends.
+directions:
+  "7": Вверх-назад
+  "8": Вверх
+  "9": Вверх-вперёд
+  "4": Назад
+  "5": Нейтрал
+  "6": Вперёд
+  "1": Вниз-назад
+  "2": Вниз
+  "3": Вниз-вперёд
+schemes: { standard: Стандартная }
+actions:
+  "B+C": { label: "B+C (Рывок)", bindingLabel: Рывок }
+  "A+B+C": { label: "A+B+C (Супер)", bindingLabel: Супер }
+  "A+Flow": { label: "A+Flow (Бросок)", bindingLabel: Бросок }
+  RESET: { label: Сброс позиции, bindingLabel: Сброс }

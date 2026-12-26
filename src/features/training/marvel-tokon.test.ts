@@ -7,8 +7,9 @@ import { getActionNotationLabels, getBindingActions, getDefaultBindings, getRema
 import { getConfigMacros, getConfiguredGameConfig } from './game-config-macros'
 import { getAvailableEddieinputActions } from './input-actions'
 import type { Game, InputScheme } from './types'
+import { getGame } from '@tests/games'
 
-const MARVEL_TOKON_GAME = parse(getRawFile(import.meta.glob('../../../data/games/marvel-tokon/game.yaml', { eager: true, import: 'default', query: '?raw' }) as Record<string, string>, '../../../data/games/marvel-tokon/game.yaml')) as Game
+const MARVEL_TOKON_GAME = getGame('marvel-tokon')
 const CHARACTER_FILE_PREFIX = '../../../data/games/marvel-tokon/characters/'
 const CHARACTER_FILES = import.meta.glob('../../../data/games/marvel-tokon/characters/*.yaml', { eager: true, import: 'default', query: '?raw' }) as Record<string, string>
 const STANDARD_SCHEME = getStandardScheme(MARVEL_TOKON_GAME)

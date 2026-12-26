@@ -1,31 +1,35 @@
 import { useMemo } from 'react'
-import { getParseErrorMessage } from '@/features/training/input-actions'
 import { useInputTrainer } from './components/input-trainer-context'
 import { resolveDrillOptions, type DrillSearch } from './drill-options'
 import { createDrill, type Drill } from './drill-session'
 import type { TrainerExercise } from './exercises'
 
-type DrillCreation = { drill: Drill; error?: undefined } | { drill?: undefined; error: string }
+type DrillCreation = { drill: Drill; error?: undefined } | { drill?: undefined; error: unknown }
 
 const NO_CHANGES: DrillSearch = {}
 
 export function useDrill(exercise: TrainerExercise) {
-  const { game, scheme, settings, search } = useInputTrainer()
+  const { untranslated: { game, scheme, exercises }, settings, search } = useInputTrainer()
+  // Locale changes must preserve drill progress.
+  const untranslatedExercise = exercises.find(({ id }) => id === exercise.id) ?? exercise
   const { side: savedSide, inputDelayFrames } = settings
   const { reps, side, delay, timeout, pause, firstTry, inputs, buttons } = search
   // Changing views must not restart the drill.
   const drillOptions = useMemo(
-    () => resolveDrillOptions({ reps, side, delay, timeout, pause, firstTry, inputs, buttons }, { side: savedSide, inputDelayFrames }, exercise),
-    [buttons, delay, exercise, firstTry, inputDelayFrames, inputs, pause, reps, savedSide, side, timeout],
+    () => resolveDrillOptions({ reps, side, delay, timeout, pause, firstTry, inputs, buttons }, { side: savedSide, inputDelayFrames }, untranslatedExercise),
+    [buttons, delay, firstTry, inputDelayFrames, inputs, pause, reps, savedSide, side, timeout, untranslatedExercise],
   )
   const creation = useMemo((): DrillCreation => {
     try {
-      return { drill: createDrill({ exercise, scheme, game, options: drillOptions }) }
-    } catch (drillError) {
-      return { error: getParseErrorMessage(drillError) }
+      return { drill: createDrill({ exercise: untranslatedExercise, scheme, game, options: drillOptions }) }
+    } catch (error) {
+      return { error }
     }
-  }, [drillOptions, exercise, game, scheme])
-  return { ...creation, options: { ...drillOptions, views: search.views ?? drillOptions.views } }
+  }, [drillOptions, game, scheme, untranslatedExercise])
+  const { drill, error } = creation
+  const cancelledMoveName = exercise.cancelledMove?.name
+  const shownDrill = useMemo(() => drill && { ...drill, cancelledMoveName }, [cancelledMoveName, drill])
+  return { drill: shownDrill, error, options: { ...drillOptions, views: search.views ?? drillOptions.views } }
 }
 
 export function useDefaultDrillOptions(exercise: TrainerExercise) {

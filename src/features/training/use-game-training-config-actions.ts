@@ -2,12 +2,11 @@ import { useCallback, useMemo } from 'react'
 import { useShallow } from 'zustand/shallow'
 import { useGeneratorStore } from '@/store/generator-store'
 import { selectGameTrainingConfigActions } from '@/store/generator-store-selectors'
+import { MAX_PRESS_LENGTH_FRAMES, MIN_PRESS_LENGTH_FRAMES } from './constants'
 import { getUpdatedBindings } from './game-bindings'
 import { omitRecordKey, omitRecordKeysWithPrefix } from './record-utils'
 import type { ResolvedGameTrainingConfig } from './game-training-config'
 import { toSchemeId, type BindingLayout, type ControllerNotation, type Game, type PlayerSide, type ResetShortcutSelection } from './types'
-
-const MAXIMUM_DEFAULT_PRESS_LENGTH = 8
 
 export type GameTrainingConfigActions = {
   setCharacter: (character: string) => void
@@ -58,7 +57,7 @@ export function useGameTrainingConfigActions(game: Game | undefined, config: Res
 
   const setDefaultPressLength = useCallback((value: number) => {
     if (!config) return
-    setDefaultPressLengths((current) => ({ ...current, [config.schemeSettingsKey]: Math.min(MAXIMUM_DEFAULT_PRESS_LENGTH, Math.max(1, value)) }))
+    setDefaultPressLengths((current) => ({ ...current, [config.schemeSettingsKey]: Math.min(MAX_PRESS_LENGTH_FRAMES, Math.max(MIN_PRESS_LENGTH_FRAMES, value)) }))
   }, [config, setDefaultPressLengths])
 
   const setControllerNotation = useCallback((notation: ControllerNotation) => {

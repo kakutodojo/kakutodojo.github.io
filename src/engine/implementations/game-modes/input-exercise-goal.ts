@@ -72,6 +72,12 @@ export type ResolvedInputExercise = {
   requiredButtons: readonly string[]
 }
 
+export class InputExerciseTimeoutError extends Error {
+  constructor(id: string, timeoutFrames: number, readonly requiredFrames: number) {
+    super(`Input exercise “${id}” allows ${timeoutFrames} frames, but its input needs at least ${requiredFrames}.`)
+  }
+}
+
 export const MIN_REPS = 1
 export const DEFAULT_REPS = 10
 export const DEFAULT_COUNTDOWN_FRAMES = 60
@@ -203,9 +209,7 @@ export function resolveInputExercise(
   )
   const idealFrames = Math.max(getIntervalFrames(move, moveStages), getIntervalFrames(target, targetStages))
   const timeoutFrames = readCount(gameMode.timeoutFrames, DEFAULT_TIMEOUT_FRAMES, 'timeoutFrames', 1)
-  if (timeoutFrames < idealFrames) {
-    throw new Error(`Input exercise “${gameMode.id}” allows ${timeoutFrames} frames, but its input needs at least ${idealFrames}.`)
-  }
+  if (timeoutFrames < idealFrames) throw new InputExerciseTimeoutError(gameMode.id, timeoutFrames, idealFrames)
   const stages = [...moveStages, ...targetStages]
   const buttonEvents = stages.flatMap(({ buttons = [] }) => buttons)
   const replacementFrames = reader.getReplacementFrames(inputReader)

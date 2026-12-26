@@ -1,0 +1,53 @@
+name: "MARVEL Tōkon: Fighting Souls"
+shortName: MARVEL Tōkon
+description: "Build an Eddienput sequence for MARVEL Tōkon: Fighting Souls."
+directions:
+  "7": Up-back
+  "8": Up
+  "9": Up-forward
+  "4": Back
+  "5": Neutral
+  "6": Forward
+  "1": Down-back
+  "2": Down
+  "3": Down-forward
+schemes: { standard: Standard }
+actions:
+  L: { label: L }
+  M: { label: M }
+  H: { label: H }
+  A: { label: A (Assemble), bindingLabel: A }
+  U: { label: U (Unique), bindingLabel: U }
+  QS: { label: QS (Quick Skill), bindingLabel: QS }
+  QD: { label: QD (Quick Dash), bindingLabel: QD }
+  T: { label: T (Tag), bindingLabel: T }
+  QA: { label: QA (Quick Assemble), bindingLabel: QA }
+  LM: { label: L+M (Dash), bindingLabel: L+M }
+  HM: { label: M+H (Throw), bindingLabel: M+H }
+  LA: { label: L+A }
+  RESET: { label: Reset position, bindingLabel: Reset }
+macros:
+  QA:
+    label: QA behavior
+    options: { independent: Independent QA, l-plus-a: L+A macro }
+characters:
+  captain-america: Captain America
+  iron-man: Iron Man
+  hulk: Hulk
+  black-panther: Black Panther
+  spider-man: Spider-Man
+  ms-marvel: Ms. Marvel
+  star-lord: Star-Lord
+  peni-parker: Peni Parker
+  storm: Storm
+  magik: Magik
+  wolverine: Wolverine
+  danger: Danger
+  doctor-doom: Doctor Doom
+  magneto: Magneto
+  green-goblin: Green Goblin
+  carnage: Carnage
+  ghost-rider: Ghost Rider
+  blade: Blade
+  deadpool: Deadpool
+  loki: Loki

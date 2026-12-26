@@ -1,4 +1,12 @@
 import { expect, type Page } from 'playwright/test'
+import { LOCALE } from '../src/lib/locales.js'
+
+export const BROWSER_LOCALES = {
+  [LOCALE.EN]: 'en-US',
+  [LOCALE.RU]: 'ru-RU',
+} as const
+
+export const TRAINING_PATH = '/training'
 
 type GameCaseDefinition = {
   name: string
@@ -15,7 +23,7 @@ function defineGameCase<const GameId extends string>(id: GameId, definition: Gam
   return {
     id,
     ...definition,
-    path: `/training/${id}`,
+    path: `${TRAINING_PATH}/${id}`,
   } as const
 }
 
@@ -93,16 +101,32 @@ export async function enterFireball(page: Page, attackKey = 't') {
   await page.keyboard.up('d')
 }
 
+export const APP_SETTINGS_PATH = '/settings'
+export const HOME_PATH = '/'
 export const SF6_PATH = GAME_CASES.sf6.path
+export const SF6_SETTINGS_PATH = `${SF6_PATH}/settings`
 export const MARVEL_TOKON_PATH = GAME_CASES.marvelTokon.path
+
+export const RESPONSIVE_PAGE_PATHS = [
+  HOME_PATH,
+  APP_SETTINGS_PATH,
+  TRAINING_PATH,
+  SF6_PATH,
+  SF6_SETTINGS_PATH,
+  GAME_CASES.avatarLegends.path,
+  `${GAME_CASES.avatarLegends.path}/settings`,
+  GAME_CASES.marvelTokon.path,
+  `${GAME_CASES.marvelTokon.path}/settings`,
+  ...Object.values(INPUT_TRAINER_PATHS),
+] as const
 
 export const E2E_LABELS = {
   actionInputBuilder: 'Action input builder',
   addInput: 'Add input',
   availableControllerButtons: 'Available controller buttons',
   eddieinputGenerator: 'Eddienput generator',
-  eddieinputPlayback: 'Eddieinput playback',
-  eddieinputSequence: 'Eddieinput sequence',
+  eddieinputPlayback: 'Eddienput playback',
+  eddieinputSequence: 'Eddienput sequence',
   gameSettings: 'Game settings',
   openInputBuilder: '+ Add input',
   resetShortcutButton: 'Reset shortcut button',
@@ -179,11 +203,11 @@ export async function selectControllerLayout(
   layout: (typeof CONTROLLER_LAYOUTS)[number],
 ) {
   await page.getByLabel('Binding layout').getByRole('button', { name: layout.label, exact: true }).click()
-  await expect(page.getByLabel(`${layout.id} button layout`, { exact: true })).toBeVisible()
+  await expect(page.getByLabel(`${layout.label} button layout`, { exact: true })).toBeVisible()
 }
 
 export async function selectSf6Scheme(page: Page, schemeName: (typeof SF6_SCHEME_CASES)[keyof typeof SF6_SCHEME_CASES]['schemeName']) {
-  await page.goto(`${SF6_PATH}/settings`)
+  await page.goto(SF6_SETTINGS_PATH)
   const schemeButton = page.getByLabel('Control scheme').getByRole('button').filter({ hasText: schemeName })
   await schemeButton.click()
   await expect(schemeButton).toHaveClass(/selected/)

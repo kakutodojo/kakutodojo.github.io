@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react'
 import { useRouter } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { getDrillLinkSearch, type DrillOptions } from '../drill-options'
@@ -7,6 +8,7 @@ const COPY_CONFIRMATION_MS = 2000
 
 export function DrillShareButton({ exerciseId, options }: { exerciseId: string; options: DrillOptions }) {
   const { game, scheme } = useInputTrainer()
+  const { i18n } = useLingui()
   const router = useRouter()
   const { publicHref } = router.buildLocation({
     to: '/input/$gameId/$exerciseId',
@@ -16,7 +18,7 @@ export function DrillShareButton({ exerciseId, options }: { exerciseId: string; 
   const [copied, setCopied] = useState<{ link: string }>()
   const [showLink, setShowLink] = useState(false)
   const isCopied = copied?.link === publicHref
-  const copyHelp = showLink ? 'Select the link to copy it.' : ''
+  const copyHelp = showLink ? i18n.t('inputTrainer.share.selectLink') : ''
 
   useEffect(() => {
     if (!copied) return
@@ -38,8 +40,8 @@ export function DrillShareButton({ exerciseId, options }: { exerciseId: string; 
   }
 
   return <>
-    <button type="button" className="side-option" onClick={() => void copyLink()}>Copy shareable link</button>
-    <span className="copy-confirmation" role="status">{isCopied ? 'Copied' : copyHelp}</span>
-    {showLink && <input type="text" aria-label="Shareable drill link" value={absoluteUrl()} onFocus={(event) => event.currentTarget.select()} readOnly />}
+    <button type="button" className="side-option" onClick={() => void copyLink()}><Trans id="inputTrainer.share.copyLink" /></button>
+    <span className="copy-confirmation" role="status">{isCopied ? i18n.t('inputTrainer.share.copied') : copyHelp}</span>
+    {showLink && <input type="text" aria-label={i18n.t('inputTrainer.share.link')} value={absoluteUrl()} onFocus={(event) => event.currentTarget.select()} readOnly />}
   </>
 }

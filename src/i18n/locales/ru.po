@@ -1,0 +1,1837 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-12-26 09:25-0300\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: ru\n"
+
+#: src/pages/app-settings-page.tsx
+msgid "appSettings.help"
+msgstr "Для всего приложения. У каждой игры есть и свои."
+
+#: src/pages/app-settings-page.tsx
+#: src/pages/game-selection-page.tsx
+#: src/pages/router-fallback-pages.tsx
+msgid "common.backToDojo"
+msgstr "Назад в додзё"
+
+#: src/features/input-trainer/components/trainer-layout.tsx
+#: src/features/training/components/training-header.tsx
+#: src/features/training/components/unavailable-game-page.tsx
+msgid "common.changeGame"
+msgstr "Сменить игру"
+
+#: src/features/input-trainer/components/character-select.tsx
+#: src/features/input-trainer/components/exercise-picker.tsx
+#: src/features/training/components/game-setup-controls.tsx
+msgid "common.character"
+msgstr "Персонаж"
+
+#: src/features/input-trainer/components/drill-options-panel.tsx
+#: src/features/training/components/binding-settings.tsx
+msgid "common.controller"
+msgstr "Контроллер"
+
+#: src/features/input-trainer/components/exercise-picker.tsx
+#: src/features/training/components/binding-settings.tsx
+msgid "common.controlScheme"
+msgstr "Схема управления"
+
+#: src/routes/input/$gameId.tsx
+#: src/routes/training/$gameId.tsx
+msgid "common.gameNotFound"
+msgstr "Игра не найдена"
+
+#: src/features/controller/components/binding-panels.tsx
+#: src/features/training/components/binding-settings.tsx
+msgid "common.gamepad"
+msgstr "Геймпад"
+
+#: src/routes/input/$gameId.tsx
+#: src/routes/training/$gameId.tsx
+msgid "common.gameUnavailable"
+msgstr "Эта игра недоступна."
+
+#: src/pages/home-page.tsx
+#: src/routes/input/index.tsx
+msgid "common.inputPractice"
+msgstr "Отработка ввода"
+
+#: src/routes/input/$gameId.tsx
+#: src/routes/training/$gameId.tsx
+msgid "common.namedGameUnavailable"
+msgstr "{game}: недоступно"
+
+#: src/routes/training/$gameId.tsx
+msgid "common.noCharacterData"
+msgstr "Нет данных о персонажах для {game}."
+
+#: src/routes/input/$gameId.tsx
+#: src/routes/training/$gameId.tsx
+msgid "common.noSchemeData"
+msgstr "Нет данных о схемах управления для {game}."
+
+#: src/pages/router-fallback-pages.tsx
+msgid "common.pageError"
+msgstr "Что-то пошло не так"
+
+#: src/pages/router-fallback-pages.tsx
+msgid "common.pageErrorHelp"
+msgstr "Не удалось открыть страницу. Проверьте соединение и перезагрузите её."
+
+#: src/components/page-navigation.tsx
+msgid "common.pageNavigation"
+msgstr "Навигация по странице"
+
+#: src/pages/router-fallback-pages.tsx
+msgid "common.pageNotFound"
+msgstr "Страница не найдена"
+
+#: src/pages/router-fallback-pages.tsx
+msgid "common.pageNotFoundHelp"
+msgstr "По этому адресу ничего нет."
+
+#: src/components/app-settings-link.tsx
+#: src/features/input-trainer/components/trainer-layout.tsx
+#: src/features/training/components/settings-link.tsx
+#: src/pages/app-settings-page.tsx
+msgid "common.settings"
+msgstr "Настройки"
+
+#: src/routes/__root.tsx
+msgid "common.sourceCode"
+msgstr "Исходный код (AGPL-3.0-or-later)"
+
+#: src/pages/home-page.tsx
+#: src/routes/training/index.tsx
+msgid "common.trainingSetup"
+msgstr "Подготовка тренировки"
+
+#: src/features/controller/components/binding-panels.tsx
+msgid "controller.binding.assignedGamepad"
+msgstr "Выбранный геймпад"
+
+#: src/features/controller/components/binding-panels.tsx
+msgid "controller.binding.assignGamepad"
+msgstr "Выбрать нажатием кнопки"
+
+#: src/features/controller/components/binding-panels.tsx
+msgid "controller.binding.assignGamepadHelp"
+msgstr "Нажмите любую кнопку на геймпаде, чтобы выбрать его. Esc — отмена."
+
+#: src/features/controller/components/binding-panels.tsx
+msgid "controller.binding.attackButtons"
+msgstr "Кнопки атаки"
+
+#: src/features/controller/components/binding-panels.tsx
+msgid "controller.binding.bindGamepadButton"
+msgstr "Назначить нажатием кнопки"
+
+#: src/features/controller/bindings.ts
+msgid "controller.binding.button"
+msgstr "Кнопка {index}"
+
+#: src/features/controller/components/binding-panels.tsx
+msgid "controller.binding.connectGamepad"
+msgstr "Подключите контроллер и нажмите на нём любую кнопку."
+
+#: src/features/controller/bindings.ts
+msgid "controller.binding.dpad"
+msgstr "Крестовина {arrow}"
+
+#: src/features/controller/components/binding-panels.tsx
+msgid "controller.binding.gamepadHelp"
+msgstr "Выберите действие и нажмите новую кнопку. Esc — отмена."
+
+#: src/features/controller/components/binding-panels.tsx
+msgid "controller.binding.gamepadOption"
+msgstr "{name} · № {index}"
+
+#: src/features/controller/components/binding-panels.tsx
+msgid "controller.binding.gamepadTitle"
+msgstr "Назначение кнопок геймпада"
+
+#: src/features/controller/components/binding-panels.tsx
+msgid "controller.binding.generalAndDirections"
+msgstr "Общее и направления"
+
+#: src/features/controller/components/binding-panels.tsx
+msgid "controller.binding.keyboardHelp"
+msgstr "Выберите действие и нажмите новую клавишу. Esc — отмена. Tab, Ctrl, Alt и Command остаются за браузером."
+
+#: src/features/controller/components/binding-panels.tsx
+msgid "controller.binding.keyboardTitle"
+msgstr "Назначение клавиш"
+
+#: src/features/controller/components/binding-panels.tsx
+msgid "controller.binding.macros"
+msgstr "Макросы ({count})"
+
+#: src/features/controller/components/binding-panels.tsx
+msgid "controller.binding.noGamepad"
+msgstr "Нет"
+
+#: src/features/controller/components/binding-panels.tsx
+msgid "controller.binding.pressButton"
+msgstr "Нажмите кнопку…"
+
+#: src/features/controller/components/binding-panels.tsx
+msgid "controller.binding.pressKey"
+msgstr "Нажмите клавишу…"
+
+#: src/features/controller/bindings.ts
+msgid "controller.binding.stick"
+msgstr "Стик {arrow}"
+
+#: src/features/controller/components/binding-panels.tsx
+msgid "controller.binding.unassigned"
+msgstr "Не назначено"
+
+#: src/features/controller/controls.ts
+msgid "controller.control.down"
+msgstr "Вниз"
+
+#: src/features/controller/controls.ts
+msgid "controller.control.left"
+msgstr "Влево"
+
+#: src/features/controller/controls.ts
+msgid "controller.control.right"
+msgstr "Вправо"
+
+#: src/features/controller/controls.ts
+msgid "controller.control.startDrill"
+msgstr "Начать упражнение"
+
+#: src/features/controller/controls.ts
+msgid "controller.control.up"
+msgstr "Вверх"
+
+#: src/features/controller/components/live-input-history.tsx
+msgid "controller.history.empty"
+msgstr "Здесь появится ввод каждой попытки."
+
+#: src/features/controller/components/live-input-history.tsx
+msgid "controller.history.title"
+msgstr "Последний ввод"
+
+#: src/features/controller/components/live-virtual-controller.tsx
+msgid "controller.live.title"
+msgstr "Контроллер"
+
+#: src/lib/eddieinput-macros.ts
+msgid "eddieinput.error.emptyMacro"
+msgstr "В макросе «{macro}» нет ввода."
+
+#: src/lib/eddieinput-macros.ts
+msgid "eddieinput.error.macroNotHoldable"
+msgstr "Макрос «{macro}» нельзя удерживать или отпускать, пока не задан {definition}."
+
+#: src/lib/eddieinput-macros.ts
+msgid "eddieinput.error.macroNotSimultaneous"
+msgstr "Макрос «{macro}» нельзя использовать в одновременном вводе."
+
+#: src/lib/eddieinput-macros.ts
+msgid "eddieinput.error.recursiveMacro"
+msgstr "Макрос «{macro}» ссылается сам на себя."
+
+#: src/lib/eddieinput.ts
+msgid "eddieinput.error.unknownInput"
+msgstr "Неизвестный ввод «{input}»."
+
+#: src/lib/eddieinput-grammar.ts
+msgid "eddieinput.error.waitTooShort"
+msgstr "Пауза должна длиться хотя бы один кадр."
+
+#: src/lib/translated-error.ts
+msgid "error.atLine"
+msgstr "Строка {line}: {message}"
+
+#: src/lib/translated-error.ts
+msgid "error.unparsedInput"
+msgstr "Не удалось разобрать ввод."
+
+#: src/i18n/format.ts
+msgid "format.frames"
+msgstr "{count, plural, one {# кадр} few {# кадра} many {# кадров} other {# кадра}}"
+
+#: src/i18n/format.ts
+msgid "format.frameUnit"
+msgstr "{count, plural, one {кадр} few {кадра} many {кадров} other {кадра}}"
+
+#: src/i18n/format.ts
+msgid "format.milliseconds"
+msgstr "{value} мс"
+
+#: src/routes/input/index.tsx
+msgid "gameSelection.inputPracticeHelp"
+msgstr "Выберите игру, чтобы отработать её движения и кнопки на клавиатуре или геймпаде."
+
+#: src/routes/input/$gameId.tsx
+msgid "gameSelection.noInputPractice"
+msgstr "Для {game} пока нет отработки ввода."
+
+#: src/pages/game-selection-page.tsx
+msgid "gameSelection.title"
+msgstr "Выберите игру"
+
+#: src/routes/training/index.tsx
+msgid "gameSelection.trainingHelp"
+msgstr "Выберите игру, чтобы загрузить её персонажей, ввод и параметры тренировки."
+
+#: src/pages/home-page.tsx
+msgid "home.help"
+msgstr "Выберите, как будете тренироваться сегодня."
+
+#: src/pages/home-page.tsx
+msgid "home.inputPracticeHelp"
+msgstr "Тренируйте и оттачивайте ввод."
+
+#: src/pages/home-page.tsx
+msgid "home.options"
+msgstr "Варианты тренировки"
+
+#: src/pages/home-page.tsx
+msgid "home.setupHelp"
+msgstr "Создавайте записи для тренировки с Eddienput."
+
+#: src/pages/home-page.tsx
+msgid "home.startPractice"
+msgstr "Начать"
+
+#: src/pages/home-page.tsx
+msgid "home.startSetup"
+msgstr "Подготовить"
+
+#: src/pages/home-page.tsx
+msgid "home.welcome"
+msgstr "Добро пожаловать в додзё"
+
+#: src/features/input-trainer/components/controller-settings.tsx
+msgid "inputTrainer.controllerSettings.bindingsTitle"
+msgstr "Назначение кнопок"
+
+#: src/features/input-trainer/components/controller-settings.tsx
+msgid "inputTrainer.controllerSettings.directionDisplay"
+msgstr "Вид направлений"
+
+#: src/features/input-trainer/components/controller-settings.tsx
+msgid "inputTrainer.controllerSettings.directionStyle.gatedStick"
+msgstr "Стик с ограничителем"
+
+#: src/features/input-trainer/components/controller-settings.tsx
+msgid "inputTrainer.controllerSettings.directionStyle.pad"
+msgstr "Крестовина"
+
+#: src/features/input-trainer/components/controller-settings.tsx
+msgid "inputTrainer.controllerSettings.directionStyle.stick"
+msgstr "Стик"
+
+#: src/features/input-trainer/components/controller-settings.tsx
+msgid "inputTrainer.controllerSettings.displayTitle"
+msgstr "Вид контроллера"
+
+#: src/features/input-trainer/components/controller-settings.tsx
+msgid "inputTrainer.controllerSettings.resetBindings"
+msgstr "Сбросить назначения"
+
+#: src/features/input-trainer/components/drill-runner.tsx
+msgid "inputTrainer.drill.gamepadStartButton"
+msgstr "Кнопка Start на геймпаде"
+
+#: src/features/input-trainer/components/drill-runner.tsx
+msgid "inputTrainer.drill.inputDelay"
+msgstr "Задержка ввода {frameCount}F"
+
+#: src/features/input-trainer/components/drill-runner.tsx
+msgid "inputTrainer.drill.restart"
+msgstr "Начать заново"
+
+#: src/features/input-trainer/components/drill-runner.tsx
+msgid "inputTrainer.drill.start"
+msgstr "Начать упражнение"
+
+#: src/features/input-trainer/components/drill-runner.tsx
+msgid "inputTrainer.drill.stop"
+msgstr "Стоп"
+
+#: src/features/input-trainer/exercises.ts
+msgid "inputTrainer.exercise.chargeTime"
+msgstr "Чардж занимает {duration}."
+
+#: src/features/input-trainer/exercises.ts
+msgid "inputTrainer.exercise.chargeTimeByCharacter"
+msgstr "Чардж занимает {duration}, но у персонажей он разный."
+
+#: src/features/input-trainer/exercises.ts
+msgid "inputTrainer.exercise.choice"
+msgstr "{list} или {choice}"
+
+#: src/features/input-trainer/exercises.ts
+msgid "inputTrainer.exercise.countedInputs"
+msgstr "Засчитывается только {counted}."
+
+#: src/features/input-trainer/exercises.ts
+msgid "inputTrainer.exercise.inputsWithButtons"
+msgstr "{inputs} с {buttons}"
+
+#: src/features/input-trainer/exercises.ts
+msgid "inputTrainer.exercise.instructions"
+msgstr "Начните упражнение, дождитесь сигнала «Старт!» и выполните ввод."
+
+#: src/features/input-trainer/exercises.ts
+msgid "inputTrainer.exercise.missingButtons"
+msgstr "Для упражнения «{exercise}» нужны кнопки, которых нет в схеме «{scheme}»."
+
+#: src/features/input-trainer/exercises.ts
+msgid "inputTrainer.exercise.notFound"
+msgstr "В {game} нет такого упражнения для схемы «{scheme}»."
+
+#: src/pages/customize-drill-page.tsx
+#: src/pages/drill-page.tsx
+msgid "inputTrainer.exercise.unavailable"
+msgstr "Упражнение недоступно"
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.buttonAfterCharge"
+msgstr "Кнопка нажата через {duration} после конца чарджа. Игра допускает {allowed}."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.buttonBeforeDirection"
+msgstr "{button} нажата раньше направления {direction}. Нажимайте её вместе с ним."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.buttonBeforeLastDirection"
+msgstr "Кнопка нажата до последнего направления, а игра этого не допускает."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.buttonReleasedTooEarly"
+msgstr "Кнопка отпущена слишком рано."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.buttonsApart"
+msgstr "Между нажатиями кнопок прошло {duration}. Игра допускает {allowed}."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.buttonTooEarly"
+msgstr "{button} на {duration} раньше, чем нужно."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.buttonTooEarlyForGoal"
+msgstr "Кнопка нажата на {duration} раньше, чем нужно для {goal}."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.buttonTooLateForGoal"
+msgstr "Кнопка нажата на {duration} позже, чем нужно для {goal}."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.chargeTooShort"
+msgstr "Вы удерживали {direction} {duration}. Нужно минимум {required}."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.completeMotion"
+msgstr "Завершите движение {motion}."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.completeMotionBeforeButton"
+msgstr "Завершите движение {motion}, прежде чем нажать {button}."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.continueWithDirection"
+msgstr "Продолжите направлением {direction}."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.directionAfterButton"
+msgstr "Последнее направление введено через {duration} после кнопки. Игра допускает {allowed}."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.directionWithNotation"
+msgstr "«{label}» ({notation})"
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.failedTry"
+msgstr "Попытка {number}: {text}"
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.firstTapTooLong"
+msgstr "Первое нажатие или нейтрал после него длились {duration}. Игра допускает {allowed}."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.followUpTooEarly"
+msgstr "Продолжение введено на {duration} раньше, чем нужно."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.followUpTooLate"
+msgstr "Продолжение введено на {duration} позже, чем нужно."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.gotNamedMove"
+msgstr "Вышел приём {move}"
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.gotOtherMove"
+msgstr "Вышел другой приём"
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.grade.fair"
+msgstr "Неплохо"
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.grade.good"
+msgstr "Хорошо"
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.grade.nearPerfect"
+msgstr "Почти идеально"
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.grade.perfect"
+msgstr "Идеально"
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.gradeTooLow"
+msgstr "Приём вышел с оценкой «{grade}»."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.holdMissed"
+msgstr "Вы удерживали {input} всего {duration}, и игра этого не заметила."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.holdTooLong"
+msgstr "Удержание длилось {duration}, это на {difference} дольше, чем нужно."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.holdTooShort"
+msgstr "Удержание длилось {duration}, это на {difference} меньше, чем нужно."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.inputNotCompleted"
+msgstr "Нужный ввод не завершён."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.inputTooEarlyForGoal"
+msgstr "Это на {duration} раньше, чем нужно для {goal}."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.inputTooLateForGoal"
+msgstr "Это на {duration} позже, чем нужно для {goal}."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.lastPressWorked"
+msgstr "Сработало последнее нажатие {button}. До него игра пропустила {count, plural, one {# нажатие} few {# нажатия} many {# нажатий} other {# нажатия}}: слишком рано (в кадрах: {frames})."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.lengthAboveShortest"
+msgstr "{move}: {duration}. Минимум — {minFrames}."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.missingDirection"
+msgstr "В движении не хватило {direction}."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.motionStepTooSlow"
+msgstr "Между двумя направлениями движения прошло {duration}. Игра допускает {allowed}."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.motionTooSlow"
+msgstr "После первого направления движение заняло {duration}. Игра допускает {allowed}."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.namedMoveHasPriority"
+msgstr "В вашем вводе был и {goal}, но у {move} приоритет выше."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.neededGoal"
+msgstr "Нужно было ввести {goal}."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.nextInput"
+msgstr "Дальше нужно ввести {buttons}."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.noButtonAfterMotion"
+msgstr "После движения не нажата кнопка."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.noInput"
+msgstr "Ввода не было"
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.notCleanEnough"
+msgstr "Недостаточно чисто"
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.notFirstTry"
+msgstr "Не с первого раза"
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.notRequiredInput"
+msgstr "Не тот ввод"
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.onlyNeutralBetweenTaps"
+msgstr "До нажатий и между ними допускается только нейтрал."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.otherMoveHasPriority"
+msgstr "В вашем вводе был и {goal}, но у другого приёма приоритет выше."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.pressAgain"
+msgstr "Нажмите ещё раз."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.pressButtonsAfterMotion"
+msgstr "Нажмите {buttons} после движения."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.pressButtonsNext"
+msgstr "Теперь нажмите {buttons}."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.pressButtonsTogether"
+msgstr "Нажмите нужные кнопки одновременно ({buttons})."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.pressMissed"
+msgstr "Вы нажали {input} всего на {duration}, и игра этого не заметила."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.releaseMissed"
+msgstr "Вы отпустили {input} всего на {duration}, и игра увидела одно долгое нажатие."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.releaseNotCounted"
+msgstr "Игра не считает отпускание кнопки нажатием."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.secondPressWorked"
+msgstr "Сработало второе нажатие {button}. Первое было на {duration} раньше, чем нужно, и игра его пропустила."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.shortestLength"
+msgstr "{move}: {duration}. Это минимум."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.skippedDiagonal"
+msgstr "В движении пропущена диагональ, а здесь она нужна."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.startedBeforeGo"
+msgstr "Вы начали до сигнала «Старт!», а засчитывается только то, что после него."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.startWithDirection"
+msgstr "Начните с направления {direction}."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.success"
+msgstr "Удачно"
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.successfulTry"
+msgstr "Попытка {number} удалась: {text}"
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.tapAgain"
+msgstr "Нажмите {direction} ещё раз."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.tapsApart"
+msgstr "Между нажатиями прошло {duration}. Игра допускает {allowed}."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.timeRanOut"
+msgstr "Время вышло"
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.tooEarly"
+msgstr "Слишком рано"
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.tooShort"
+msgstr "Слишком коротко"
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.tryAgain"
+msgstr "Попробуйте ещё раз"
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.wrongInput"
+msgstr "Приём вышел с {used}. В этом упражнении засчитывается только {counted}."
+
+#: src/features/input-trainer/components/attempt-inspector.tsx
+msgid "inputTrainer.inspector.attemptFailed"
+msgstr "Попытка {number}: неудачно"
+
+#: src/features/input-trainer/components/attempt-inspector.tsx
+msgid "inputTrainer.inspector.attempts"
+msgstr "Попытки"
+
+#: src/features/input-trainer/components/attempt-inspector.tsx
+msgid "inputTrainer.inspector.attemptSucceeded"
+msgstr "Попытка {number}: удачно"
+
+#: src/features/input-trainer/components/attempt-inspector.tsx
+msgid "inputTrainer.inspector.empty"
+msgstr "Здесь появится каждая попытка с её кадрами и таймингом."
+
+#: src/features/input-trainer/components/attempt-inspector.tsx
+msgid "inputTrainer.inspector.enteredInput"
+msgstr "Что вы ввели"
+
+#: src/features/input-trainer/components/attempt-inspector.tsx
+msgid "inputTrainer.inspector.frameByFrame"
+msgstr "По кадрам"
+
+#: src/features/input-trainer/components/attempt-inspector.tsx
+msgid "inputTrainer.inspector.nothingEntered"
+msgstr "Ввода не было."
+
+#: src/features/input-trainer/components/attempt-inspector.tsx
+msgid "inputTrainer.inspector.stageCompleted"
+msgstr "Выполнено"
+
+#: src/features/input-trainer/components/attempt-inspector.tsx
+msgid "inputTrainer.inspector.stageIgnored"
+msgstr "Пропущено игрой"
+
+#: src/features/input-trainer/components/attempt-inspector.tsx
+msgid "inputTrainer.inspector.stageNotCompleted"
+msgstr "Не выполнено"
+
+#: src/features/input-trainer/components/attempt-inspector.tsx
+msgid "inputTrainer.inspector.stageResults"
+msgstr "Результат каждой части"
+
+#: src/features/input-trainer/components/attempt-inspector.tsx
+#: src/features/input-trainer/components/drill-options-panel.tsx
+msgid "inputTrainer.inspector.title"
+msgstr "Разбор попыток"
+
+#: src/features/input-trainer/components/trainer-layout.tsx
+msgid "inputTrainer.navigation.allExercises"
+msgstr "Все упражнения"
+
+#: src/features/input-trainer/components/trainer-layout.tsx
+msgid "inputTrainer.navigation.backToDrill"
+msgstr "Назад к упражнению"
+
+#: src/features/input-trainer/components/trainer-layout.tsx
+msgid "inputTrainer.navigation.backToOptions"
+msgstr "Назад к параметрам"
+
+#: src/features/input-trainer/components/drill-options-panel.tsx
+msgid "inputTrainer.options.anyButton"
+msgstr "Любые"
+
+#: src/features/input-trainer/components/character-select.tsx
+msgid "inputTrainer.options.anyCharacter"
+msgstr "Любой"
+
+#: src/features/input-trainer/components/drill-options-panel.tsx
+msgid "inputTrainer.options.anyInput"
+msgstr "Любой"
+
+#: src/features/input-trainer/components/drill-options-panel.tsx
+msgid "inputTrainer.options.attemptInterval"
+msgstr "Пауза между попытками (секунды)"
+
+#: src/features/input-trainer/components/drill-options-panel.tsx
+msgid "inputTrainer.options.countedButtons"
+msgstr "Какие кнопки засчитывать"
+
+#: src/features/input-trainer/components/drill-options-panel.tsx
+msgid "inputTrainer.options.countedInputs"
+msgstr "Какой ввод засчитывать"
+
+#: src/pages/customize-drill-page.tsx
+msgid "inputTrainer.options.customizeDrill"
+msgstr "Настройка упражнения"
+
+#: src/features/input-trainer/components/drill-options-panel.tsx
+#: src/features/input-trainer/components/drill-runner.tsx
+msgid "inputTrainer.options.firstTryOnly"
+msgstr "Только с первого раза"
+
+#: src/features/input-trainer/components/drill-options-panel.tsx
+msgid "inputTrainer.options.firstTryOnlyHelp"
+msgstr "Попытка не засчитывается, если приём вышел не с первого раза."
+
+#: src/features/input-trainer/components/drill-options-panel.tsx
+#: src/features/input-trainer/components/trainer-settings-panel.tsx
+msgid "inputTrainer.options.inputDelay"
+msgstr "Задержка ввода (кадры)"
+
+#: src/features/input-trainer/components/drill-options-panel.tsx
+msgid "inputTrainer.options.inputHistory"
+msgstr "История ввода"
+
+#: src/features/input-trainer/components/drill-options-panel.tsx
+msgid "inputTrainer.options.moveTime"
+msgstr "Время на каждый приём (секунды)"
+
+#: src/features/input-trainer/drill-session.ts
+msgid "inputTrainer.options.moveTimeTooShort"
+msgstr "Этот ввод длится дольше, чем время на каждый приём. Задайте не меньше {seconds, plural, one {# секунды} few {# секунд} many {# секунд} other {# секунды}}."
+
+#: src/features/input-trainer/components/side-selector.tsx
+msgid "inputTrainer.options.playerSide"
+msgstr "Сторона игрока"
+
+#: src/features/input-trainer/components/drill-options-panel.tsx
+msgid "inputTrainer.options.reps"
+msgstr "Повторы"
+
+#: src/features/input-trainer/components/option-fields.tsx
+msgid "inputTrainer.options.resetOption"
+msgstr "Сбросить: {option}"
+
+#: src/features/input-trainer/components/drill-options-panel.tsx
+msgid "inputTrainer.options.returnToDrill"
+msgstr "Вернуться к упражнению"
+
+#: src/features/input-trainer/components/drill-options-panel.tsx
+msgid "inputTrainer.options.shownPanels"
+msgstr "Показывать"
+
+#: src/features/input-trainer/components/customize-drill-link.tsx
+#: src/features/input-trainer/components/drill-options-panel.tsx
+msgid "inputTrainer.options.title"
+msgstr "Параметры"
+
+#: src/features/input-trainer/components/exercise-picker.tsx
+msgid "inputTrainer.picker.exercises"
+msgstr "Упражнения"
+
+#: src/features/input-trainer/components/exercise-picker.tsx
+msgid "inputTrainer.picker.generalMotions"
+msgstr "Общие движения"
+
+#: src/pages/exercise-picker-page.tsx
+msgid "inputTrainer.picker.help"
+msgstr "Выберите, какой ввод отрабатывать."
+
+#: src/features/input-trainer/components/exercise-picker.tsx
+msgid "inputTrainer.picker.noResults"
+msgstr "Подходящих упражнений нет."
+
+#: src/features/input-trainer/components/exercise-picker.tsx
+msgid "inputTrainer.picker.search"
+msgstr "Поиск упражнений"
+
+#: src/features/input-trainer/components/exercise-picker.tsx
+msgid "inputTrainer.picker.searchPlaceholder"
+msgstr "Название или ввод"
+
+#: src/pages/exercise-picker-page.tsx
+msgid "inputTrainer.picker.title"
+msgstr "Выберите упражнение"
+
+#: src/features/input-trainer/components/press-stats-table.tsx
+msgid "inputTrainer.pressStats.allButtons"
+msgstr "Все кнопки"
+
+#: src/features/input-trainer/components/press-stats-table.tsx
+msgid "inputTrainer.pressStats.allDirections"
+msgstr "Все направления"
+
+#: src/features/input-trainer/components/press-stats-table.tsx
+msgid "inputTrainer.pressStats.input"
+msgstr "Ввод"
+
+#: src/features/input-trainer/components/press-stats-table.tsx
+msgid "inputTrainer.pressStats.presses"
+msgstr "Нажатия"
+
+#: src/features/input-trainer/components/press-stats-table.tsx
+msgid "inputTrainer.pressStats.title"
+msgstr "Как долго вы удерживали каждую клавишу или кнопку"
+
+#: src/features/input-trainer/components/search-select.tsx
+msgid "inputTrainer.searchSelect.noMatch"
+msgstr "Ничего не найдено"
+
+#: src/features/input-trainer/components/trainer-settings-panel.tsx
+msgid "inputTrainer.settings.drillDefaults"
+msgstr "Параметры по умолчанию"
+
+#: src/features/input-trainer/components/trainer-settings-panel.tsx
+msgid "inputTrainer.settings.gameTitle"
+msgstr "{game}: настройки тренажёра"
+
+#: src/pages/trainer-settings-page.tsx
+msgid "inputTrainer.settings.help"
+msgstr "Значения по умолчанию для всех упражнений этой игры. Ссылка может их переопределить."
+
+#: src/features/input-trainer/components/trainer-settings-panel.tsx
+msgid "inputTrainer.settings.moveNotation"
+msgstr "Нотация приёмов"
+
+#: src/features/input-trainer/components/trainer-settings-panel.tsx
+msgid "inputTrainer.settings.notation.arrows"
+msgstr "Стрелки"
+
+#: src/features/input-trainer/components/trainer-settings-panel.tsx
+msgid "inputTrainer.settings.notation.letters"
+msgstr "Буквы (df, db)"
+
+#: src/features/input-trainer/components/trainer-settings-panel.tsx
+msgid "inputTrainer.settings.notation.motionIcons"
+msgstr "Значки движений"
+
+#: src/features/input-trainer/components/trainer-settings-panel.tsx
+msgid "inputTrainer.settings.notation.numpad"
+msgstr "Цифровая"
+
+#: src/features/input-trainer/components/trainer-settings-panel.tsx
+msgid "inputTrainer.settings.restoreDefaults"
+msgstr "Сбросить параметры"
+
+#: src/features/input-trainer/components/trainer-layout.tsx
+#: src/pages/trainer-settings-page.tsx
+msgid "inputTrainer.settings.title"
+msgstr "Настройки тренажёра"
+
+#: src/features/input-trainer/components/drill-share-button.tsx
+msgid "inputTrainer.share.copied"
+msgstr "Скопировано"
+
+#: src/features/input-trainer/components/drill-share-button.tsx
+msgid "inputTrainer.share.copyLink"
+msgstr "Скопировать ссылку"
+
+#: src/features/input-trainer/components/drill-share-button.tsx
+msgid "inputTrainer.share.link"
+msgstr "Ссылка на упражнение"
+
+#: src/features/input-trainer/components/drill-share-button.tsx
+msgid "inputTrainer.share.selectLink"
+msgstr "Выделите ссылку, чтобы скопировать её."
+
+#: src/features/input-trainer/stage-details.ts
+msgid "inputTrainer.stage.buttonEarly"
+msgstr "{input} на {duration} раньше"
+
+#: src/features/input-trainer/stage-details.ts
+msgid "inputTrainer.stage.buttonLate"
+msgstr "{input} на {duration} позже"
+
+#: src/features/input-trainer/stage-details.ts
+msgid "inputTrainer.stage.buttonsApart"
+msgstr "{input}: промежуток {duration}"
+
+#: src/features/input-trainer/stage-details.ts
+msgid "inputTrainer.stage.directionTooLong"
+msgstr "{input}: удержание на {duration} дольше, чем нужно"
+
+#: src/features/input-trainer/stage-details.ts
+msgid "inputTrainer.stage.directionTooShort"
+msgstr "{input}: удержание на {duration} меньше, чем нужно"
+
+#: src/features/input-trainer/stage-details.ts
+msgid "inputTrainer.stage.firstHold"
+msgstr "Сначала удержание {input}: {duration}"
+
+#: src/features/input-trainer/stage-details.ts
+msgid "inputTrainer.stage.followUpEarly"
+msgstr "Продолжение на {duration} раньше"
+
+#: src/features/input-trainer/stage-details.ts
+msgid "inputTrainer.stage.followUpLate"
+msgstr "Продолжение на {duration} позже"
+
+#: src/features/input-trainer/stage-details.ts
+msgid "inputTrainer.stage.gapFromPrevious"
+msgstr "Через {duration} после предыдущей части"
+
+#: src/features/input-trainer/stage-details.ts
+msgid "inputTrainer.stage.gapMargin"
+msgstr "Запас: {duration}"
+
+#: src/features/input-trainer/stage-details.ts
+msgid "inputTrainer.stage.holdTooLong"
+msgstr "Удержание {input} на {duration} дольше, чем нужно"
+
+#: src/features/input-trainer/stage-details.ts
+msgid "inputTrainer.stage.holdTooShort"
+msgstr "Удержание {input} на {duration} меньше, чем нужно"
+
+#: src/features/input-trainer/stage-details.ts
+msgid "inputTrainer.stage.idealCancel"
+msgstr "Отмена так рано, как только возможно"
+
+#: src/features/input-trainer/stage-details.ts
+msgid "inputTrainer.stage.idealInputs"
+msgstr "Весь ввод на идеальных кадрах"
+
+#: src/features/input-trainer/stage-details.ts
+msgid "inputTrainer.stage.motionLength"
+msgstr "Заняло {duration}"
+
+#: src/features/input-trainer/stage-details.ts
+msgid "inputTrainer.stage.moveCanceledEarly"
+msgstr "{input}: активно на {duration} меньше, чем нужно"
+
+#: src/features/input-trainer/stage-details.ts
+msgid "inputTrainer.stage.moveCanceledLate"
+msgstr "{input}: активно на {duration} дольше, чем нужно"
+
+#: src/features/input-trainer/stage-details.ts
+msgid "inputTrainer.stage.strayDirection"
+msgstr "Лишнее направление {input}: {duration}"
+
+#: src/features/input-trainer/components/press-stats-table.tsx
+#: src/features/input-trainer/components/timing-stats-table.tsx
+msgid "inputTrainer.stats.average"
+msgstr "Среднее"
+
+#: src/features/input-trainer/components/press-stats-table.tsx
+#: src/features/input-trainer/components/timing-stats-table.tsx
+msgid "inputTrainer.stats.longest"
+msgstr "Максимум"
+
+#: src/features/input-trainer/components/press-stats-table.tsx
+#: src/features/input-trainer/components/timing-stats-table.tsx
+msgid "inputTrainer.stats.shortest"
+msgstr "Минимум"
+
+#: src/features/input-trainer/components/drill-status.tsx
+msgid "inputTrainer.status.complete"
+msgstr "Упражнение завершено"
+
+#: src/features/input-trainer/components/drill-status.tsx
+msgid "inputTrainer.status.countdown"
+msgstr "Обратный отсчёт"
+
+#: src/features/input-trainer/components/drill-status.tsx
+msgid "inputTrainer.status.go"
+msgstr "Старт!"
+
+#: src/features/input-trainer/components/drill-status.tsx
+msgid "inputTrainer.status.inputToEnter"
+msgstr "Что нужно ввести"
+
+#: src/features/input-trainer/components/drill-status.tsx
+msgid "inputTrainer.status.ready"
+msgstr "Всё готово к тренировке"
+
+#: src/features/input-trainer/components/drill-status.tsx
+msgid "inputTrainer.status.rep"
+msgstr "Повтор"
+
+#: src/features/input-trainer/components/drill-status.tsx
+msgid "inputTrainer.status.stopped"
+msgstr "Упражнение остановлено"
+
+#: src/features/input-trainer/components/drill-status.tsx
+msgid "inputTrainer.status.streak"
+msgstr "Серия"
+
+#: src/features/input-trainer/components/drill-status.tsx
+msgid "inputTrainer.status.successCount"
+msgstr "Удачно: {successes} из {attempts}"
+
+#: src/features/input-trainer/components/drill-status.tsx
+#: src/features/input-trainer/components/drill-summary.tsx
+msgid "inputTrainer.status.successes"
+msgstr "Удачно"
+
+#: src/features/input-trainer/components/drill-status.tsx
+msgid "inputTrainer.status.timeLeft"
+msgstr "Осталось времени"
+
+#: src/features/input-trainer/components/drill-status.tsx
+msgid "inputTrainer.status.title"
+msgstr "Ход упражнения"
+
+#: src/features/input-trainer/components/drill-status.tsx
+msgid "inputTrainer.status.waitForGo"
+msgstr "Дождитесь сигнала «Старт!»"
+
+#: src/features/input-trainer/components/drill-status.tsx
+msgid "inputTrainer.status.waitForNext"
+msgstr "Ждите следующей попытки"
+
+#: src/features/input-trainer/components/drill-summary.tsx
+msgid "inputTrainer.summary.averageLength"
+msgstr "Средняя длина"
+
+#: src/features/input-trainer/components/drill-summary.tsx
+msgid "inputTrainer.summary.averageScore"
+msgstr "Средний балл"
+
+#: src/features/input-trainer/components/drill-summary.tsx
+msgid "inputTrainer.summary.bestStreak"
+msgstr "Лучшая серия"
+
+#: src/features/input-trainer/components/drill-summary.tsx
+msgid "inputTrainer.summary.fastest"
+msgstr "Самая быстрая попытка"
+
+#: src/features/input-trainer/components/drill-summary.tsx
+msgid "inputTrainer.summary.statistics"
+msgstr "Статистика тайминга и нажатий"
+
+#: src/features/input-trainer/components/drill-summary.tsx
+msgid "inputTrainer.summary.successCount"
+msgstr "{successes} из {attempts}"
+
+#: src/features/input-trainer/components/drill-summary.tsx
+msgid "inputTrainer.summary.title"
+msgstr "Итоги упражнения"
+
+#: src/features/input-trainer/components/raw-input-timeline.tsx
+msgid "inputTrainer.timeline.addInputDelay"
+msgstr "Учитывать задержку ввода ({delay})"
+
+#: src/features/input-trainer/components/raw-input-timeline.tsx
+msgid "inputTrainer.timeline.barHelp"
+msgstr "Каждая полоса начинается в момент нажатия. Игра читает его через {delay}."
+
+#: src/features/input-trainer/components/raw-input-timeline.tsx
+msgid "inputTrainer.timeline.columnHelp"
+msgstr "Один столбец — один кадр."
+
+#: src/features/input-trainer/components/raw-input-timeline.tsx
+msgid "inputTrainer.timeline.delayedBarHelp"
+msgstr "Каждая полоса сдвинута на {delay} вперёд, туда, где ввод прочитала игра."
+
+#: src/features/input-trainer/components/raw-input-timeline.tsx
+msgid "inputTrainer.timeline.fadedBarHelp"
+msgstr "Бледная полоса началась до этой попытки."
+
+#: src/features/input-trainer/components/raw-input-timeline.tsx
+msgid "inputTrainer.timeline.gamepadPrecisionHelp"
+msgstr "Браузер опрашивает геймпад один раз за обновление экрана, поэтому его время менее точное, чем у клавиатуры."
+
+#: src/features/input-trainer/components/raw-input-timeline.tsx
+msgid "inputTrainer.timeline.gameRow"
+msgstr "Игра"
+
+#: src/features/input-trainer/components/raw-input-timeline.tsx
+msgid "inputTrainer.timeline.scrollArea"
+msgstr "Прокручиваемая шкала кадров"
+
+#: src/features/input-trainer/components/raw-input-timeline.tsx
+msgid "inputTrainer.timeline.title"
+msgstr "Клавиши и кнопки"
+
+#: src/features/input-trainer/timing-text.ts
+msgid "inputTrainer.timing.alwaysWorks"
+msgstr "срабатывает всегда"
+
+#: src/features/input-trainer/timing-text.ts
+msgid "inputTrainer.timing.buttonAfterDirection"
+msgstr "Кнопка нажата через {delay} после последнего направления."
+
+#: src/features/input-trainer/timing-text.ts
+msgid "inputTrainer.timing.buttonBeforeDirection"
+msgstr "Кнопка нажата за {delay} до последнего направления."
+
+#: src/features/input-trainer/timing-text.ts
+msgid "inputTrainer.timing.buttonBeforeDirectionCount"
+msgstr "Кнопка нажата раньше последнего направления {count, plural, one {# раз} few {# раза} many {# раз} other {# раза}}."
+
+#: src/features/input-trainer/timing-text.ts
+msgid "inputTrainer.timing.buttonGapResults"
+msgstr "Промежуток между двумя кнопками: {results}."
+
+#: src/features/input-trainer/timing-text.ts
+msgid "inputTrainer.timing.firstButtonCount"
+msgstr "{button} нажималась первой {firstCount, plural, one {# раз} few {# раза} many {# раз} other {# раза}} из {count}."
+
+#: src/features/input-trainer/timing-text.ts
+msgid "inputTrainer.timing.gap"
+msgstr "{second} — через {gap} после {first}."
+
+#: src/features/input-trainer/timing-text.ts
+msgid "inputTrainer.timing.gapWithResult"
+msgstr "{second} — через {gap} после {first}: {result}."
+
+#: src/features/input-trainer/timing-text.ts
+msgid "inputTrainer.timing.heldTogether"
+msgstr "{controls}: удерживались вместе {duration}."
+
+#: src/features/input-trainer/timing-text.ts
+msgid "inputTrainer.timing.neverHeldTogether"
+msgstr "{controls}: не удерживались вместе, промежуток {gap}."
+
+#: src/features/input-trainer/timing-text.ts
+msgid "inputTrainer.timing.noOverlapCount"
+msgstr "{controls}: без перекрытия {count, plural, one {# раз} few {# раза} many {# раз} other {# раза}}."
+
+#: src/features/input-trainer/timing-text.ts
+msgid "inputTrainer.timing.releasedOnPress"
+msgstr "{controls}: не удерживались вместе, одно отпущено в момент нажатия другого."
+
+#: src/features/input-trainer/timing-text.ts
+msgid "inputTrainer.timing.sometimesWorks"
+msgstr "срабатывает не всегда"
+
+#: src/features/input-trainer/timing-text.ts
+msgid "inputTrainer.timing.tooLate"
+msgstr "слишком поздно"
+
+#: src/features/input-trainer/components/timing-stats-table.tsx
+msgid "inputTrainer.timingStats.betweenButtons"
+msgstr "Между двумя кнопками"
+
+#: src/features/input-trainer/components/timing-stats-table.tsx
+msgid "inputTrainer.timingStats.directionToButton"
+msgstr "От последнего направления до кнопки"
+
+#: src/features/input-trainer/components/timing-stats-table.tsx
+msgid "inputTrainer.timingStats.heldTogether"
+msgstr "{controls} вместе"
+
+#: src/features/input-trainer/components/timing-stats-table.tsx
+msgid "inputTrainer.timingStats.inputs"
+msgstr "Ввод"
+
+#: src/features/input-trainer/components/timing-stats-table.tsx
+msgid "inputTrainer.timingStats.times"
+msgstr "Сколько раз"
+
+#: src/features/input-trainer/components/raw-input-timeline.tsx
+#: src/features/input-trainer/components/timing-stats-table.tsx
+msgid "inputTrainer.timingStats.title"
+msgstr "Тайминг между нажатиями"
+
+#: src/i18n/use-locale.ts
+msgid "language.loadFailed"
+msgstr "Не удалось загрузить язык: {language}. Проверьте соединение и перезагрузите страницу."
+
+#: src/components/language-setting.tsx
+msgid "language.title"
+msgstr "Язык"
+
+#: src/lib/playback-config-parser.ts
+msgid "playbackConfig.error.emptyFile"
+msgstr "Файл записи пуст."
+
+#: src/lib/playback-config-parser.ts
+msgid "playbackConfig.error.emptyMixup"
+msgstr "В миксапе должен быть хотя бы один вариант."
+
+#: src/lib/playback-config-lines.ts
+msgid "playbackConfig.error.invalidLoopCount"
+msgstr "Количество повторов должно быть целым положительным числом."
+
+#: src/lib/playback-config-parser.ts
+msgid "playbackConfig.error.missingActions"
+msgstr "Ожидалось хотя бы одно действие."
+
+#: src/lib/playback-config-parser.ts
+msgid "playbackConfig.error.missingConfigPath"
+msgstr "В первой строке должен быть путь к конфигурации."
+
+#: src/lib/playback-config-parser.ts
+msgid "playbackConfig.error.missingEndloop"
+msgstr "Не хватает endloop."
+
+#: src/lib/playback-config-parser.ts
+msgid "playbackConfig.error.missingEndmix"
+msgstr "Не хватает endmix."
+
+#: src/lib/playback-config-lines.ts
+msgid "playbackConfig.error.missingLoopCount"
+msgstr "Ожидалось количество повторов."
+
+#: src/lib/playback-config-parser.ts
+msgid "playbackConfig.error.missingOptionOrEndmix"
+msgstr "Ожидался вариант или endmix."
+
+#: src/lib/playback-config-lines.ts
+msgid "playbackConfig.error.missingOptionWeight"
+msgstr "Ожидался вес варианта."
+
+#: src/lib/playback-config-parser.ts
+msgid "playbackConfig.error.nestedLoop"
+msgstr "Вложенные повторы не поддерживаются."
+
+#: src/lib/playback-config-parser.ts
+msgid "playbackConfig.error.nestedMixup"
+msgstr "Вложенные миксапы не поддерживаются."
+
+#: src/lib/playback-config-parser.ts
+msgid "playbackConfig.error.unexpectedEnd"
+msgstr "Запись неожиданно закончилась."
+
+#: src/lib/playback-config-parser.ts
+msgid "playbackConfig.error.unexpectedKeyword"
+msgstr "Неожиданное управляющее слово."
+
+#: src/features/training/components/action-input-builder.tsx
+msgid "training.actions.addActionInput"
+msgstr "Добавить действие"
+
+#: src/features/training/components/action-input-builder.tsx
+msgid "training.actions.addInput"
+msgstr "Добавить ввод"
+
+#: src/features/training/components/action-button-grid.tsx
+msgid "training.actions.availableButtons"
+msgstr "Доступные кнопки"
+
+#: src/features/training/components/action-input-builder.tsx
+msgid "training.actions.builderTitle"
+msgstr "Конструктор ввода"
+
+#: src/features/training/components/action-button-grid.tsx
+msgid "training.actions.buttonAction"
+msgstr "Действие {button}"
+
+#: src/features/training/components/action-button-grid.tsx
+msgid "training.actions.buttons"
+msgstr "Кнопки"
+
+#: src/features/training/components/action-input-builder.tsx
+msgid "training.actions.close"
+msgstr "Закрыть"
+
+#: src/features/training/components/stick-binding-layout.tsx
+msgid "training.bindings.analogStick"
+msgstr "Аналоговый стик"
+
+#: src/features/training/components/binding-button.tsx
+msgid "training.bindings.bindButton"
+msgstr "Назначить {button}"
+
+#: src/features/training/components/binding-settings.tsx
+msgid "training.bindings.gamepadLabels"
+msgstr "Обозначения кнопок"
+
+#: src/features/training/components/binding-settings.tsx
+msgid "training.bindings.keyboard"
+msgstr "Клавиатура"
+
+#: src/features/training/components/binding-settings.tsx
+msgid "training.bindings.layout.leverless"
+msgstr "Leverless"
+
+#: src/features/training/components/binding-settings.tsx
+msgid "training.bindings.layout.stick"
+msgstr "Стик"
+
+#: src/features/training/components/binding-settings.tsx
+msgid "training.bindings.layout.wasd"
+msgstr "WASD"
+
+#: src/features/training/components/binding-settings.tsx
+msgid "training.bindings.layoutLabel.gamepad"
+msgstr "Раскладка геймпада"
+
+#: src/features/training/components/binding-settings.tsx
+msgid "training.bindings.layoutLabel.keyboard"
+msgstr "Раскладка клавиатуры"
+
+#: src/features/training/components/binding-settings.tsx
+msgid "training.bindings.layoutLabel.leverless"
+msgstr "Раскладка Leverless"
+
+#: src/features/training/components/binding-settings.tsx
+msgid "training.bindings.layoutLabel.stick"
+msgstr "Раскладка стика"
+
+#: src/features/training/components/binding-settings.tsx
+msgid "training.bindings.layoutLabel.wasd"
+msgstr "Раскладка WASD"
+
+#: src/features/training/components/binding-settings.tsx
+msgid "training.bindings.layoutTitle"
+msgstr "Раскладка"
+
+#: src/features/training/components/binding-button.tsx
+msgid "training.bindings.startBinding"
+msgstr "Назначение Start"
+
+#: src/features/training/components/binding-settings.tsx
+msgid "training.bindings.title"
+msgstr "Назначение кнопок"
+
+#: src/features/training/components/compact-input-view.tsx
+msgid "training.compactInputs.hold"
+msgstr "Удержание: {input}"
+
+#: src/features/training/components/compact-input-view.tsx
+msgid "training.compactInputs.release"
+msgstr "Отпускание: {input}"
+
+#: src/features/training/components/game-config-actions.tsx
+msgid "training.config.download"
+msgstr "Скачать конфигурацию JSON"
+
+#: src/features/training/components/game-config-actions.tsx
+msgid "training.config.path"
+msgstr "Путь к конфигурации:"
+
+#: src/features/training/components/game-config-actions.tsx
+msgid "training.config.preview"
+msgstr "Просмотр конфигурации JSON"
+
+#: src/features/training/components/game-config-actions.tsx
+msgid "training.config.restore"
+msgstr "Сбросить настройки"
+
+#: src/features/training/components/direction-controls.tsx
+msgid "training.directions.action"
+msgstr "Действие с направлением"
+
+#: src/features/training/components/direction-controls.tsx
+msgid "training.directions.inputs"
+msgstr "Направления"
+
+#: src/features/training/components/direction-controls.tsx
+msgid "training.directions.title"
+msgstr "Направление"
+
+#: src/features/training/components/mixup-editor.tsx
+#: src/features/training/components/section-editor.tsx
+#: src/features/training/components/sequence-editor.tsx
+msgid "training.editor.itemDescription"
+msgstr "{title}: описание"
+
+#: src/features/training/components/section-editor.tsx
+#: src/features/training/components/sequence-editor.tsx
+msgid "training.editor.loops"
+msgstr "Повторы"
+
+#: src/features/training/components/game-list.tsx
+msgid "training.games.availableNow"
+msgstr "Доступна"
+
+#: src/features/training/components/game-list.tsx
+msgid "training.games.choose"
+msgstr "Выбрать {game}"
+
+#: src/features/training/components/game-list.tsx
+msgid "training.games.comingSoon"
+msgstr "Скоро"
+
+#: src/features/training/components/game-list.tsx
+msgid "training.games.inputPracticeHelp"
+msgstr "Отрабатывайте движения и тайминг кнопок на клавиатуре или геймпаде."
+
+#: src/features/training/components/game-list.tsx
+msgid "training.games.title"
+msgstr "Доступные игры"
+
+#: src/features/training/components/game-settings-panel.tsx
+msgid "training.gameSettings.defaultPressLength"
+msgstr "Длина нажатия по умолчанию"
+
+#: src/features/training/components/game-page-layout.tsx
+#: src/pages/game-settings-page.tsx
+msgid "training.gameSettings.gameTitle"
+msgstr "{game}: настройки"
+
+#: src/features/training/components/training-header.tsx
+msgid "training.header.backToTraining"
+msgstr "Назад к тренировке"
+
+#: src/features/training/components/training-header.tsx
+msgid "training.header.gameSettings"
+msgstr "Настройки игры"
+
+#: src/features/training/components/training-header.tsx
+msgid "training.header.generator"
+msgstr "Генератор Eddienput"
+
+#: src/features/training/components/training-header.tsx
+msgid "training.header.settingsHelp"
+msgstr "Настройте игру и назначение кнопок."
+
+#: src/features/training/components/training-header.tsx
+msgid "training.header.setupHelp"
+msgstr "Выберите персонажа и начальную сторону, чтобы подготовить ввод для тренировки."
+
+#: src/features/training/components/input-history.tsx
+msgid "training.history.empty"
+msgstr "Введите последовательность, чтобы увидеть её по кадрам."
+
+#: src/features/training/components/input-history.tsx
+msgid "training.history.selectedPath"
+msgstr "Выбранный путь: {duration}"
+
+#: src/features/training/components/input-history.tsx
+msgid "training.history.total"
+msgstr "Всего"
+
+#: src/features/training/components/configurable-macros.tsx
+msgid "training.macros.empty"
+msgstr "Для этой схемы нет настраиваемых макросов."
+
+#: src/features/training/components/configurable-macros.tsx
+msgid "training.macros.keep"
+msgstr "Оставить макросом"
+
+#: src/features/training/components/configurable-macros.tsx
+msgid "training.macros.title"
+msgstr "Настраиваемые макросы"
+
+#: src/features/training/components/mixup-editor.tsx
+msgid "training.mixup.addOption"
+msgstr "+ Добавить вариант"
+
+#: src/features/training/components/mixup-editor.tsx
+msgid "training.mixup.description"
+msgstr "Описание миксапа"
+
+#: src/features/training/components/mixup-editor.tsx
+#: src/features/training/components/mixup-option-selector.tsx
+#: src/features/training/input-graph.ts
+#: src/features/training/playback-preview.ts
+msgid "training.mixup.numbered"
+msgstr "Миксап {number}"
+
+#: src/features/training/components/input-schema-view.tsx
+#: src/features/training/input-graph.ts
+#: src/features/training/playback-preview.ts
+msgid "training.mixup.numberedOption"
+msgstr "Вариант {number}"
+
+#: src/features/training/components/mixup-editor.tsx
+msgid "training.mixup.optionLabel"
+msgstr "{mixup}, вариант {option}"
+
+#: src/features/training/components/mixup-editor.tsx
+msgid "training.mixup.remove"
+msgstr "Удалить миксап"
+
+#: src/pages/game-training-page.tsx
+msgid "training.page.gameTitle"
+msgstr "{game}: тренировка"
+
+#: src/pages/game-training-page.tsx
+msgid "training.page.notationHelp"
+msgstr "Записывайте направления в нотации этой игры, `+` — одновременный ввод, `Wn` — пауза, `[x]` — удержание, `]x[` — отпускание."
+
+#: src/pages/game-training-page.tsx
+msgid "training.page.ready"
+msgstr "Всё готово"
+
+#: src/pages/game-training-page.tsx
+msgid "training.page.startingSide"
+msgstr "сторона: {side}"
+
+#: src/features/training/components/playback-selections.tsx
+msgid "training.playback.branchSelections"
+msgstr "Выбор вариантов"
+
+#: src/features/training/playback-problem-text.ts
+msgid "training.playback.cannotGenerate"
+msgstr "Не удалось создать запись. {reason}"
+
+#: src/features/training/components/playback-panel.tsx
+msgid "training.playback.chooseFileName"
+msgstr "Введите имя файла"
+
+#: src/features/training/components/playback-panel.tsx
+msgid "training.playback.clear"
+msgstr "Очистить"
+
+#: src/features/training/components/playback-panel.tsx
+msgid "training.playback.load"
+msgstr "Загрузить запись"
+
+#: src/features/training/playback-problem-text.ts
+msgid "training.playback.mixupLocation"
+msgstr "Секция {section}, миксап {mixup}, вариант {option}"
+
+#: src/features/training/components/playback-selections.tsx
+msgid "training.playback.pathProbability"
+msgstr "Вероятность пути: {percentage}%"
+
+#: src/features/training/components/playback-panel.tsx
+msgid "training.playback.save"
+msgstr "Сохранить запись"
+
+#: src/features/training/playback-duration.ts
+msgid "training.playback.seconds"
+msgstr "{value} с"
+
+#: src/features/training/playback-problem-text.ts
+msgid "training.playback.sequenceLocation"
+msgstr "Секция {section}, последовательность {sequence}"
+
+#: src/features/training/components/playback-panel.tsx
+msgid "training.playback.title"
+msgstr "Запись Eddienput"
+
+#: src/features/training/playback-problem-text.ts
+msgid "training.playback.unboundAction"
+msgstr "{location}: {action} не назначено в текущих настройках, поэтому скачанная конфигурация не сможет выполнить это действие."
+
+#: src/features/training/playback-file.ts
+msgid "training.playback.unreadableFile"
+msgstr "Не удалось прочитать файл записи."
+
+#: src/features/training/playback-file.ts
+msgid "training.playback.wrongConfigPath"
+msgstr "Эта запись для другой игры или схемы управления. Она должна начинаться с {path}."
+
+#: src/features/training/option-labels.ts
+msgid "training.playerSide.one"
+msgstr "Игрок 1"
+
+#: src/features/training/option-labels.ts
+msgid "training.playerSide.two"
+msgstr "Игрок 2"
+
+#: src/features/training/option-labels.ts
+msgid "training.pressType.hold"
+msgstr "Зажать"
+
+#: src/features/training/option-labels.ts
+msgid "training.pressType.press"
+msgstr "Нажать"
+
+#: src/features/training/option-labels.ts
+msgid "training.pressType.release"
+msgstr "Отпустить"
+
+#: src/features/training/components/preview-panel.tsx
+#: src/features/training/components/sequence-preview.tsx
+msgid "training.preview.compactInputs"
+msgstr "Краткий ввод"
+
+#: src/features/training/components/preview-panel.tsx
+#: src/features/training/components/sequence-preview.tsx
+msgid "training.preview.empty"
+msgstr "Ввода пока нет."
+
+#: src/features/training/components/input-graph-view.tsx
+msgid "training.preview.graphTitle"
+msgstr "Граф ввода"
+
+#: src/features/training/components/preview-settings.tsx
+msgid "training.preview.highlightMixups"
+msgstr "Выделять миксапы"
+
+#: src/features/training/components/preview-settings.tsx
+msgid "training.preview.highlightMixupsHelp"
+msgstr "Выделять миксапы в режимах «Полный», «Краткий» и «Граф»."
+
+#: src/features/training/components/preview-panel.tsx
+msgid "training.preview.mixupCompactInputs"
+msgstr "{mixup}: краткий ввод"
+
+#: src/features/training/components/preview-panel.tsx
+#: src/features/training/components/preview-settings.tsx
+#: src/features/training/components/sequence-preview.tsx
+msgid "training.preview.title"
+msgstr "Предпросмотр"
+
+#: src/features/training/components/input-graph-rows.tsx
+#: src/features/training/components/input-schema-view.tsx
+msgid "training.preview.wait"
+msgstr "Пауза {duration}"
+
+#: src/features/training/components/preview-mode-toggle.tsx
+msgid "training.previewMode.compact"
+msgstr "Краткий"
+
+#: src/features/training/components/preview-mode-toggle.tsx
+msgid "training.previewMode.compactHelp"
+msgstr "Выбранный ввод без кадров"
+
+#: src/features/training/components/preview-mode-toggle.tsx
+msgid "training.previewMode.full"
+msgstr "Полный"
+
+#: src/features/training/components/preview-mode-toggle.tsx
+msgid "training.previewMode.fullHelp"
+msgstr "Покадровая история ввода для выбранного пути"
+
+#: src/features/training/components/preview-mode-toggle.tsx
+msgid "training.previewMode.graph"
+msgstr "Граф"
+
+#: src/features/training/components/preview-mode-toggle.tsx
+msgid "training.previewMode.graphHelp"
+msgstr "Выбранный путь с паузами и связями"
+
+#: src/features/training/components/preview-mode-toggle.tsx
+msgid "training.previewMode.schema"
+msgstr "Схема"
+
+#: src/features/training/components/preview-mode-toggle.tsx
+msgid "training.previewMode.schemaHelp"
+msgstr "Все секции, повторы и варианты"
+
+#: src/features/training/components/preview-mode-toggle.tsx
+msgid "training.previewMode.title"
+msgstr "Режим предпросмотра"
+
+#: src/features/training/components/preview-mode-toggle.tsx
+msgid "training.previewMode.view"
+msgstr "Вид"
+
+#: src/features/training/components/reset-shortcut-settings.tsx
+msgid "training.resetShortcut.bindModifier"
+msgstr "Назначьте {modifier} в раскладке выше. Выбранная кнопка может оставаться без назначения."
+
+#: src/features/training/components/reset-shortcut-settings.tsx
+msgid "training.resetShortcut.button"
+msgstr "Кнопка сброса"
+
+#: src/features/training/components/reset-shortcut-settings.tsx
+msgid "training.resetShortcut.buttonInUse"
+msgstr "Без {modifier} на кнопке сброса не должно быть другого действия."
+
+#: src/features/training/components/reset-shortcut-settings.tsx
+msgid "training.resetShortcut.notSet"
+msgstr "Не задана"
+
+#: src/features/training/components/reset-shortcut-settings.tsx
+msgid "training.resetShortcut.sameAsModifier"
+msgstr "Кнопка сброса не должна совпадать с {modifier}."
+
+#: src/features/training/components/reset-shortcut-settings.tsx
+msgid "training.resetShortcut.title"
+msgstr "Сочетание для сброса"
+
+#: src/features/training/components/reset-shortcut-settings.tsx
+msgid "training.resetShortcut.useModifier"
+msgstr "Использовать модификатор {modifier}"
+
+#: src/features/training/components/input-schema-view.tsx
+msgid "training.schema.optionSummary"
+msgstr "Вариант {number} {label}, {percentage}%, выбран в повторах: {selected} из {iterations}"
+
+#: src/features/training/components/input-schema-view.tsx
+msgid "training.schema.repeats"
+msgstr "Повторяется {loops, plural, one {# раз} few {# раза} many {# раз} other {# раза}}"
+
+#: src/features/training/components/input-schema-view.tsx
+msgid "training.schema.repeatSection"
+msgstr "Секция повторяется {loops, plural, one {# раз} few {# раза} many {# раз} other {# раза}}."
+
+#: src/features/training/components/input-schema-view.tsx
+msgid "training.schema.repeatSequence"
+msgstr "Последовательность повторяется {loops, plural, one {# раз} few {# раза} many {# раз} other {# раза}}."
+
+#: src/features/training/components/input-schema-view.tsx
+msgid "training.schema.repeatSequencePerSelection"
+msgstr "Последовательность повторяется {loops, plural, one {# раз} few {# раза} many {# раз} other {# раза}} при каждом выборе."
+
+#: src/features/training/components/input-schema-view.tsx
+msgid "training.schema.repeatsPerSelection"
+msgstr "Повторяется {loops, plural, one {# раз} few {# раза} many {# раз} other {# раза}} при каждом выборе"
+
+#: src/features/training/components/input-schema-view.tsx
+msgid "training.schema.sectionInputs"
+msgstr "Ввод секции {section}"
+
+#: src/features/training/components/input-schema-view.tsx
+msgid "training.schema.selectedCount"
+msgstr "выбран {selected}/{iterations}"
+
+#: src/features/training/components/input-schema-view.tsx
+msgid "training.schema.selectedIterations"
+msgstr "Выбран в повторах секции: {selected} из {iterations}"
+
+#: src/features/training/components/input-schema-view.tsx
+msgid "training.schema.title"
+msgstr "Схема ввода"
+
+#: src/features/training/components/input-sections.tsx
+msgid "training.section.add"
+msgstr "+ Добавить секцию"
+
+#: src/features/training/components/section-editor.tsx
+msgid "training.section.addSequence"
+msgstr "+ Добавить последовательность"
+
+#: src/features/training/components/section-editor.tsx
+msgid "training.section.blocks"
+msgstr "Блоки секции {section}"
+
+#: src/features/training/components/section-editor.tsx
+msgid "training.section.description"
+msgstr "Описание секции"
+
+#: src/features/training/components/mixup-option-selector.tsx
+#: src/features/training/playback-preview.ts
+msgid "training.section.iteration"
+msgstr "Повтор {iteration}"
+
+#: src/features/training/components/input-sections.tsx
+msgid "training.section.listTitle"
+msgstr "Секции ввода"
+
+#: src/features/training/components/input-schema-view.tsx
+#: src/features/training/components/mixup-option-selector.tsx
+#: src/features/training/components/section-editor.tsx
+#: src/features/training/input-graph.ts
+#: src/features/training/playback-preview.ts
+msgid "training.section.numbered"
+msgstr "Секция {number}"
+
+#: src/features/training/components/section-editor.tsx
+msgid "training.section.remove"
+msgstr "Удалить секцию"
+
+#: src/features/training/components/sequence-editor.tsx
+msgid "training.sequence.addAlternative"
+msgstr "+ Добавить альтернативу"
+
+#: src/features/training/components/sequence-input.tsx
+msgid "training.sequence.addInput"
+msgstr "+ Добавить ввод"
+
+#: src/features/training/components/sequence-editor.tsx
+msgid "training.sequence.description"
+msgstr "Описание последовательности"
+
+#: src/features/training/components/sequence-input.tsx
+msgid "training.sequence.hideControls"
+msgstr "Скрыть конструктор"
+
+#: src/features/training/components/sequence-input.tsx
+msgid "training.sequence.input"
+msgstr "Последовательность Eddienput"
+
+#: src/features/training/components/section-editor.tsx
+#: src/features/training/input-graph.ts
+msgid "training.sequence.numbered"
+msgstr "Последовательность {number}"
+
+#: src/features/training/components/sequence-editor.tsx
+msgid "training.sequence.remove"
+msgstr "Удалить"
+
+#: src/features/training/components/sequence-editor.tsx
+msgid "training.sequence.weight"
+msgstr "Вес"
+
+#: src/features/training/components/sequence-editor.tsx
+msgid "training.sequence.weightHelp"
+msgstr "Вес {weight} из {total} ({percentage}%)"
+
+#: src/features/training/components/game-page-layout.tsx
+msgid "training.setup.gameTitle"
+msgstr "{game}: генератор"
+
+#: src/features/training/components/game-setup-controls.tsx
+msgid "training.setup.startingSide"
+msgstr "Начальная сторона"
+
+#: src/features/training/components/special-actions.tsx
+msgid "training.specialActions.addAction"
+msgstr "Добавить {action}"
+
+#: src/features/training/components/special-actions.tsx
+msgid "training.specialActions.addWait"
+msgstr "Добавить паузу"
+
+#: src/features/training/components/special-actions.tsx
+msgid "training.specialActions.title"
+msgstr "Особые действия"
+
+#: src/features/training/components/special-actions.tsx
+msgid "training.specialActions.waitFrames"
+msgstr "Длина паузы в кадрах"

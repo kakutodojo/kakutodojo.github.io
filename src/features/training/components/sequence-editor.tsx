@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react'
 import { memo, useId, useMemo } from 'react'
 import { preventNumberInputScroll } from '../prevent-number-input-scroll'
 import { getPositiveInteger } from '../positive-integer'
@@ -25,6 +26,7 @@ type SequenceEditorProps = {
 }
 
 function SequenceEditorComponent({ title, sequence, weight, totalWeight, onSequenceChange, onWeightChange, onRemove, removeDisabled = false, onAddAlternative, defaultOpen = true }: SequenceEditorProps) {
+  const { i18n } = useLingui()
   const { gameId, scheme, macros, side, inputHistoryOrder, fps } = useTrainingInput()
   const { isOpen, hasBeenOpened, toggle } = useCollapsibleState(defaultOpen)
   const titleId = useId()
@@ -37,24 +39,24 @@ function SequenceEditorComponent({ title, sequence, weight, totalWeight, onSeque
       <div className="sequence-title-row">
         <SequenceEditorHeading title={title} titleId={titleId} contentId={contentId} isOpen={isOpen} toggle={toggle} durationRange={durationRange} fps={fps} />
         <div className="sequence-title-actions">
-          {onAddAlternative && <button className="add-sequence" type="button" onClick={onAddAlternative}>+ Add alternative</button>}
-          <button className="remove-sequence" type="button" disabled={removeDisabled} onClick={onRemove}>Remove</button>
+          {onAddAlternative && <button className="add-sequence" type="button" onClick={onAddAlternative}><Trans id="training.sequence.addAlternative" /></button>}
+          <button className="remove-sequence" type="button" disabled={removeDisabled} onClick={onRemove}><Trans id="training.sequence.remove" /></button>
         </div>
       </div>
       <div id={contentId} className="sequence-content" hidden={!isOpen}>
         {hasBeenOpened && <>
-          <DeferredTextarea className="sequence-description" wrap="off" placeholder="Sequence description" ariaLabel={`${title} description`} value={sequence.description} onValueChange={(description) => onSequenceChange((current) => ({ ...current, description }))} />
+          <DeferredTextarea className="sequence-description" wrap="off" placeholder={i18n.t('training.sequence.description')} ariaLabel={i18n.t('training.editor.itemDescription', { title })} value={sequence.description} onValueChange={(description) => onSequenceChange((current) => ({ ...current, description }))} />
           <header className="sequence-header">
             <label className="loop-count">
-              Loops
+              <Trans id="training.editor.loops" />
               <input type="number" min="1" step="1" value={sequence.loops} onWheel={preventNumberInputScroll} onChange={(event) => onSequenceChange((current) => ({ ...current, loops: getPositiveInteger(event.target.value) }))} />
             </label>
             {showWeight && <>
               <label className="sequence-weight">
-                Weight
+                <Trans id="training.sequence.weight" />
                 <input type="number" min="1" step="1" value={weight} onWheel={preventNumberInputScroll} onChange={(event) => onWeightChange(getPositiveInteger(event.target.value))} />
               </label>
-              <span className="weight-summary">Weight {weight} out of {totalWeight} ({getOptionPercentage(weight, totalWeight)}%)</span>
+              <span className="weight-summary">{i18n.t('training.sequence.weightHelp', { weight, total: totalWeight, percentage: getOptionPercentage(weight, totalWeight) })}</span>
             </>}
           </header>
           <SequenceInput

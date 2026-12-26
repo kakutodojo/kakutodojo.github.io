@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { parse } from 'yaml'
-import source from '../../../data/games/sf6/game.yaml?raw'
+import { DEFAULT_I18N } from '@/i18n/messages'
 import { createFrameInputSource, parseFrames } from '@/engine/implementations/2d/sequence/test-harness'
-import type { Game } from '@/features/training/types'
 import { getInputChoices } from '@/lib/chosen-inputs'
 import { createCommandNotation } from '@/lib/notation-format'
 import { NOTATION_PROFILES } from '@/lib/notation-profiles'
@@ -10,8 +8,9 @@ import { getAttemptFeedback } from './drill-feedback'
 import { DRILL_SIDES, resolveDrillOptions } from './drill-options'
 import { createDrill } from './drill-session'
 import { resolveTrainerSettings } from './trainer-settings'
+import { getGame } from '@tests/games'
 
-const SF6 = parse(source) as Game
+const SF6 = getGame('sf6')
 const SCHEME = SF6.inputSchemes!.find(({ id }) => id === 'classic')!
 const NOTATION = createCommandNotation(NOTATION_PROFILES.numpad, SCHEME)
 const SUCCESS = 'success'
@@ -24,7 +23,7 @@ function play(exerciseId: string, frames: string, side: keyof typeof DRILL_SIDES
   const toInput = createFrameInputSource()
   for (const frame of parseFrames(`5*60 ${frames} 5*301`)) session.step(toInput(frame, DRILL_SIDES[side].facing))
   const { result } = session.getSnapshot().attempts[0]!
-  const { title, details } = getAttemptFeedback(result, { drill, notation: NOTATION })
+  const { title, details } = getAttemptFeedback(result, { i18n: DEFAULT_I18N, drill, notation: NOTATION })
   return { move: result.success ? SUCCESS : title.replace('You got ', ''), details }
 }
 

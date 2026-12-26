@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { DEFAULT_I18N } from '@/i18n/messages'
 import { parse } from 'yaml'
-import gameSource from '../../../data/games/sf6/game.yaml?raw'
 import { getReadableMoves } from './character-moves'
 import { DRILL_SIDES, resolveDrillOptions, type DrillSearch } from './drill-options'
 import { getAttemptFeedback, getLiveFeedback } from './drill-feedback'
@@ -8,16 +8,15 @@ import { createDrill } from './drill-session'
 import { findExercise, getCharacterChoices, getDrillMessage, getExerciseDescription, getPracticeSchemes, getTrainerExercises, isExerciseAvailable } from './exercises'
 import { resolveTrainerSettings } from './trainer-settings'
 import { createFrameInputSource, parseFrames } from '@/engine/implementations/2d/sequence/test-harness'
-import { toSchemeId, type Character, type CharacterMove, type Game, type InputScheme } from '@/features/training/types'
+import { toSchemeId, type Character, type CharacterMove, type InputScheme } from '@/features/training/types'
 import { createCommandNotation } from '@/lib/notation-format'
 import { NOTATION_PROFILES } from '@/lib/notation-profiles'
+import { getCharacters, getGame } from '@tests/games'
 
-const SF6 = parse(gameSource) as Game
-const CHARACTER_FILES = import.meta.glob<string>('../../../data/games/sf6/characters/*.yaml', { eager: true, query: '?raw', import: 'default' })
-const GAME_FILES = import.meta.glob<string>('../../../data/games/*/game.yaml', { eager: true, query: '?raw', import: 'default' })
+const SF6 = getGame('sf6')
 const ALL_CHARACTER_FILES = import.meta.glob<string>('../../../data/games/*/characters/*.yaml', { eager: true, query: '?raw', import: 'default' })
-const CHARACTER_PATH_PATTERN = /\/characters\/[^/]+$/
-const CHARACTERS = Object.values(CHARACTER_FILES).map((source) => parse(source) as Character)
+const CHARACTER_PATH_PATTERN = /\/([^/]+)\/characters\/[^/]+$/
+const CHARACTERS = getCharacters(SF6)
 const [CLASSIC] = SF6.inputSchemes as [InputScheme]
 const OTHER: InputScheme = { ...CLASSIC, id: toSchemeId('other'), name: 'Other', actions: ['A', 'B'], buttonAliases: { P: ['A', 'B'] } }
 const EXERCISES = getTrainerExercises(SF6, CHARACTERS, CLASSIC)
@@ -34,7 +33,7 @@ function startDrill(exerciseId: string, search: DrillSearch = {}, exercises = EX
   const drill = createDrill({ exercise, scheme: CLASSIC, game: SF6, options })
   const session = drill.createSession()
   const toInput = createFrameInputSource()
-  const context = { drill, notation: NOTATION }
+  const context = { i18n: DEFAULT_I18N, drill, notation: NOTATION }
   return {
     drill,
     run(frames: string) {
@@ -49,7 +48,7 @@ function startDrill(exerciseId: string, search: DrillSearch = {}, exercises = EX
 describe('character moves', () => {
   it('are listed for schemes of their game, with buttons that the scheme has', () => {
     for (const [path, source] of Object.entries(ALL_CHARACTER_FILES)) {
-      const game = parse(GAME_FILES[path.replace(CHARACTER_PATH_PATTERN, '/game.yaml')]!) as Game
+      const game = getGame(CHARACTER_PATH_PATTERN.exec(path)![1]!)
       for (const [schemeId, moves] of Object.entries((parse(source) as Character).moves ?? {})) {
         const scheme = game.inputSchemes?.find(({ id }) => id === schemeId)
         expect(scheme, `${path} ${schemeId}`).toBeDefined()
@@ -97,8 +96,8 @@ describe('character drills', () => {
   it('do not exist in a scheme without moves', () => {
     const exercises = getTrainerExercises(SF6, CHARACTERS, OTHER)
     expect(exercises.filter(({ character }) => character)).toEqual([])
-    expect(findExercise(exercises, SF6, OTHER, 'qcf-p').exercise?.input, 'the general drill stays').toBe('236P')
-    expect(findExercise(exercises, SF6, OTHER, 'ryu-qcf-p').error).toBe('SF6 has no such exercise for Other.')
+    expect(findExercise(exercises, SF6, OTHER, 'qcf-p', DEFAULT_I18N).exercise?.input, 'the general drill stays').toBe('236P')
+    expect(findExercise(exercises, SF6, OTHER, 'ryu-qcf-p', DEFAULT_I18N).error).toBe('SF6 has no such exercise for Other.')
   })
 
   it('are practiced only with Classic for now', () => {
@@ -106,9 +105,9 @@ describe('character drills', () => {
   })
 
   it('offers the characters that have a drill', () => {
-    const getLabels = (exerciseId: string, exercises = EXERCISES) => getCharacterChoices(exercises, exercises.find(({ id }) => id === exerciseId)!).map(({ label }) => label)
+    const getLabels = (exerciseId: string, exercises = EXERCISES) => getCharacterChoices(exercises, exercises.find(({ id }) => id === exerciseId)!, 'Any').map(({ label }) => label)
     const charge = [{ id: 'charge-back-p', label: 'Any' }, { id: 'guile-charge-back-p', label: 'Guile' }]
-    for (const { id } of charge) expect(getCharacterChoices(EXERCISES, EXERCISES.find((exercise) => exercise.id === id)!)).toEqual(charge)
+    for (const { id } of charge) expect(getCharacterChoices(EXERCISES, EXERCISES.find((exercise) => exercise.id === id)!, 'Any')).toEqual(charge)
     expect(getLabels('dash')).toEqual(['Any', 'Guile', 'Ryu'])
     expect(getLabels('ryu-down-down-p')).toEqual(['Any', 'Ryu'])
     expect(getLabels('rotation-p')).toEqual(['Any'])
@@ -126,8 +125,8 @@ describe('character drills', () => {
     const character = { id: 'test', name: 'Test', moves: { classic: [{ id: 'boom', name: 'Boom', inputs: { numpad: '[4]6P' }, chargeDurations: 50 }] } }
     const drill = getTrainerExercises(SF6, [character], CLASSIC).find(({ id }) => id === 'test-charge-back-p')!
     expect(drill.chargeDurations).toBe(50)
-    expect(getExerciseDescription(drill)).toBe('Hold any back direction, then press forward and punch. The charge takes 50 frames.')
-    expect(getExerciseDescription(EXERCISES.find(({ id }) => id === 'charge-back-p')!)).toContain('The charge takes 45 frames here, and differs by character.')
+    expect(getExerciseDescription(drill, DEFAULT_I18N)).toBe('Hold any back direction, then press forward and punch. The charge takes 50 frames.')
+    expect(getExerciseDescription(EXERCISES.find(({ id }) => id === 'charge-back-p')!, DEFAULT_I18N)).toContain('The charge takes 45 frames here, and differs by character.')
   })
 
   it('succeed with the plain input among all moves of the character', () => {
@@ -298,6 +297,6 @@ describe('chosen buttons', () => {
     expect(play(search, '6 2 3+MP').details).toEqual(['The move came out with MP. This drill counts only LP.'])
     expect(play(search, '3 2 3+LP').details).toEqual(['The move came out with 323. This drill counts only 623.'])
     expect(NOTATION.formatStages(startDrill('ryu-dp-p', search).drill.goal)).toEqual(['623LP'])
-    expect(getDrillMessage({}, '623', 'LP')).toMatch(/^Only 623 with LP counts\./)
+    expect(getDrillMessage({}, DEFAULT_I18N, '623', 'LP')).toMatch(/^Only 623 with LP counts\./)
   })
 })

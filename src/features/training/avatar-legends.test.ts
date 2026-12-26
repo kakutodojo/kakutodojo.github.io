@@ -1,4 +1,3 @@
-import { parse } from 'yaml'
 import { describe, expect, it } from 'vitest'
 import { parseEddieinput } from '@/lib/eddieinput'
 import { getDefaultEddienputConfig } from '@/lib/eddieinput-config-generation.js'
@@ -7,16 +6,11 @@ import { getConfigMacros } from './game-config-macros'
 import { getAvailableInputActions } from './input-actions'
 import { getInputHistoryEntries } from './components/input-history'
 import type { Game, InputScheme } from './types'
+import { getGame } from '@tests/games'
 
-const AVATAR_LEGENDS_GAME = parse(getRawFile(import.meta.glob('../../../data/games/avatar-legends/game.yaml', { eager: true, import: 'default', query: '?raw' }) as Record<string, string>, '../../../data/games/avatar-legends/game.yaml')) as Game
+const AVATAR_LEGENDS_GAME = getGame('avatar-legends')
 const STANDARD_SCHEME = getStandardScheme(AVATAR_LEGENDS_GAME)
 const STANDARD_CONFIG = AVATAR_LEGENDS_GAME.configs?.[STANDARD_SCHEME.id]
-
-function getRawFile(files: Record<string, string>, path: string) {
-  const source = files[path]
-  if (!source) throw new Error(`Missing fixture: ${path}`)
-  return source
-}
 
 function getStandardScheme(game: Game): InputScheme {
   const scheme = game.inputSchemes?.find((item) => item.id === 'standard')

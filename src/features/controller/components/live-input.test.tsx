@@ -1,5 +1,4 @@
 import type { ComponentProps } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { AXIS_NEGATIVE, AXIS_POSITIVE, type Direction } from '@/engine'
 import { STICK_CONTROL } from '@/engine/implementations/controllers/stick'
@@ -7,6 +6,7 @@ import { toSchemeId, type InputScheme } from '@/features/training/types'
 import { DIRECTION_DISPLAY_STYLE } from '../direction-display-style'
 import { LiveInputHistory } from './live-input-history'
 import { LiveVirtualController } from './live-virtual-controller'
+import { renderMarkup } from '@tests/render'
 
 const SCHEME: InputScheme = {
   id: toSchemeId('classic'),
@@ -32,7 +32,7 @@ function countMatches(markup: string, pattern: RegExp) {
 }
 
 describe('live controller', () => {
-  const render = (props: Partial<ComponentProps<typeof LiveVirtualController>>) => renderToStaticMarkup(
+  const render = (props: Partial<ComponentProps<typeof LiveVirtualController>>) => renderMarkup(
     <LiveVirtualController {...VIEW} input={{ controls: [], buttons: [] }} directionStyle={DIRECTION_DISPLAY_STYLE.CIRCULAR} {...props} />,
   )
   const downRight = { controls: [STICK_CONTROL.DOWN, STICK_CONTROL.RIGHT], buttons: ['MP'] }
@@ -69,7 +69,7 @@ describe('live controller', () => {
 })
 
 describe('recent inputs', () => {
-  const render = (runs: ComponentProps<typeof LiveInputHistory>['runs']) => renderToStaticMarkup(<LiveInputHistory {...VIEW} runs={runs} />)
+  const render = (runs: ComponentProps<typeof LiveInputHistory>['runs']) => renderMarkup(<LiveInputHistory {...VIEW} runs={runs} />)
 
   it('lists the newest input first and caps long ones', () => {
     const markup = render([

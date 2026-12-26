@@ -39,6 +39,7 @@ Useful checks:
 
 ```bash
 npm run lint
+npm run check:translations
 npm test
 npm run test:coverage
 npm run test:e2e
@@ -58,9 +59,11 @@ Game definitions are authored in YAML:
 ```text
 data/games/<game-id>/game.yaml
 data/games/<game-id>/characters/<character-id>.yaml
+data/games/<game-id>/translations/<locale>/game.yaml
+data/games/<game-id>/translations/<locale>/characters/<character-id>.yaml
 ```
 
-`game.yaml` defines game metadata, display order/state, input schemes, configurable macros, downloadable controller config values, and the input trainer's exercises (`inputExercises`), default notation (`notationProfile`), input delay (`inputDelayFrames`), and how the game reads inputs (`inputReader`: button timing, skipped diagonals). Only games with an `inputReader` have input practice, and only in the input schemes that have the buttons for at least one exercise. `inputMotions` says how the game reads each motion: the directions it accepts (`forms`; `sameButtonsAs` limits a form to the button type of the character's moves with another motion), its frame limits, its `priority`, and the inputs that a drill can ask for (`choices`). `inputMoves` lists the moves that can come out in any drill, so `6236P` gives the dragon punch in a fireball drill. An exercise can override `skippedDiagonals` for its own input. It can have a `description`, the `views` that its drill page shows (`controller`, `history`, `inspector`), `gradeFirstHold` to make the time that the first direction is held count for the grade, and `conditions` that ask for more than the game does: `minGrade` and `earlyInputs: fail`. Its `cancelledMove` names a move that the same buttons start first, such as the parry of a Drive Rush, and the drill is graded by how long that move lasts. Exercise inputs use numpad notation with action IDs or an input scheme's `buttonAliases`, such as `236P`. An input scheme's `buttonPriority` lists groups of buttons, strongest first, and decides which one counts when several are pressed on the same frame. `isShared` marks the `inputMoves` that every character has. Character files provide the selectable character data. They can also have the character's `moves`, with one list for each input scheme ID, such as `classic`. In a scheme with a list, the trainer offers every exercise of the game whose input the character has, with the name and charge time of the move, and reads it with that character's moves. A move has an `id`, a `name`, its `inputs` (`numpad`), and `chargeDurations` if it is a charge move. Each strength is a move of its own; the trainer reads `236LP`, `236MP`, and `236HP` as one `236P`. Leave out moves that the reader cannot tell apart or that depend on the situation, such as follow-ups and air moves.
+`game.yaml` defines game metadata, display order/state, input schemes, configurable macros, downloadable controller config values, and the input trainer's exercises (`inputExercises`), default notation (`notationProfile`), input delay (`inputDelayFrames`), and how the game reads inputs (`inputReader`: button timing, skipped diagonals). Only games with an `inputReader` have input practice, and only in the input schemes that have the buttons for at least one exercise. `inputMotions` says how the game reads each motion: the directions it accepts (`forms`; `sameButtonsAs` limits a form to the button type of the character's moves with another motion), its frame limits, its `priority`, and the inputs that a drill can ask for (`choices`). `inputMoves` lists the moves that can come out in any drill, so `6236P` gives the dragon punch in a fireball drill. An exercise can override `skippedDiagonals` for its own input. It can have the `views` that its drill page shows (`controller`, `history`, `inspector`), `gradeFirstHold` to make the time that the first direction is held count for the grade, and `conditions` that ask for more than the game does: `minGrade` and `earlyInputs: fail`. Its `cancelledMove` names a move that the same buttons start first, such as the parry of a Drive Rush, and the drill is graded by how long that move lasts. Exercise inputs use numpad notation with action IDs or an input scheme's `buttonAliases`, such as `236P`. An input scheme's `buttonPriority` lists groups of buttons, strongest first, and decides which one counts when several are pressed on the same frame. `isShared` marks the `inputMoves` that every character has. Character files provide the selectable character data. They can also have the character's `moves`, with one list for each input scheme ID, such as `classic`. In a scheme with a list, the trainer offers every exercise of the game whose input the character has, with the name and charge time of the move, and reads it with that character's moves. A move has an `id`, its `inputs` (`numpad`), and `chargeDurations` if it is a charge move. Each strength is a move of its own; the trainer reads `236LP`, `236MP`, and `236HP` as one `236P`. Leave out moves that the reader cannot tell apart or that depend on the situation, such as follow-ups and air moves.
 
 Run conversion manually with:
 
@@ -83,11 +86,26 @@ Game `state` values are:
 - `disabled`: shown but unavailable.
 - `hidden`: omitted from the selector.
 
+## Translations
+
+Dojo is in English and Russian. It starts in the first language of the browser that it has, and **Language** in **Settings**, which every page links to, changes it for the whole app.
+
+- Interface text, English too, is in `src/i18n/locales/<locale>.po`. The code refers to it with [Lingui](https://lingui.dev) by a key such as `controller.binding.pressKey`. `npm run extract` adds new keys to these files and removes unused ones. `npm run check` and `npm run build` generate the types of the keys from `en.po` and of the values from the texts in every language, so a wrong key or a missing value is a type error. After you edit a `.po` file, `npm run generate:message-types` updates them for the editor. `npm run build` fails when a key is not extracted or not translated, and `npm test` fails when it has no English text. A changed English text keeps its key, so nothing reports that its translations are outdated: update them too.
+- Every text of a game, English too, is in `translations/<locale>/` of the game, by ID: move names in `characters/<character-id>.yaml`, and the rest in `game.yaml`. `game.yaml` and the character files outside `translations/` have none. English must be complete; another language shows the English text for what it leaves out.
+- Names of games, characters, and moves, and labels of plain buttons such as `LP` stay in English for now, but a translation can add them. The label of a combined button (`labelActions`) is built from the labels of its buttons. Input notation and Eddienput syntax are never translated.
+- Generated data has the texts of a character's moves in the file of that character, so the list of games does not grow with them.
+
+The browser loads a language other than English only when it is used. If that fails, the app keeps the current language and shows an error.
+
+To add a language, add its code to `src/lib/locales.js` and `src/lib/locales.d.ts`, its name to `LOCALE_NAMES` in `src/i18n/locale.ts`, and its loader to `LOADERS` in `src/i18n/messages.ts`. Then run `npm run extract` and translate the new catalog. Add a `translations/<locale>/game.yaml` to each game; `npm test` lists the game texts that it misses.
+
 ## Browser persistence
 
 Dojo stores the current playback, selected character and control scheme, player side, input-history order, press length, controller layout and notation, bindings, and macro preferences in browser `localStorage` under `dojo-generator-settings`.
 
 The input trainer stores its settings and bindings under `dojo-input-trainer-settings`, and shares the selected control scheme with the generator.
+
+The chosen language is stored under `dojo-locale`.
 
 To reset these values, remove those keys with your browser’s site-data/devtools controls.
 
@@ -103,6 +121,7 @@ scripts/     Data generation and GitHub Pages fallback scripts
 src/
   engine/     Frame-based input engine, input readers, and game modes
   features/   Domain functionality and feature-local UI
+  i18n/       Languages and interface text
   lib/        Framework-independent parsers
   pages/      Route page content
   routes/     TanStack Router route definitions and layouts

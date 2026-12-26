@@ -1,38 +1,34 @@
 id: marvel-tokon
 order: 3
 state: enabled
-name: "MARVEL Tōkon: Fighting Souls"
-shortName: MARVEL Tōkon
-description: "Build an Eddienput sequence for MARVEL Tōkon: Fighting Souls."
 inputSchemes:
   - id: standard
-    name: Standard
     directionNotation:
       neutral: "5"
       directions:
-        - { id: "7", label: Up-back, symbol: "↖", mirror: "9" }
-        - { id: "8", label: Up, symbol: "↑", mirror: "8" }
-        - { id: "9", label: Up-forward, symbol: "↗", mirror: "7" }
-        - { id: "4", label: Back, symbol: "←", mirror: "6" }
-        - { id: "5", label: Neutral, symbol: "○", mirror: "5" }
-        - { id: "6", label: Forward, symbol: "→", mirror: "4" }
-        - { id: "1", label: Down-back, symbol: "↙", mirror: "3" }
-        - { id: "2", label: Down, symbol: "↓", mirror: "2" }
-        - { id: "3", label: Down-forward, symbol: "↘", mirror: "1" }
+        - { id: "7", symbol: "↖", mirror: "9" }
+        - { id: "8", symbol: "↑", mirror: "8" }
+        - { id: "9", symbol: "↗", mirror: "7" }
+        - { id: "4", symbol: "←", mirror: "6" }
+        - { id: "5", symbol: "○", mirror: "5" }
+        - { id: "6", symbol: "→", mirror: "4" }
+        - { id: "1", symbol: "↙", mirror: "3" }
+        - { id: "2", symbol: "↓", mirror: "2" }
+        - { id: "3", symbol: "↘", mirror: "1" }
     bindableActions:
-      - { id: L, label: L, bindingLabel: L }
-      - { id: M, label: M, bindingLabel: M }
-      - { id: H, label: H, bindingLabel: H }
-      - { id: A, label: "A (Assemble)", bindingLabel: A, fallbackMacros: [Assemble] }
-      - { id: U, label: "U (Unique)", bindingLabel: U, fallbackMacros: [Unique] }
-      - { id: QS, label: "QS (Quick Skill)", bindingLabel: QS, fallbackMacros: [QuickSkill, Skill] }
-      - { id: QD, label: "QD (Quick Dash)", bindingLabel: QD, fallbackMacros: [QuickDash] }
-      - { id: T, label: "T (Tag)", bindingLabel: T, fallbackMacros: [Tag] }
-      - { id: QA, label: "QA (Quick Assemble)", bindingLabel: QA }
-      - { id: LM, label: "L+M (Dash)", bindingLabel: "L+M", notation: "L+M", fallbackMacros: [Dash] }
-      - { id: HM, label: "M+H (Throw)", bindingLabel: "M+H", notation: "M+H", fallbackMacros: [Throw, TH] }
-      - { id: LA, label: "L+A", bindingLabel: "L+A", notation: "L+A" }
-      - { id: RESET, label: Reset position, bindingLabel: Reset }
+      - L
+      - M
+      - H
+      - { id: A, fallbackMacros: [Assemble] }
+      - { id: U, fallbackMacros: [Unique] }
+      - { id: QS, fallbackMacros: [QuickSkill, Skill] }
+      - { id: QD, fallbackMacros: [QuickDash] }
+      - { id: T, fallbackMacros: [Tag] }
+      - QA
+      - { id: LM, notation: "L+M", fallbackMacros: [Dash] }
+      - { id: HM, notation: "M+H", fallbackMacros: [Throw, TH] }
+      - { id: LA, notation: "L+A" }
+      - RESET
     specialActions: [RESET]
     resetAction: RESET
     actions: [L, M, H, A, QD, T, U, QS, QA]
@@ -59,11 +55,10 @@ inputSchemes:
         BtnStart: START
     configurableMacros:
       - id: QA
-        label: QA behavior
         kind: actionOverride
         options:
-          - { id: independent, label: Independent QA, actions: [QA] }
-          - { id: l-plus-a, label: L+A macro, actions: [L, A] }
+          - { id: independent, actions: [QA] }
+          - { id: l-plus-a, actions: [L, A] }
 configs:
   standard:
     FPS: 60

@@ -12,7 +12,6 @@ export type NotationProfileId = typeof NOTATION_PROFILE_ID[keyof typeof NOTATION
 
 export type NotationProfile = {
   id: NotationProfileId
-  name: string
   directions: Readonly<Record<string, string>>
   directionSeparator: string
   buttonSeparator: string
@@ -26,14 +25,12 @@ const ARROW_DIRECTIONS = { 1: '↙', 2: '↓', 3: '↘', 4: '←', [NEUTRAL_NUMP
 export const NOTATION_PROFILES: Readonly<Record<NotationProfileId, NotationProfile>> = {
   [NOTATION_PROFILE_ID.NUMPAD]: {
     id: NOTATION_PROFILE_ID.NUMPAD,
-    name: 'Numpad',
     directions: Object.fromEntries([...NUMPAD_DIRECTION_STEPS.keys()].map((digit) => [digit, digit])),
     directionSeparator: '',
     buttonSeparator: '',
   },
   [NOTATION_PROFILE_ID.ARROWS]: {
     id: NOTATION_PROFILE_ID.ARROWS,
-    name: 'Arrows',
     directions: ARROW_DIRECTIONS,
     directionSeparator: '',
     buttonSeparator: DIRECTION_BUTTON_SEPARATOR,
@@ -41,7 +38,6 @@ export const NOTATION_PROFILES: Readonly<Record<NotationProfileId, NotationProfi
   },
   [NOTATION_PROFILE_ID.MOTIONS]: {
     id: NOTATION_PROFILE_ID.MOTIONS,
-    name: 'Motion icons',
     directions: ARROW_DIRECTIONS,
     directionSeparator: '',
     buttonSeparator: DIRECTION_BUTTON_SEPARATOR,
@@ -50,7 +46,6 @@ export const NOTATION_PROFILES: Readonly<Record<NotationProfileId, NotationProfi
   },
   [NOTATION_PROFILE_ID.LETTERS]: {
     id: NOTATION_PROFILE_ID.LETTERS,
-    name: 'Letters (df, db)',
     directions: { 1: 'db', 2: 'd', 3: 'df', 4: 'b', [NEUTRAL_NUMPAD_DIRECTION]: 'n', 6: 'f', 7: 'ub', 8: 'u', 9: 'uf' },
     directionSeparator: ', ',
     buttonSeparator: DIRECTION_BUTTON_SEPARATOR,

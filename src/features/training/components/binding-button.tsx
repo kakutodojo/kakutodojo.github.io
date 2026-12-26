@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react'
 import { Fragment, useContext, useEffect, useRef, useState } from 'react'
 import { SIMULTANEOUS_INPUT_SEPARATOR } from '@/lib/eddieinput'
 import { CONTROLLER_NOTATION_BUTTON_FIELDS, SPECIAL_INPUT_ACTION, START_CONTROLLER_BUTTON_ID } from '../constants'
@@ -46,7 +47,6 @@ export function getBindingButtonPresentation({ button, actions, bindings, notati
     colorClass: color ? `controller-notation-label ${color}` : 'controller-notation-label',
     description,
     label,
-    pickerLabel: `Bind ${label}`,
     remappable,
     selectedLabel,
     ...(selectedAction?.labelActions === undefined ? {} : {
@@ -77,6 +77,7 @@ function BindingLabel({ label, parts, separator = SIMULTANEOUS_INPUT_SEPARATOR }
 }
 
 export function BindingButton({ button, actions, bindings, className = '', onChange }: BindingButtonProps) {
+  const { i18n } = useLingui()
   const notation = useContext(ControllerNotationContext)
   const bindingStyle = useContext(BindingStyleContext)
   const presentation = getBindingButtonPresentation({ button, actions, bindings, notation, ...bindingStyle })
@@ -95,7 +96,7 @@ export function BindingButton({ button, actions, bindings, className = '', onCha
   return <div className={`controller-button ${className} ${presentation.bindingClass}`}>
     <span className="controller-platform-label"><span className={presentation.colorClass}>{presentation.label}</span></span>
     {presentation.remappable ? <details className="binding-select" open={isOpen} onToggle={(event) => setIsOpen(event.currentTarget.open)} ref={pickerRef}>
-      <summary aria-label={presentation.pickerLabel} aria-description={presentation.description} title={presentation.description}>
+      <summary aria-label={i18n.t('training.bindings.bindButton', { button: presentation.label })} aria-description={presentation.description} title={presentation.description}>
         <BindingLabel label={presentation.selectedLabel} parts={presentation.labelParts} separator={presentation.labelSeparator} />
       </summary>
       <div className="binding-select-options">
@@ -104,6 +105,6 @@ export function BindingButton({ button, actions, bindings, className = '', onCha
           <BindingLabel label={option.label} parts={option.labelParts} />
         </button>)}
       </div>
-    </details> : <select className="binding-select-disabled" aria-label="Start binding" value={SPECIAL_INPUT_ACTION.start} disabled><option>{SPECIAL_INPUT_ACTION.start}</option></select>}
+    </details> : <select className="binding-select-disabled" aria-label={i18n.t('training.bindings.startBinding')} value={SPECIAL_INPUT_ACTION.start} disabled><option>{SPECIAL_INPUT_ACTION.start}</option></select>}
   </div>
 }

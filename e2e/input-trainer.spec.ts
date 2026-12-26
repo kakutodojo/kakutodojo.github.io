@@ -366,6 +366,7 @@ test('plays with a gamepad and remaps one of its buttons', async ({ page }) => {
 })
 
 test('keeps drill options in the link', async ({ page }) => {
+  const minimumChargeTimeMessage = 'Set at least 0.8 seconds.'
   await page.goto(`${INPUT_TRAINER_PATHS.drill}?reps=10&timeout=3&side=p2&delay=2`)
   await page.getByRole('link', { name: CUSTOMIZE_DRILL }).click()
   await expect(page).toHaveURL(/\/qcf-p\/customize\?/)
@@ -387,9 +388,9 @@ test('keeps drill options in the link', async ({ page }) => {
   await expect(page.getByText('1 / 3')).toBeVisible()
   await page.goto(`${INPUT_TRAINER_PATHS.exercises}/charge-down-k?timeout=0.5`)
   await expect(page.getByRole('heading', { name: 'Vertical charge' })).toBeVisible()
-  await expect(page.getByRole('alert')).toContainText('needs at least 46')
+  await expect(page.getByRole('alert')).toContainText(minimumChargeTimeMessage)
   await page.getByRole('link', { name: CUSTOMIZE_DRILL }).click()
-  await expect(page.getByRole('alert'), 'next to the option that causes it').toContainText('needs at least 46')
+  await expect(page.getByRole('alert'), 'next to the option that causes it').toContainText(minimumChargeTimeMessage)
   await page.getByLabel(TIME_LIMIT, { exact: true }).fill('5')
   await expect(page.getByRole('alert')).toHaveCount(0)
   await page.getByRole('button', { name: 'Player 2' }).click()

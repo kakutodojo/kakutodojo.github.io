@@ -1,0 +1,20 @@
+description: "Соберите последовательность Eddienput для MARVEL Tōkon: Fighting Souls."
+directions:
+  "7": Вверх-назад
+  "8": Вверх
+  "9": Вверх-вперёд
+  "4": Назад
+  "5": Нейтрал
+  "6": Вперёд
+  "1": Вниз-назад
+  "2": Вниз
+  "3": Вниз-вперёд
+schemes: { standard: Стандартная }
+actions:
+  LM: { label: "L+M (Рывок)" }
+  HM: { label: "M+H (Бросок)" }
+  RESET: { label: Сброс позиции, bindingLabel: Сброс }
+macros:
+  QA:
+    label: Поведение QA
+    options: { independent: Отдельная кнопка QA, l-plus-a: Макрос L+A }

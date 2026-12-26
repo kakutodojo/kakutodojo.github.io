@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { assignGamepad, assignOpenPlayers, fillAssignments, findNewlyPressedGamepad, isSameList, type ConnectedGamepad } from './gamepad-assignments'
 
 const GAMEPADS: ConnectedGamepad[] = [
-  { index: 2, label: 'First', buttonCount: 16 },
-  { index: 5, label: 'Second', buttonCount: 16 },
-  { index: 9, label: 'Third', buttonCount: 16 },
+  { index: 2, name: 'First', buttonCount: 16 },
+  { index: 5, name: 'Second', buttonCount: 16 },
+  { index: 9, name: 'Third', buttonCount: 16 },
 ]
 
 describe('fillAssignments', () => {
@@ -48,7 +48,7 @@ describe('isSameList', () => {
     const [first] = GAMEPADS as [ConnectedGamepad]
     expect(isSameList(GAMEPADS, GAMEPADS.map((gamepad) => ({ ...gamepad })))).toBe(true)
     expect(isSameList(GAMEPADS, [first])).toBe(false)
-    for (const change of [{ index: 1 }, { label: 'Other' }, { buttonCount: 12 }]) expect(isSameList([first], [{ ...first, ...change }])).toBe(false)
+    for (const change of [{ index: 1 }, { name: 'Other' }, { buttonCount: 12 }]) expect(isSameList([first], [{ ...first, ...change }])).toBe(false)
   })
 })
 

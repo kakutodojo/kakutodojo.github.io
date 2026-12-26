@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react'
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { searchOptions, type SearchOption } from '../search-options'
 
@@ -11,6 +12,7 @@ type SearchSelectProps = {
 }
 
 export function SearchSelect({ label, options, selected, onChange }: SearchSelectProps) {
+  const { i18n } = useLingui()
   const id = useId()
   const listId = `${id}-list`
   const [isOpen, setOpen] = useState(false)
@@ -99,7 +101,7 @@ export function SearchSelect({ label, options, selected, onChange }: SearchSelec
           onClick={() => choose(option)}
         >{option.label}</li>)}
       </ul>}
-      <p className="search-select-empty" aria-live="polite">{isOpen && shown.length === 0 ? 'No match' : ''}</p>
+      <p className="search-select-empty" aria-live="polite">{isOpen && shown.length === 0 ? i18n.t('inputTrainer.searchSelect.noMatch') : ''}</p>
     </div>
   </div>
 }

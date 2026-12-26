@@ -1,5 +1,6 @@
 import { INPUT_CHANGE_KIND, parseInputChange, parseWait, SIMULTANEOUS_INPUT_SEPARATOR } from './eddieinput-grammar'
 import { expandMacroStepEntries } from './eddieinput-macros'
+import { TranslatedError } from './translated-error'
 import { EDDIEINPUT_STEP_KIND, INPUT_REF_KIND, type DirectionNotation, type EddieinputParseResult, type EddieinputStep, type InputFrame, type InputHistoryEntry, type InputRef } from './eddieinput-types'
 
 export { getHeldInput, getReleasedInput, SIMULTANEOUS_INPUT_SEPARATOR } from './eddieinput-grammar'
@@ -86,7 +87,7 @@ export function createEddieinputParser(availableActions: EddieinputAction[], mac
         const action = actionsByNotation.get(change.value)
 
         if (!direction && !action) {
-          throw new Error(`Unknown input “${change.value}”.`)
+          throw new TranslatedError((i18n) => i18n.t('eddieinput.error.unknownInput', { input: change.value }))
         }
 
         if (direction) {

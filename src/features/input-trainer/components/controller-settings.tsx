@@ -1,8 +1,10 @@
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react'
 import { useMemo } from 'react'
 import { bindControllerButton, getControllerButtonBindings } from '@/features/controller/bindings'
 import { GamepadPanel, KeyboardBindings } from '@/features/controller/components/binding-panels'
 import { LiveVirtualController } from '@/features/controller/components/live-virtual-controller'
-import { DIRECTION_DISPLAY_STYLE, DIRECTION_DISPLAY_STYLE_LABELS } from '@/features/controller/direction-display-style'
+import { DIRECTION_DISPLAY_STYLE } from '@/features/controller/direction-display-style'
 import { useLiveInput } from '@/features/controller/use-live-input'
 import { BindingSettings } from '@/features/training/components/binding-settings'
 import { BINDING_LAYOUT } from '@/features/training/constants'
@@ -14,11 +16,17 @@ import { useTrainerControllers } from '../use-trainer-controllers'
 import { useInputTrainer } from './input-trainer-context'
 import { OptionGroup } from './option-fields'
 
+const DIRECTION_STYLE_LABELS = {
+  [DIRECTION_DISPLAY_STYLE.PAD]: msg({ id: 'inputTrainer.controllerSettings.directionStyle.pad' }),
+  [DIRECTION_DISPLAY_STYLE.CIRCULAR]: msg({ id: 'inputTrainer.controllerSettings.directionStyle.stick' }),
+  [DIRECTION_DISPLAY_STYLE.GATE]: msg({ id: 'inputTrainer.controllerSettings.directionStyle.gatedStick' }),
+}
+
 const CONTROLLER_BINDINGS_TITLE_ID = 'controller-bindings-title'
-const DIRECTION_STYLE_OPTIONS = Object.values(DIRECTION_DISPLAY_STYLE).map((id) => ({ id, label: DIRECTION_DISPLAY_STYLE_LABELS[id] }))
 
 export function ControllerSettings() {
   const { game, scheme, settings: { side, directionStyle, controllerLayout, controllerNotation }, updateSettings, updateSearch } = useInputTrainer()
+  const { i18n } = useLingui()
   const setSchemeId = useGeneratorStore((state) => state.setSchemeId)
   const { controllers, controls, bindings, onBindingsChange, resetBindings } = useTrainerControllers({ isPlaying: false })
   const liveInput = useLiveInput(controllers)
@@ -33,12 +41,12 @@ export function ControllerSettings() {
 
   return <>
     <section className="trainer-panel controller-display" aria-labelledby="controller-display-title">
-      <h2 id="controller-display-title">Controller display</h2>
-      <OptionGroup label="Direction display" options={DIRECTION_STYLE_OPTIONS} selected={[directionStyle]} onChange={(value) => updateSettings({ directionStyle: value })} />
+      <h2 id="controller-display-title"><Trans id="inputTrainer.controllerSettings.displayTitle" /></h2>
+      <OptionGroup label={i18n.t('inputTrainer.controllerSettings.directionDisplay')} options={Object.values(DIRECTION_DISPLAY_STYLE).map((id) => ({ id, label: i18n.t(DIRECTION_STYLE_LABELS[id]) }))} selected={[directionStyle]} onChange={(value) => updateSettings({ directionStyle: value })} />
       <LiveVirtualController gameId={game.id} scheme={scheme} facing={DRILL_SIDES[side].facing} input={liveInput} directionStyle={directionStyle} />
     </section>
     <section className="trainer-panel controller-settings" aria-labelledby={CONTROLLER_BINDINGS_TITLE_ID}>
-      <h2 id={CONTROLLER_BINDINGS_TITLE_ID}>Bindings</h2>
+      <h2 id={CONTROLLER_BINDINGS_TITLE_ID}><Trans id="inputTrainer.controllerSettings.bindingsTitle" /></h2>
       <BindingSettings
         headingId={CONTROLLER_BINDINGS_TITLE_ID}
         game={game}
@@ -57,7 +65,7 @@ export function ControllerSettings() {
         keyboardBindings={<KeyboardBindings {...panel} />}
       />
       {controllerLayout !== BINDING_LAYOUT.keyboard && <GamepadPanel {...panel} notation={controllerNotation} />}
-      <button type="button" className="side-option trainer-reset" onClick={resetBindings}>Reset bindings</button>
+      <button type="button" className="side-option trainer-reset" onClick={resetBindings}><Trans id="inputTrainer.controllerSettings.resetBindings" /></button>
     </section>
   </>
 }

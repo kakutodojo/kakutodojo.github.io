@@ -1,10 +1,12 @@
 import { normalizeActionStyleSuffix } from './action-style-normalization.js'
-import { getBindableActionId, SIMULTANEOUS_INPUT_SEPARATOR } from './eddieinput-config-generation.js'
+import { CONFIGURABLE_MACRO_KIND, getBindableActionId, SIMULTANEOUS_INPUT_SEPARATOR } from './eddieinput-config-generation.js'
+import { translateGame } from './game-translation.js'
+import { LOCALES } from './locales.js'
 import { countMoveInputStages, DOUBLE_TAP_PATTERN, findRepeatedButton, MOTION_PATTERN, MOTION_STEP_SEPARATOR, MOTION_STEPS_PATTERN } from './motion-notation.js'
 
 const BINDABLE_ACTION_REFERENCE_ERROR = 'must reference a bindable action ID'
 const RESET_SHORTCUT_KEYS = new Set(['functionModifier', 'defaultButton'])
-const CONFIGURABLE_MACRO_KINDS = new Set(['macro', 'actionOverride'])
+const CONFIGURABLE_MACRO_KINDS = new Set(Object.values(CONFIGURABLE_MACRO_KIND))
 const ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const ROUTE_RESERVED_EXERCISE_IDS = new Set(['custom', 'settings'])
 const NOTATION_BUTTON_PATTERN = /^[A-Za-z]+$/
@@ -24,6 +26,8 @@ const INPUT_GRADES = ['perfect', 'near-perfect', 'good', 'fair']
 const EARLY_INPUT_RULES = ['allow', 'fail']
 const NOTATION_PROFILES = ['numpad', 'arrows', 'motions', 'letters']
 const DRILL_VIEWS = ['controller', 'history', 'inspector']
+const GAME_TRANSLATIONS_PATH = 'game.translations'
+const CHARACTER_TRANSLATIONS_PATH = 'character.translations'
 
 function fail(source, path, message) {
   throw new Error(`Invalid game data in ${source}: ${path} ${message}.`)
@@ -153,7 +157,7 @@ function perStage(validate) {
   }
 }
 
-const CANCELLED_MOVE_FIELD_VALIDATORS = { name: validateString, minFrames: validateCount, activeFrames: validateCount, maxFrames: validateCount }
+const CANCELLED_MOVE_FIELD_VALIDATORS = { id: validateId, name: validateString, minFrames: validateCount, activeFrames: validateCount, maxFrames: validateCount }
 
 function validateCancelledMove(value, source, path) {
   const move = getRecord(value, source, path)
@@ -497,6 +501,60 @@ function validateResetShortcut(value, bindableActionIds, source, path) {
   }
 }
 
+function recordOf(references, validate) {
+  return (value, source, path) => {
+    for (const [key, item] of Object.entries(getRecord(value, source, path))) {
+      if (!references.has(key)) fail(source, `${path}.${key}`, 'must reference an existing ID')
+      validate(item, source, `${path}.${key}`, key)
+    }
+  }
+}
+
+function fieldsOf(validators) {
+  return (value, source, path) => validateKeys(getRecord(value, source, path), validators, source, path)
+}
+
+function getTranslationValidators({ characters = [], inputSchemes = [], inputExercises = [], inputMoves = [] }) {
+  const actions = inputSchemes.flatMap(({ bindableActions }) => bindableActions)
+  const combinedActionIds = new Set(actions.flatMap((action) => action.labelActions === undefined ? [] : [action.id]))
+  const macros = inputSchemes.flatMap(({ configurableMacros = [] }) => configurableMacros)
+  const cancelledMoves = [...inputExercises, ...inputMoves].flatMap(({ cancelledMove }) => cancelledMove ? [cancelledMove.id] : [])
+  const getIds = (items) => new Set(items.map(({ id }) => id))
+  const validateMacro = (value, source, path, macroId) => {
+    const options = macros.filter(({ id }) => id === macroId).flatMap((macro) => macro.options)
+    fieldsOf({ label: validateString, options: recordOf(getIds(options), validateString) })(value, source, path)
+  }
+  const validateAction = (value, source, path, actionId) => {
+    const validators = combinedActionIds.has(actionId) ? { compactLabel: validateString } : { label: validateString, bindingLabel: validateString }
+    fieldsOf(validators)(value, source, path)
+  }
+  return {
+    name: validateString,
+    shortName: validateString,
+    description: validateString,
+    directions: recordOf(getIds(inputSchemes.flatMap(({ directionNotation }) => directionNotation.directions)), validateString),
+    schemes: recordOf(getIds(inputSchemes), validateString),
+    actions: recordOf(new Set(actions.map(getBindableActionId)), validateAction),
+    macros: recordOf(getIds(macros), validateMacro),
+    exercises: recordOf(getIds(inputExercises), fieldsOf({ name: validateString, description: validateString })),
+    cancelledMoves: recordOf(new Set(cancelledMoves), validateString),
+    characters: recordOf(new Set(characters), validateString),
+  }
+}
+
+export function validateGameTranslation(translation, game, locale, source) {
+  const path = `${GAME_TRANSLATIONS_PATH}.${locale}`
+  oneOf(LOCALES)(locale, source, path)
+  fieldsOf(getTranslationValidators(game))(translation, source, path)
+  for (const { bindableActions } of translateGame(game, translation).inputSchemes ?? []) validateBindableActions(bindableActions, source, `${path}.actions`)
+}
+
+function validateTranslations(game, source) {
+  for (const [locale, translation] of Object.entries(getRecord(game.translations, source, GAME_TRANSLATIONS_PATH))) {
+    validateGameTranslation(translation, game, locale, source)
+  }
+}
+
 export function validateGameData(value, source = 'game data') {
   const game = getRecord(value, source, 'game')
   for (const key of ['id', 'name', 'shortName', 'description']) requireString(game, key, source, 'game')
@@ -511,6 +569,7 @@ export function validateGameData(value, source = 'game data') {
   if (game.inputMotions !== undefined) validateInputMotions(game.inputMotions, source, 'game.inputMotions')
   if (game.inputMoves !== undefined) validateInputMoves(game.inputMoves, source, 'game.inputMoves')
   if (game.inputExercises !== undefined) validateInputExercises(game.inputExercises, source, 'game.inputExercises')
+  if (game.translations !== undefined) validateTranslations(game, source)
   return value
 }
 
@@ -520,6 +579,17 @@ export function validateGameListData(value, source = 'game list data') {
   return value
 }
 
+function validateCharacterTexts(translation, character, locale, source, validators) {
+  const path = `${CHARACTER_TRANSLATIONS_PATH}.${locale}`
+  oneOf(LOCALES)(locale, source, path)
+  const moveIds = Object.values(character.moves ?? {}).flat().map(({ id }) => id)
+  fieldsOf({ ...validators, moves: recordOf(new Set(moveIds), validateString) })(translation, source, path)
+}
+
+export function validateMoveTranslation(translation, character, locale, source) {
+  validateCharacterTexts(translation, character, locale, source, {})
+}
+
 export function validateCharacterData(value, source = 'character data') {
   const character = getRecord(value, source, 'character')
   requireString(character, 'id', source, 'character')
@@ -527,6 +597,11 @@ export function validateCharacterData(value, source = 'character data') {
   if (character.moves !== undefined) {
     const moves = getRecord(character.moves, source, 'character.moves')
     for (const [schemeId, schemeMoves] of Object.entries(moves)) validateCharacterMoves(schemeMoves, source, `character.moves.${schemeId}`)
+  }
+  if (character.translations !== undefined) {
+    for (const [locale, translation] of Object.entries(getRecord(character.translations, source, CHARACTER_TRANSLATIONS_PATH))) {
+      validateCharacterTexts(translation, character, locale, source, { name: validateString })
+    }
   }
   return value
 }

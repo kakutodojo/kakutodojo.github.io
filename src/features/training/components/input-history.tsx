@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react'
 import { memo, type ReactNode } from 'react'
 import { mirrorDirection, SIMULTANEOUS_INPUT_SEPARATOR } from '@/lib/eddieinput'
 import { ACTION_STYLE_SURFACE, getActionStyleClass } from '@/lib/action-style-class'
@@ -5,7 +6,7 @@ import { DEFAULT_FRAMES_PER_SECOND, INPUT_HISTORY_ORDER, PLAYER_SIDE } from '../
 import { formatDurationRange, type FrameRange } from '../playback-duration'
 import type { InputHistoryOrder, InputScheme, PlayerSide } from '../types'
 import { getActionNotationLabels } from '../game-bindings'
-import { getParseErrorMessage } from '../input-actions'
+import { InputError } from './input-error'
 import { getInputHistoryEntries, type HighlightedInputHistoryEntry, type InputHistorySegment } from '../input-history-data'
 
 export { getInputHistoryEntries } from '../input-history-data'
@@ -17,35 +18,34 @@ type InputHistoryProps = {
   macros: Record<string, string>
   side: PlayerSide
   order: InputHistoryOrder
-  heading?: string
-  showHeading?: boolean
   segments?: InputHistorySegment[]
   fps?: number
   durationRange?: FrameRange
   highlightMixups?: boolean
 }
 
-export const InputHistory = memo(function InputHistory({ gameId, source, scheme, macros, side, order, heading = 'Input history', showHeading = true, segments, fps = DEFAULT_FRAMES_PER_SECOND, durationRange, highlightMixups = true }: InputHistoryProps) {
+export const InputHistory = memo(function InputHistory({ gameId, source, scheme, macros, side, order, segments, fps = DEFAULT_FRAMES_PER_SECOND, durationRange, highlightMixups = true }: InputHistoryProps) {
+  const { i18n } = useLingui()
   const actionLabels = getActionNotationLabels(scheme)
   let inputHistory: HighlightedInputHistoryEntry[] = []
-  let inputError: string | undefined
+  let inputError: unknown
 
   try {
     inputHistory = getInputHistoryEntries(source, segments, scheme, macros)
   } catch (error) {
-    inputError = getParseErrorMessage(error)
+    inputError = error
   }
 
   const displayedInputHistory = order === INPUT_HISTORY_ORDER.topToBottom ? inputHistory : [...inputHistory].reverse()
   const selectedFrames = inputHistory.reduce((total, entry) => total + entry.frames, 0)
   const totalRange = durationRange ?? { min: selectedFrames, max: selectedFrames }
-  const showTotal = !inputError && displayedInputHistory.length > 0
+  const showTotal = inputError === undefined && displayedInputHistory.length > 0
   let historyContent: ReactNode
 
-  if (inputError) {
-    historyContent = <p className="input-error">{inputError}</p>
+  if (inputError !== undefined) {
+    historyContent = <InputError error={inputError} />
   } else if (displayedInputHistory.length === 0) {
-    historyContent = <p className="input-empty">Enter an input sequence to see its frames.</p>
+    historyContent = <p className="input-empty"><Trans id="training.history.empty" /></p>
   } else {
     historyContent = <ol>
       {displayedInputHistory.map((entry, index) => {
@@ -65,12 +65,11 @@ export const InputHistory = memo(function InputHistory({ gameId, source, scheme,
 
   return (
     <section className="input-history" aria-live="polite">
-      {showHeading && <h3>{heading}</h3>}
       {historyContent}
       {showTotal && <p className="input-history-total">
-        <span>Total</span>
-        <strong>{formatDurationRange(totalRange, fps)}</strong>
-        {totalRange.min !== totalRange.max && <span className="input-history-selected-path">Selected path: {formatDurationRange({ min: selectedFrames, max: selectedFrames }, fps)}</span>}
+        <span><Trans id="training.history.total" /></span>
+        <strong>{formatDurationRange(totalRange, i18n, fps)}</strong>
+        {totalRange.min !== totalRange.max && <span className="input-history-selected-path">{i18n.t('training.history.selectedPath', { duration: formatDurationRange({ min: selectedFrames, max: selectedFrames }, i18n, fps) })}</span>}
       </p>}
     </section>
   )

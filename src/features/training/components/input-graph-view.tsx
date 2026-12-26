@@ -1,4 +1,6 @@
+import { useLingui } from '@lingui/react'
 import { useMemo } from 'react'
+import { InputError } from './input-error'
 import { getGraphChainConnectorLabel, getGraphChainItemBreak, InputGraphRows, renderGraphChainItem } from './input-graph-rows'
 import type { InputGraphItem } from '../input-graph'
 import { getInputGraphDisplayItems } from '../input-graph-display'
@@ -11,24 +13,25 @@ type InputGraphViewProps = {
   items: InputGraphItem[]
   ariaLabel?: string
   emptyLabel?: string
-  error?: string
+  error?: unknown
   highlightMixups?: boolean
 }
 
-export function InputGraphView({ gameId, scheme, side, items, ariaLabel = 'Input graph', emptyLabel, error, highlightMixups = true }: InputGraphViewProps) {
+export function InputGraphView({ gameId, scheme, side, items, ariaLabel, emptyLabel, error, highlightMixups = true }: InputGraphViewProps) {
+  const { i18n } = useLingui()
   const displayItems = useMemo(() => getInputGraphDisplayItems(items), [items])
-  if (error) return <p className="input-error">{error}</p>
+  if (error !== undefined) return <InputError error={error} />
   if (items.length === 0) return emptyLabel ? <p className="input-empty">{emptyLabel}</p> : null
 
   const context = { gameId, scheme, side }
 
   return <InputGraphRows
     items={displayItems}
-    ariaLabel={ariaLabel}
+    ariaLabel={ariaLabel ?? i18n.t('training.preview.graphTitle')}
     getItemHighlight={highlightMixups ? (item) => item.highlight : undefined}
     getItemTitle={(item) => item.title}
     getBreak={getGraphChainItemBreak}
-    getConnectorLabel={getGraphChainConnectorLabel}
+    getConnectorLabel={(item) => getGraphChainConnectorLabel(item, i18n)}
     renderItem={(item) => renderGraphChainItem(item, context)}
   />
 }

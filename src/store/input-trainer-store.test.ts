@@ -1,11 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { toGameId, toSchemeSettingsKey } from '@/features/training/types'
+import { stubSavedState } from '@tests/saved-state'
 
 async function loadStore(state: unknown) {
-  vi.resetModules()
-  const localStorage = { getItem: () => JSON.stringify({ state, version: 0 }), setItem: () => undefined, removeItem: () => undefined }
-  vi.stubGlobal('localStorage', localStorage)
-  vi.stubGlobal('window', { localStorage })
+  stubSavedState(state)
   const { useInputTrainerStore: store } = await import('./input-trainer-store')
   const getSaved = () => JSON.parse(JSON.stringify({ settings: store.getState().settings, bindings: store.getState().bindings })) as unknown
   return { store, getSaved }

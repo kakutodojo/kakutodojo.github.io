@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from 'playwright/test'
+import { LOCALES } from '../src/lib/locales.js'
 import {
   MINIMUM_TOUCH_TARGET_PX,
   RESPONSIVE_VIEWPORTS,
@@ -8,6 +9,7 @@ import {
 } from './responsive-assertions'
 import {
   BINDING_GROUP_CLASSES,
+  BROWSER_LOCALES,
   CONTROLLER_LAYOUT_BY_ID,
   DRILL_SUMMARY_LABEL,
   E2E_LABELS,
@@ -17,8 +19,10 @@ import {
   PLAYBACK_SELECTORS,
   PLAYBACK_TEXT_MIME_TYPE,
   PREVIEW_MODE_LABELS,
+  RESPONSIVE_PAGE_PATHS,
   SF6_PATH,
   SF6_SCHEME_CASES,
+  SF6_SETTINGS_PATH,
   enterFireball,
   openPlaybackFile,
   openSf6Generator,
@@ -31,22 +35,16 @@ const LONG_GAMEPAD_NAME = 'Wireless Controller Extended Gamepad Vendor Edition f
 const REPEATED_MOVE_COUNT = 30
 const VISUAL_ALIGNMENT_TOLERANCE_PX = 3
 const MAX_NAVIGATION_INSET_PX = 32
+const MENU_WIDTH_TOLERANCE_PX = 1
+const INTRINSIC_MENU_WIDTH_STYLE = 'width: max-content; max-width: none'
+const INPUT_BUILDER_TOGGLE = '.open-input-builder'
+const VISIBLE_ACTION_MENUS = '.input-action-button select:visible'
+const ACTION_MENU_VIEWPORTS = RESPONSIVE_VIEWPORTS.filter(({ width }) => width >= VIEWPORTS.mobile.width)
+const SCHEME_BUTTON_LABELS = { Classic: /Classic|Классическая/, Modern: /Modern|Современная/ } as const
 const DESKTOP_VIEWPORTS = [VIEWPORTS.desktop, VIEWPORTS.largeDesktop] as const
 const ACTION_GRID_VIEWPORTS = [VIEWPORTS.narrowMobile, VIEWPORTS.mobile, ...DESKTOP_VIEWPORTS] as const
 const TRAINER_VIEWPORTS = [...ACTION_GRID_VIEWPORTS, VIEWPORTS.breakpointEdge, VIEWPORTS.wideBreakpointEdge]
 const MOBILE_CONTROLLER_VIEWPORTS = [VIEWPORTS.narrowMobile, VIEWPORTS.mobile] as const
-
-const RESPONSIVE_PAGE_PATHS = [
-  '/',
-  '/training',
-  SF6_PATH,
-  `${SF6_PATH}/settings`,
-  GAME_CASES.avatarLegends.path,
-  `${GAME_CASES.avatarLegends.path}/settings`,
-  GAME_CASES.marvelTokon.path,
-  `${GAME_CASES.marvelTokon.path}/settings`,
-  ...Object.values(INPUT_TRAINER_PATHS),
-] as const
 
 const PLAYBACK_CASES = Object.values(GAME_CASES)
 const CONTROLLER_CASES = [SF6_SCHEME_CASES.classic, GAME_CASES.avatarLegends, GAME_CASES.marvelTokon, SF6_SCHEME_CASES.modern] as const
@@ -182,6 +180,47 @@ test('keeps every trainer view within standard viewport widths', async ({ page }
     }
     await page.getByRole('button', { name: 'Bind by pressing a button' }).click()
     await expectNoElementOverflow(page.locator('.binding-panel'), `gamepad bindings at ${viewport.width}px`)
+  }
+})
+
+test('keeps trainer settings left panels still when gamepad bindings expand', async ({ page }) => {
+  const panelSelectors = ['.trainer-language', '.trainer-defaults', '.controller-display'] as const
+  const getDocumentTops = () => Promise.all(
+    panelSelectors.map((selector) => page.locator(selector).evaluate((element) => {
+      const htmlElement = element as unknown as { getBoundingClientRect: () => { top: number } }
+      const { scrollY } = globalThis as unknown as { scrollY: number }
+      return htmlElement.getBoundingClientRect().top + scrollY
+    })),
+  )
+
+  for (const viewport of DESKTOP_VIEWPORTS) {
+    await test.step(`${viewport.width}×${viewport.height}`, async () => {
+      await page.setViewportSize(viewport)
+      await page.goto(INPUT_TRAINER_PATHS.settings)
+      await selectControllerLayout(page, CONTROLLER_LAYOUT_BY_ID.gamepad)
+      const expandGamepad = page.getByRole('button', { name: 'Bind by pressing a button' })
+      await expect(expandGamepad).toBeVisible()
+      for (const selector of panelSelectors) await expect(page.locator(selector)).toBeVisible()
+
+      const initialTops = await getDocumentTops()
+
+      await expandGamepad.click()
+      const gamepadBindings = page.getByRole('group', { name: 'Gamepad bindings' })
+      await expect(gamepadBindings).toBeVisible()
+      const afterTops = await getDocumentTops()
+      for (const [index, selector] of panelSelectors.entries()) {
+        expect(Math.abs(afterTops[index] - initialTops[index]), `${selector} y after expanding gamepad bindings`).toBeLessThanOrEqual(VISUAL_ALIGNMENT_TOLERANCE_PX)
+      }
+
+      const expandMacros = gamepadBindings.getByRole('button', { name: /Macros \(\d+\)$/ })
+      await expect(expandMacros).toBeVisible()
+      await expandMacros.click()
+      const afterMacrosTops = await getDocumentTops()
+      for (const [index, selector] of panelSelectors.entries()) {
+        expect(Math.abs(afterMacrosTops[index] - initialTops[index]), `${selector} y after expanding macros`).toBeLessThanOrEqual(VISUAL_ALIGNMENT_TOLERANCE_PX)
+      }
+      await expectNoHorizontalOverflow(page)
+    })
   }
 })
 
@@ -558,6 +597,45 @@ test.describe('mobile game settings', () => {
     ).toBeLessThanOrEqual(VISUAL_ALIGNMENT_TOLERANCE_PX)
   })
 })
+
+async function getMissingMenuWidth(menu: Locator) {
+  return menu.evaluate((element, intrinsicWidthStyle) => {
+    const select = element as unknown as { style: { cssText: string }; getBoundingClientRect: () => { width: number } }
+    const { width: renderedWidth } = select.getBoundingClientRect()
+    select.style.cssText = intrinsicWidthStyle
+    const { width: intrinsicWidth } = select.getBoundingClientRect()
+    select.style.cssText = ''
+    return intrinsicWidth - renderedWidth
+  }, INTRINSIC_MENU_WIDTH_STYLE)
+}
+
+for (const locale of LOCALES) {
+  test.describe(`action menus in ${locale}`, () => {
+    test.use({ locale: BROWSER_LOCALES[locale] })
+
+    test('show the whole chosen action', async ({ page }) => {
+      test.slow()
+      for (const viewport of ACTION_MENU_VIEWPORTS) {
+        await page.setViewportSize(viewport)
+        for (const gameCase of CONTROLLER_CASES) {
+          await test.step(`${gameCase.name} at ${viewport.width}px`, async () => {
+            if ('schemeName' in gameCase) {
+              await page.goto(SF6_SETTINGS_PATH)
+              await page.getByRole('button').filter({ hasText: SCHEME_BUTTON_LABELS[gameCase.schemeName] }).click()
+            }
+            await page.goto(gameCase.path)
+            await expect(page.locator('html')).toHaveAttribute('lang', locale)
+            await page.locator(INPUT_BUILDER_TOGGLE).click()
+            const menus = page.locator(VISIBLE_ACTION_MENUS)
+            await expect(menus.first()).toBeVisible()
+            for (const menu of await menus.all()) expect(await getMissingMenuWidth(menu)).toBeLessThanOrEqual(MENU_WIDTH_TOLERANCE_PX)
+            await expectNoHorizontalOverflow(page)
+          })
+        }
+      }
+    })
+  })
+}
 
 test.describe('mobile Eddienput generator', () => {
   test.use({ viewport: VIEWPORTS.narrowMobile })

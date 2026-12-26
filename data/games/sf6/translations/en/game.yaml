@@ -1,0 +1,84 @@
+name: Street Fighter 6
+shortName: SF6
+description: Build an Eddienput sequence for SF6.
+directions:
+  "7": Up-back
+  "8": Up
+  "9": Up-forward
+  "4": Back
+  "5": Neutral
+  "6": Forward
+  "1": Down-back
+  "2": Down
+  "3": Down-forward
+schemes: { classic: Classic, modern: Modern }
+actions:
+  LP: { label: LP }
+  MP: { label: MP }
+  HP: { label: HP }
+  LK: { label: LK }
+  MK: { label: MK }
+  HK: { label: HK }
+  PPP: { compactLabel: PPP }
+  KKK: { compactLabel: KKK }
+  FN: { label: FN }
+  RESET: { label: Reset position, bindingLabel: Reset }
+  L: { label: L }
+  M: { label: M }
+  H: { label: H }
+  SP: { label: SP }
+  DP: { label: DP }
+  DI: { label: DI }
+  A: { label: Assist }
+  TH: { label: Throw }
+cancelledMoves: { parry: Parry }
+exercises:
+  qcf-p: { name: Quarter circle forward, description: The fireball motion with any punch. }
+  qcb-p: { name: Quarter circle back, description: Down to back with any punch. }
+  qcf-k: { name: Quarter circle forward + kick, description: The fireball motion with any kick. }
+  qcb-k: { name: Quarter circle back + kick, description: Down to back with any kick. }
+  dp-p: { name: Dragon punch, description: Any form that the game accepts. }
+  qcf-pp: { name: OD quarter circle forward, description: The fireball motion with any two punches. }
+  hcb-p: { name: Half circle back, description: Forward to back through down with any punch. }
+  charge-back-p: { name: Horizontal charge, description: "Hold any back direction, then press forward and punch." }
+  charge-down-k: { name: Vertical charge, description: "Hold any down direction, then press any up direction and kick." }
+  double-qcf-p: { name: Double quarter circle, description: The super motion with any punch. }
+  double-qcb-p: { name: Double quarter circle back, description: The super motion to the back with any punch. }
+  down-down-p: { name: "Down, down", description: "Tap down twice, with neutral before each tap, then punch." }
+  rotation-p: { name: Full circle, description: "Press all four directions in any order, then punch." }
+  double-rotation-p: { name: Double full circle, description: "Make two full circles in any order, then punch. You can leave out the last direction." }
+  dash: { name: Forward dash, description: "Tap forward twice, with neutral in between." }
+  back-dash: { name: Back dash, description: "Tap back twice, with neutral in between." }
+  drive-rush: { name: Drive Rush, description: Parry and dash out of it as early as possible. }
+characters:
+  luke: Luke
+  jamie: Jamie
+  manon: Manon
+  kimberly: Kimberly
+  marisa: Marisa
+  lily: Lily
+  jp: JP
+  juri: Juri
+  dee-jay: Dee Jay
+  cammy: Cammy
+  ryu: Ryu
+  e-honda: E. Honda
+  blanka: Blanka
+  guile: Guile
+  ken: Ken
+  chun-li: Chun-Li
+  zangief: Zangief
+  dhalsim: Dhalsim
+  rashid: Rashid
+  aki: A.K.I.
+  ed: Ed
+  akuma: Akuma
+  m-bison: M. Bison
+  terry: Terry
+  mai: Mai
+  elena: Elena
+  sagat: Sagat
+  c-viper: C. Viper
+  alex: Alex
+  ingrid: Ingrid
+  yasmine: Yasmine

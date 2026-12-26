@@ -1,5 +1,6 @@
+import type { I18n } from '@lingui/core'
 import { EDDIEINPUT_STEP_KIND, type EddieinputStep } from '@/lib/eddieinput-types'
-import { PLAYBACK_BLOCK_KIND, PREVIEW_LABEL_SEPARATOR } from './constants'
+import { DEFAULT_PLAYBACK_LOOP_COUNT, FIRST_PLAYBACK_ITEM_NUMBER, PLAYBACK_BLOCK_KIND, PLAYBACK_ITERATION_SEPARATOR, PREVIEW_LABEL_SEPARATOR } from './constants'
 import { getMotionGroups, MOTION_GROUP_MODE, type MotionGroup } from './input-motion-groups'
 import { createSchemeEddieinputParser } from './input-actions'
 import { getMixupTotalWeight, getOptionDescription, getOptionPercentage, getSelectedOption, type MixupSelections } from './playback-preview'
@@ -63,9 +64,6 @@ export type InputGraphSchemaSection = {
 }
 
 export type InputGraphSchema = { sections: InputGraphSchemaSection[] }
-
-const FIRST_SECTION_NUMBER = 1
-const FIRST_ITERATION_NUMBER = 1
 
 function appendItem(items: InputGraphItem[], item: InputGraphItem) {
   const previous = items.at(-1)
@@ -143,16 +141,16 @@ export function getInputGraphItems(steps: EddieinputStep[], scheme: InputScheme)
   return items
 }
 
-function getSectionMarker(section: InputSection, sectionIndex: number, iterationIndex: number): InputGraphItem {
-  const number = sectionIndex + FIRST_SECTION_NUMBER
-  const iteration = section.loopCount > FIRST_ITERATION_NUMBER
-    ? `${PREVIEW_LABEL_SEPARATOR}${iterationIndex + FIRST_ITERATION_NUMBER}/${section.loopCount}`
+function getSectionMarker(section: InputSection, sectionIndex: number, iterationIndex: number, i18n: I18n): InputGraphItem {
+  const number = sectionIndex + FIRST_PLAYBACK_ITEM_NUMBER
+  const iteration = section.loopCount > DEFAULT_PLAYBACK_LOOP_COUNT
+    ? `${PREVIEW_LABEL_SEPARATOR}${iterationIndex + FIRST_PLAYBACK_ITEM_NUMBER}${PLAYBACK_ITERATION_SEPARATOR}${section.loopCount}`
     : ''
-  return { kind: INPUT_GRAPH_ITEM_KIND.marker, label: `Section ${number}${iteration}${section.description ? `${PREVIEW_LABEL_SEPARATOR}${section.description}` : ''}` }
+  return { kind: INPUT_GRAPH_ITEM_KIND.marker, label: `${i18n.t('training.section.numbered', { number })}${iteration}${section.description ? `${PREVIEW_LABEL_SEPARATOR}${section.description}` : ''}` }
 }
 
-function getMixupLabel(mixupNumber: number, optionId: number, percentage: number) {
-  return `Mixup ${mixupNumber}${PREVIEW_LABEL_SEPARATOR}Option ${optionId} ${percentage}%`
+function getMixupLabel(mixupNumber: number, optionId: number, percentage: number, i18n: I18n) {
+  return `${i18n.t('training.mixup.numbered', { number: mixupNumber })}${PREVIEW_LABEL_SEPARATOR}${i18n.t('training.mixup.numberedOption', { number: optionId })} ${percentage}%`
 }
 
 function addPathAnchors(items: InputGraphItem[]) {
@@ -163,7 +161,7 @@ function addPathAnchors(items: InputGraphItem[]) {
   if (lastContent?.kind === INPUT_GRAPH_ITEM_KIND.wait) items.push({ kind: INPUT_GRAPH_ITEM_KIND.end })
 }
 
-export function getInputGraphPath(sections: InputSection[], selections: MixupSelections, scheme: InputScheme, macros: Record<string, string>): InputGraphItem[] {
+export function getInputGraphPath(sections: InputSection[], selections: MixupSelections, scheme: InputScheme, macros: Record<string, string>, i18n: I18n): InputGraphItem[] {
   const parser = createSchemeEddieinputParser(scheme, macros)
   const itemsBySource = new Map<string, InputGraphItem[]>()
   const items: InputGraphItem[] = []
@@ -180,7 +178,7 @@ export function getInputGraphPath(sections: InputSection[], selections: MixupSel
 
   sections.forEach((section, sectionIndex) => {
     for (let iterationIndex = 0; iterationIndex < section.loopCount; iterationIndex += 1) {
-      appendItem(items, getSectionMarker(section, sectionIndex, iterationIndex))
+      appendItem(items, getSectionMarker(section, sectionIndex, iterationIndex, i18n))
 
       for (const [blockIndex, block] of section.blocks.entries()) {
         if (block.kind === PLAYBACK_BLOCK_KIND.sequence) {
@@ -195,7 +193,7 @@ export function getInputGraphPath(sections: InputSection[], selections: MixupSel
         for (let loopIndex = 0; loopIndex < option.sequence.loops; loopIndex += 1) {
           appendSource(optionItems, option.sequence.source, option.sequence.description || undefined)
         }
-        appendMixup(items, optionItems, [getMixupLabel(blockIndex + 1, option.id, getOptionPercentage(option.weight, getMixupTotalWeight(block))), block.description].filter(Boolean).join(PREVIEW_LABEL_SEPARATOR))
+        appendMixup(items, optionItems, [getMixupLabel(blockIndex + FIRST_PLAYBACK_ITEM_NUMBER, option.id, getOptionPercentage(option.weight, getMixupTotalWeight(block)), i18n), block.description].filter(Boolean).join(PREVIEW_LABEL_SEPARATOR))
       }
     }
   })
@@ -225,11 +223,11 @@ function appendSchemaItem(items: InputGraphSchemaChainItem[], item: InputGraphSc
   items.push(item)
 }
 
-function getBlockLabel(block: InputSection['blocks'][number], blockNumber: number) {
+function getBlockLabel(block: InputSection['blocks'][number], blockNumber: number, i18n: I18n) {
   if (block.kind === PLAYBACK_BLOCK_KIND.sequence) {
-    return block.sequence.description || `Sequence ${blockNumber}`
+    return block.sequence.description || i18n.t('training.sequence.numbered', { number: blockNumber })
   }
-  return block.description || `Mixup ${blockNumber}`
+  return block.description || i18n.t('training.mixup.numbered', { number: blockNumber })
 }
 
 function getSelectedIterationCounts(section: InputSection, block: MixupBlock, selections: MixupSelections) {
@@ -243,7 +241,7 @@ function getSelectedIterationCounts(section: InputSection, block: MixupBlock, se
   return counts
 }
 
-export function getInputGraphSchema(sections: InputSection[], selections: MixupSelections, scheme: InputScheme, macros: Record<string, string>): InputGraphSchema {
+export function getInputGraphSchema(sections: InputSection[], selections: MixupSelections, scheme: InputScheme, macros: Record<string, string>, i18n: I18n): InputGraphSchema {
   const parser = createSchemeEddieinputParser(scheme, macros)
   const getSourceItems = (source: string) => getSchemaItems(parser.parse(source).steps, scheme)
 
@@ -258,11 +256,11 @@ export function getInputGraphSchema(sections: InputSection[], selections: MixupS
     }
 
     const blocks = section.blocks.map((block, blockIndex): InputGraphSchemaBlock => {
-      const label = getBlockLabel(block, blockIndex + FIRST_SECTION_NUMBER)
+      const label = getBlockLabel(block, blockIndex + FIRST_PLAYBACK_ITEM_NUMBER, i18n)
 
       if (block.kind === PLAYBACK_BLOCK_KIND.sequence) {
         const blockItems = getSourceItems(block.sequence.source)
-        if (block.sequence.loops > FIRST_ITERATION_NUMBER) {
+        if (block.sequence.loops > DEFAULT_PLAYBACK_LOOP_COUNT) {
           flushSequence()
           groups.push({ kind: INPUT_SCHEMA_GROUP_KIND.loop, label, loops: block.sequence.loops, items: blockItems })
         } else {
@@ -275,7 +273,7 @@ export function getInputGraphSchema(sections: InputSection[], selections: MixupS
       const totalWeight = getMixupTotalWeight(block)
       const options = block.options.map((option, optionIndex): InputGraphSchemaOption => ({
         id: option.id,
-        label: getOptionDescription(option.sequence.description, optionIndex + 1),
+        label: getOptionDescription(option.sequence.description, optionIndex + FIRST_PLAYBACK_ITEM_NUMBER, i18n),
         weight: option.weight,
         percentage: getOptionPercentage(option.weight, totalWeight),
         loops: option.sequence.loops,
@@ -293,7 +291,7 @@ export function getInputGraphSchema(sections: InputSection[], selections: MixupS
 
     return {
       id: section.id,
-      number: sectionIndex + FIRST_SECTION_NUMBER,
+      number: sectionIndex + FIRST_PLAYBACK_ITEM_NUMBER,
       description: section.description,
       loops: section.loopCount,
       blocks,

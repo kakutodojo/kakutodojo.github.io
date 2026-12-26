@@ -1,9 +1,6 @@
 id: sf6
 order: 1
 state: enabled
-name: Street Fighter 6
-shortName: SF6
-description: Build an Eddienput sequence for SF6.
 notationProfile: numpad
 inputDelayFrames: 2
 inputReader:
@@ -113,44 +110,43 @@ inputMoves:
   - { input: HP+HK, priority: 7, isShared: true }
   - { input: LP+LK, priority: 6, isShared: true }
   - { input: MP+MK, priority: 5, isShared: true }
-  - { input: 66MP+MK, isShared: true, cancelledMove: &driveRushParry { name: Parry, minFrames: 3, activeFrames: 12, maxFrames: 30 } }
+  - { input: 66MP+MK, isShared: true, cancelledMove: &driveRushParry { id: parry, minFrames: 3, activeFrames: 12, maxFrames: 30 } }
   - { input: "66", isShared: true }
   - { input: "44", isShared: true }
 inputExercises:
-  - { id: qcf-p, name: Quarter circle forward, input: 236P, description: The fireball motion with any punch. }
-  - { id: qcb-p, name: Quarter circle back, input: 214P, description: Down to back with any punch. }
-  - { id: qcf-k, name: Quarter circle forward + kick, input: 236K, description: The fireball motion with any kick. }
-  - { id: qcb-k, name: Quarter circle back + kick, input: 214K, description: Down to back with any kick. }
-  - { id: dp-p, name: Dragon punch, input: 623P, description: Any form that the game accepts. }
-  - { id: qcf-pp, name: OD quarter circle forward, input: 236PP, description: The fireball motion with any two punches. }
-  - { id: hcb-p, name: Half circle back, input: 63214P, description: Forward to back through down with any punch. }
-  - { id: charge-back-p, name: Horizontal charge, input: "[4]6P", chargeDurations: 45, reps: 5, description: "Hold any back direction, then press forward and punch." }
-  - { id: charge-down-k, name: Vertical charge, input: "[2]8K", chargeDurations: 45, reps: 5, description: "Hold any down direction, then press any up direction and kick." }
-  - { id: double-qcf-p, name: Double quarter circle, input: 236236P, reps: 5, description: The super motion with any punch. }
-  - { id: double-qcb-p, name: Double quarter circle back, input: 214214P, reps: 5, description: The super motion to the back with any punch. }
-  - { id: down-down-p, name: "Down, down", input: 22P, description: "Tap down twice, with neutral before each tap, then punch." }
-  - { id: rotation-p, name: Full circle, input: 6248P, rotation: true, reps: 5, description: "Press all four directions in any order, then punch." }
-  - { id: double-rotation-p, name: Double full circle, input: 62486248P, rotation: true, reps: 5, description: "Make two full circles in any order, then punch. You can leave out the last direction." }
-  - { id: dash, name: Forward dash, input: "66", description: "Tap forward twice, with neutral in between." }
-  - { id: back-dash, name: Back dash, input: "44", description: "Tap back twice, with neutral in between." }
-  - { id: drive-rush, name: Drive Rush, input: 66MP+MK, cancelledMove: *driveRushParry, description: Parry and dash out of it as early as possible. }
+  - { id: qcf-p, input: 236P }
+  - { id: qcb-p, input: 214P }
+  - { id: qcf-k, input: 236K }
+  - { id: qcb-k, input: 214K }
+  - { id: dp-p, input: 623P }
+  - { id: qcf-pp, input: 236PP }
+  - { id: hcb-p, input: 63214P }
+  - { id: charge-back-p, input: "[4]6P", chargeDurations: 45, reps: 5 }
+  - { id: charge-down-k, input: "[2]8K", chargeDurations: 45, reps: 5 }
+  - { id: double-qcf-p, input: 236236P, reps: 5 }
+  - { id: double-qcb-p, input: 214214P, reps: 5 }
+  - { id: down-down-p, input: 22P }
+  - { id: rotation-p, input: 6248P, rotation: true, reps: 5 }
+  - { id: double-rotation-p, input: 62486248P, rotation: true, reps: 5 }
+  - { id: dash, input: "66" }
+  - { id: back-dash, input: "44" }
+  - { id: drive-rush, input: 66MP+MK, cancelledMove: *driveRushParry }
 inputSchemes:
   - id: classic
-    name: Classic
     icon: C
     color: "#a855f7"
     directionNotation: &sf6Directions
       neutral: "5"
       directions:
-        - { id: "7", label: Up-back, symbol: "↖", mirror: "9" }
-        - { id: "8", label: Up, symbol: "↑", mirror: "8" }
-        - { id: "9", label: Up-forward, symbol: "↗", mirror: "7" }
-        - { id: "4", label: Back, symbol: "←", mirror: "6" }
-        - { id: "5", label: Neutral, symbol: "○", mirror: "5" }
-        - { id: "6", label: Forward, symbol: "→", mirror: "4" }
-        - { id: "1", label: Down-back, symbol: "↙", mirror: "3" }
-        - { id: "2", label: Down, symbol: "↓", mirror: "2" }
-        - { id: "3", label: Down-forward, symbol: "↘", mirror: "1" }
+        - { id: "7", symbol: "↖", mirror: "9" }
+        - { id: "8", symbol: "↑", mirror: "8" }
+        - { id: "9", symbol: "↗", mirror: "7" }
+        - { id: "4", symbol: "←", mirror: "6" }
+        - { id: "5", symbol: "○", mirror: "5" }
+        - { id: "6", symbol: "→", mirror: "4" }
+        - { id: "1", symbol: "↙", mirror: "3" }
+        - { id: "2", symbol: "↓", mirror: "2" }
+        - { id: "3", symbol: "↘", mirror: "1" }
     bindableActions:
       - LP
       - MP
@@ -158,19 +154,19 @@ inputSchemes:
       - LK
       - MK
       - HK
-      - { id: LPK, label: LP+LK, labelActions: [LP, LK], fallbackMacros: [TH] }
-      - { id: MPK, label: MP+MK, labelActions: [MP, MK], fallbackMacros: [DP] }
-      - { id: HPK, label: HP+HK, labelActions: [HP, HK], fallbackMacros: [DI] }
-      - { id: LMP, label: LP+MP, labelActions: [LP, MP], fallbackMacros: [LMP] }
-      - { id: LHP, label: LP+HP, labelActions: [LP, HP], fallbackMacros: [LHP] }
-      - { id: MHP, label: MP+HP, labelActions: [MP, HP], fallbackMacros: [MHP] }
-      - { id: PPP, label: LP+MP+HP, compactLabel: PPP, labelActions: [LP, MP, HP], fallbackMacros: [PPP] }
-      - { id: LMK, label: LK+MK, labelActions: [LK, MK], fallbackMacros: [LMK] }
-      - { id: LHK, label: LK+HK, labelActions: [LK, HK], fallbackMacros: [LHK] }
-      - { id: MHK, label: MK+HK, labelActions: [MK, HK], fallbackMacros: [MHK] }
-      - { id: KKK, label: LK+MK+HK, compactLabel: KKK, labelActions: [LK, MK, HK], fallbackMacros: [KKK] }
+      - { id: LPK, labelActions: [LP, LK], fallbackMacros: [TH] }
+      - { id: MPK, labelActions: [MP, MK], fallbackMacros: [DP] }
+      - { id: HPK, labelActions: [HP, HK], fallbackMacros: [DI] }
+      - { id: LMP, labelActions: [LP, MP], fallbackMacros: [LMP] }
+      - { id: LHP, labelActions: [LP, HP], fallbackMacros: [LHP] }
+      - { id: MHP, labelActions: [MP, HP], fallbackMacros: [MHP] }
+      - { id: PPP, labelActions: [LP, MP, HP], fallbackMacros: [PPP] }
+      - { id: LMK, labelActions: [LK, MK], fallbackMacros: [LMK] }
+      - { id: LHK, labelActions: [LK, HK], fallbackMacros: [LHK] }
+      - { id: MHK, labelActions: [MK, HK], fallbackMacros: [MHK] }
+      - { id: KKK, labelActions: [LK, MK, HK], fallbackMacros: [KKK] }
       - FN
-      - { id: RESET, label: Reset position, bindingLabel: Reset }
+      - RESET
     specialActions: [FN, RESET]
     resetAction: RESET
     resetShortcut:
@@ -221,7 +217,6 @@ inputSchemes:
           - id: MHK
             actions: [MK, HK]
   - id: modern
-    name: Modern
     icon: M
     color: "#f97316"
     directionNotation: *sf6Directions
@@ -232,15 +227,15 @@ inputSchemes:
       - SP
       - DP
       - DI
-      - { id: A, label: Assist }
-      - { id: TH, label: Throw }
-      - { id: LM, label: L+M, labelActions: [L, M], fallbackMacros: [LM] }
-      - { id: LH, label: L+H, labelActions: [L, H], fallbackMacros: [LH] }
-      - { id: MH, label: M+H, labelActions: [M, H], fallbackMacros: [MH] }
-      - { id: LMH, label: L+M+H, fallbackMacros: [LMH] }
-      - { id: HSP, label: H+SP, labelActions: [H, SP], fallbackMacros: [HSP] }
+      - A
+      - TH
+      - { id: LM, labelActions: [L, M], fallbackMacros: [LM] }
+      - { id: LH, labelActions: [L, H], fallbackMacros: [LH] }
+      - { id: MH, labelActions: [M, H], fallbackMacros: [MH] }
+      - { id: LMH, labelActions: [L, M, H], fallbackMacros: [LMH] }
+      - { id: HSP, labelActions: [H, SP], fallbackMacros: [HSP] }
       - FN
-      - { id: RESET, label: Reset position, bindingLabel: Reset }
+      - RESET
     specialActions: [FN, RESET]
     resetAction: RESET
     resetShortcut:

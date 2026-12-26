@@ -55,7 +55,6 @@ describe('binding button presentation', () => {
       colorClass: 'controller-notation-label',
       description: 'QS (Quick Skill)',
       label: 'X',
-      pickerLabel: 'Bind X',
       remappable: true,
       selectedLabel: 'QS',
       options: [

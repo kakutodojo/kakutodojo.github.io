@@ -1,6 +1,6 @@
 import { getBindingActions, getDefaultBindings, getRemappedConfig, isResetAvailable } from './game-bindings'
 import { getConfigMacros, getConfiguredGameConfig } from './game-config-macros'
-import { BINDING_LAYOUTS, DEFAULT_BINDING_LAYOUT, DEFAULT_CONTROLLER_NOTATION, GAME_DATA_KIND } from './constants'
+import { BINDING_LAYOUTS, DEFAULT_BINDING_LAYOUT, DEFAULT_CONTROLLER_NOTATION, GAME_DATA_KIND, MIN_PRESS_LENGTH_FRAMES } from './constants'
 import { getBindingSettingsKey, getGameConfigPath, getSchemeSettingsKey } from './game-scheme'
 import type { BindingAction, BindingSettingsKey, SchemeSettingsKey, BindingLayout, Character, ControllerNotation, EddienputConfiguration, Game, GameId, InputHistoryOrder, InputScheme, PlayerSide, ResetShortcutSelection, SchemeId, SparseRecord } from './types'
 
@@ -76,7 +76,7 @@ export function deriveGameTrainingConfig(game: Game | undefined, gameCharacters:
     schemeSettingsKey,
     bindingSettingsKey,
     configPath: getGameConfigPath(game.id, scheme.id),
-    defaultPressLength: preferences.defaultPressLengths[schemeSettingsKey] ?? 1,
+    defaultPressLength: preferences.defaultPressLengths[schemeSettingsKey] ?? MIN_PRESS_LENGTH_FRAMES,
     gameConfig: configuredGameConfig,
     remappedConfig: configuredGameConfig ? getRemappedConfig(configuredGameConfig, scheme, bindingActions, bindings, keptMacros, resetShortcut) : undefined,
     macros: getConfigMacros(configuredGameConfig),

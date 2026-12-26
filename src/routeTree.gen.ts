@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as InputRouteImport } from './routes/input'
+import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as TrainingRouteImport } from './routes/training'
 import { Route as InputIndexRouteImport } from './routes/input/index'
 import { Route as InputGameIdRouteImport } from './routes/input/$gameId'
@@ -31,6 +32,11 @@ const IndexRoute = IndexRouteImport.update({
 const InputRoute = InputRouteImport.update({
   id: '/input',
   path: '/input',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TrainingRoute = TrainingRouteImport.update({
@@ -93,6 +99,7 @@ const InputGameIdExerciseIdCustomizeRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/input': typeof InputRouteWithChildren
+  '/settings': typeof SettingsRoute
   '/training': typeof TrainingRouteWithChildren
   '/input/$gameId': typeof InputGameIdRouteWithChildren
   '/training/$gameId': typeof TrainingGameIdRouteWithChildren
@@ -107,6 +114,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/settings': typeof SettingsRoute
   '/input': typeof InputIndexRoute
   '/training': typeof TrainingIndexRoute
   '/input/$gameId/$exerciseId': typeof InputGameIdExerciseIdRoute
@@ -120,6 +128,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/input': typeof InputRouteWithChildren
+  '/settings': typeof SettingsRoute
   '/training': typeof TrainingRouteWithChildren
   '/input/$gameId': typeof InputGameIdRouteWithChildren
   '/training/$gameId': typeof TrainingGameIdRouteWithChildren
@@ -137,6 +146,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/input'
+    | '/settings'
     | '/training'
     | '/input/$gameId'
     | '/training/$gameId'
@@ -151,6 +161,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/settings'
     | '/input'
     | '/training'
     | '/input/$gameId/$exerciseId'
@@ -163,6 +174,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/input'
+    | '/settings'
     | '/training'
     | '/input/$gameId'
     | '/training/$gameId'
@@ -179,6 +191,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   InputRoute: typeof InputRouteWithChildren
+  SettingsRoute: typeof SettingsRoute
   TrainingRoute: typeof TrainingRouteWithChildren
 }
 
@@ -196,6 +209,13 @@ declare module '@tanstack/react-router' {
       path: '/input'
       fullPath: '/input'
       preLoaderRoute: typeof InputRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/training': {
@@ -339,6 +359,7 @@ const TrainingRouteWithChildren = TrainingRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   InputRoute: InputRouteWithChildren,
+  SettingsRoute: SettingsRoute,
   TrainingRoute: TrainingRouteWithChildren,
 }
 export const routeTree = rootRouteImport

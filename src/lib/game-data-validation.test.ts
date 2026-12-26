@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { parse } from 'yaml'
-import { validateCharacterData, validateGameData, validateGameListData } from './game-data-validation.js'
-
-const EXISTING_GAME_FILES = import.meta.glob('../../data/games/*/game.yaml', { eager: true, import: 'default', query: '?raw' }) as Record<string, string>
+import { validateCharacterData, validateGameData, validateGameListData, validateMoveTranslation } from './game-data-validation.js'
+import { GAMES } from '@tests/games'
 
 const VALID_GAME = {
   id: 'test-game',
@@ -173,9 +171,7 @@ describe('game data validation', () => {
   })
 
   it('accepts all existing game YAML', () => {
-    for (const [source, contents] of Object.entries(EXISTING_GAME_FILES)) {
-      expect(() => validateGameData(parse(contents), source), source).not.toThrow()
-    }
+    for (const game of GAMES) expect(() => validateGameData(game, game.id), game.id).not.toThrow()
   })
 
   it('validates configurable macro metadata', () => {
@@ -230,7 +226,7 @@ describe('game data validation', () => {
     expect(validate({ stageGaps: [{ minimum: 6 }] })).toThrow(`${path}.stageGaps[0].minimum is not a supported field`)
     expect(validate({ holdDurations: { min: 1.5 } })).toThrow(`${path}.holdDurations.min must be an integer`)
     expect(validate({ stages: { from: 2, to: 1 } })).toThrow(`${path}.stages must have from and to in order`)
-    const cancelledMove = { name: 'Parry', minFrames: 3, activeFrames: 12, maxFrames: 30 }
+    const cancelledMove = { id: 'parry', name: 'Parry', minFrames: 3, activeFrames: 12, maxFrames: 30 }
     expect(validate({ cancelledMove })).not.toThrow()
     expect(validate({ cancelledMove: { ...cancelledMove, maxFrames: 6 } })).toThrow('must have minFrames, activeFrames, and maxFrames in order')
     expect(validate({ holdDurations: 0 })).toThrow('must be an integer of at least 1')
@@ -331,5 +327,48 @@ describe('game data validation', () => {
     expect(() => validateGameData(game({ functionModifier: 'MISSING' }), 'test-game.yaml')).toThrow('game.inputSchemes[0].resetShortcut.functionModifier must reference a bindable action ID')
     expect(() => validateGameData(game({ functionModifier: 'FN', defaultButton: '' }), 'test-game.yaml')).toThrow('game.inputSchemes[0].resetShortcut.defaultButton must be a non-empty string')
     expect(() => validateGameData({ ...VALID_GAME, inputSchemes: [{ ...scheme, bindableActions: ['P', 'FN'], resetShortcut: { functionModifier: 'FN' } }] }, 'test-game.yaml')).toThrow('game.inputSchemes[0].resetShortcut requires resetAction')
+  })
+
+  it('accepts translations of the texts that a game has', () => {
+    const inputSchemes = [{ ...VALID_GAME.inputSchemes[0], bindableActions: ['P', { id: 'RESET', label: 'Reset position', bindingLabel: 'Reset' }, { id: 'PK', label: 'P+K', labelActions: ['P', 'K'] }] }]
+    const validateRussian = (ru: unknown, locale = 'ru') => () => validateGameData({ ...VALID_GAME, inputSchemes, translations: { [locale]: ru } }, 'test-game.yaml')
+
+    expect(validateRussian({ description: 'Игра', directions: { f: 'Вперёд' }, schemes: { default: 'Обычная' }, actions: { RESET: { label: 'Сброс позиции', bindingLabel: 'Сброс' } } })).not.toThrow()
+    expect(validateRussian({}, 'xx')).toThrow('game.translations.xx must be one of en, ru')
+    expect(validateRussian({ title: 'Игра' })).toThrow('game.translations.ru.title is not a supported field')
+    expect(validateRussian({ description: '' })).toThrow('game.translations.ru.description must be a non-empty string')
+    expect(validateRussian({ directions: { x: 'Вперёд' } })).toThrow('game.translations.ru.directions.x must reference an existing ID')
+    expect(validateRussian({ exercises: { dash: { name: 'Рывок' } } })).toThrow('game.translations.ru.exercises.dash must reference an existing ID')
+    expect(validateRussian({ actions: { PK: { label: 'Бросок' } } }), 'label parts belong to buttons').toThrow('game.translations.ru.actions.PK.label is not a supported field')
+    expect(validateRussian({ actions: { RESET: { bindingLabel: 'P' } } })).toThrow('game.translations.ru.actions[1] must have a unique effective binding label (P)')
+  })
+
+  it('checks the translated names of a character and its moves', () => {
+    const moves = { classic: [{ id: 'sonic-boom', name: 'Sonic Boom', inputs: { numpad: '[4]6P' } }] }
+    const validateRussian = (ru: unknown) => () => validateCharacterData({ id: 'guile', name: 'Guile', moves, translations: { ru } }, 'guile.yaml')
+
+    expect(validateRussian({ name: 'Гайл', moves: { 'sonic-boom': 'Соник Бум' } })).not.toThrow()
+    expect(validateRussian({ moves: { 'flash-kick': 'Удар' } })).toThrow('character.translations.ru.moves.flash-kick must reference an existing ID')
+    expect(validateRussian({ title: 'Гайл' })).toThrow('character.translations.ru.title is not a supported field')
+  })
+
+  it('accepts only move names in the translation file of a character', () => {
+    const character = { moves: { classic: [{ id: 'sonic-boom' }] } }
+    const validateFile = (ru: unknown) => () => validateMoveTranslation(ru, character, 'ru', 'guile.yaml')
+
+    expect(validateFile({ moves: { 'sonic-boom': 'Соник Бум' } })).not.toThrow()
+    expect(validateFile({ name: 'Гайл' })).toThrow('character.translations.ru.name is not a supported field')
+  })
+
+  it('accepts a translated option only under its own macro', () => {
+    const configurableMacros = ['PP', 'KK'].map((id) => ({ id, options: [{ id: `${id}-option`, label: 'Both', actions: ['P'] }] }))
+    const validateOptions = (options: unknown) => () => validateGameData({
+      ...VALID_GAME,
+      inputSchemes: [{ ...VALID_GAME.inputSchemes[0], configurableMacros }],
+      translations: { ru: { macros: { PP: { options } } } },
+    }, 'test-game.yaml')
+
+    expect(validateOptions({ 'PP-option': 'Обе' })).not.toThrow()
+    expect(validateOptions({ 'KK-option': 'Обе' })).toThrow('game.translations.ru.macros.PP.options.KK-option must reference an existing ID')
   })
 })

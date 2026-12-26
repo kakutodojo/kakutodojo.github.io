@@ -1,4 +1,6 @@
+import { Trans, useLingui } from '@lingui/react'
 import { useId, useMemo } from 'react'
+import { FIRST_PLAYBACK_ITEM_NUMBER, PLAYBACK_BLOCK_NUMBER_SEPARATOR } from '../constants'
 import { getMixupDurationRange } from '../playback-duration'
 import { getMixupTotalWeight } from '../playback-preview'
 import { useCollapsibleState } from '../use-collapsible-state'
@@ -20,6 +22,7 @@ type MixupEditorProps = {
 }
 
 export function MixupEditor({ mixup, sectionIndex, blockIndex, actions }: MixupEditorProps) {
+  const { i18n } = useLingui()
   const { scheme, macros, fps } = useTrainingInput()
   const { isOpen, toggle } = useCollapsibleState(true)
   const titleId = useId()
@@ -27,18 +30,19 @@ export function MixupEditor({ mixup, sectionIndex, blockIndex, actions }: MixupE
   const totalWeight = getMixupTotalWeight(mixup)
   const durationRange = useMemo(() => getMixupDurationRange(mixup, scheme, macros), [macros, mixup, scheme])
   const optionsExpanded = mixup.options.length <= MAX_AUTO_EXPANDED_OPTIONS
-  const title = `Mixup ${sectionIndex + 1}.${blockIndex + 1}`
+  const number = [sectionIndex + FIRST_PLAYBACK_ITEM_NUMBER, blockIndex + FIRST_PLAYBACK_ITEM_NUMBER].join(PLAYBACK_BLOCK_NUMBER_SEPARATOR)
+  const title = i18n.t('training.mixup.numbered', { number })
 
   return <section className="mixup-panel" aria-labelledby={titleId}>
     <header className="sequence-title-row">
       <SequenceEditorHeading title={title} titleId={titleId} contentId={contentId} isOpen={isOpen} toggle={toggle} durationRange={durationRange} fps={fps} />
-      <button className="remove-sequence" type="button" onClick={() => actions.removeMixup(mixup.id)}>Remove mixup</button>
+      <button className="remove-sequence" type="button" onClick={() => actions.removeMixup(mixup.id)}><Trans id="training.mixup.remove" /></button>
     </header>
     <div id={contentId} className="mixup-content" hidden={!isOpen}>
-      <DeferredTextarea className="sequence-description" wrap="off" placeholder="Mixup description" ariaLabel={`${title} description`} value={mixup.description} onValueChange={(description) => actions.updateMixupDescription(mixup.id, description)} />
+      <DeferredTextarea className="sequence-description" wrap="off" placeholder={i18n.t('training.mixup.description')} ariaLabel={i18n.t('training.editor.itemDescription', { title })} value={mixup.description} onValueChange={(description) => actions.updateMixupDescription(mixup.id, description)} />
       {mixup.options.map((option, optionIndex) => <SequenceEditor
         key={option.id}
-        title={`${title}, option ${optionIndex + 1}`}
+        title={i18n.t('training.mixup.optionLabel', { mixup: title, option: optionIndex + FIRST_PLAYBACK_ITEM_NUMBER })}
         sequence={option.sequence}
         weight={option.weight}
         totalWeight={totalWeight}
@@ -47,7 +51,7 @@ export function MixupEditor({ mixup, sectionIndex, blockIndex, actions }: MixupE
         onRemove={() => actions.removeMixupOption(mixup.id, option.id)}
         defaultOpen={optionsExpanded}
       />)}
-      <button className="add-sequence" type="button" onClick={() => actions.addMixupOption(mixup.id)}>+ Add option</button>
+      <button className="add-sequence" type="button" onClick={() => actions.addMixupOption(mixup.id)}><Trans id="training.mixup.addOption" /></button>
     </div>
   </section>
 }

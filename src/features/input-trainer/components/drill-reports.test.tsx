@@ -1,20 +1,18 @@
 import type { ComponentProps } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { parse } from 'yaml'
-import gameSource from '../../../../data/games/sf6/game.yaml?raw'
 import { AXIS_NEGATIVE, AXIS_POSITIVE, INPUT_EDGE_KIND } from '@/engine'
 import { STICK_CONTROL } from '@/engine/implementations/controllers/stick'
 import { CONTROLLER_NOTATION } from '@/features/training/constants'
-import type { Game } from '@/features/training/types'
 import { createCommandNotation } from '@/lib/notation-format'
 import { NOTATION_PROFILES } from '@/lib/notation-profiles'
 import { InputTrainerProvider, useInputTrainer, type InputTrainer } from './input-trainer-context'
 import { PressStatsTable } from './press-stats-table'
 import { RawInputTimelineView } from './raw-input-timeline'
 import { TimingStatsTable } from './timing-stats-table'
+import { renderMarkup } from '@tests/render'
+import { getGame } from '@tests/games'
 
-const SCHEME = (parse(gameSource) as Game).inputSchemes![0]!
+const SCHEME = getGame('sf6').inputSchemes![0]!
 const NOTATION = createCommandNotation(NOTATION_PROFILES.numpad, SCHEME)
 
 function getText(markup: string) {
@@ -22,7 +20,7 @@ function getText(markup: string) {
 }
 
 describe('press statistics', () => {
-  const render = (presses: ComponentProps<typeof PressStatsTable>['presses']) => renderToStaticMarkup(
+  const render = (presses: ComponentProps<typeof PressStatsTable>['presses']) => renderMarkup(
     <PressStatsTable presses={presses} notation={NOTATION} controllerNotation={CONTROLLER_NOTATION.xbox} />,
   )
 
@@ -42,7 +40,7 @@ describe('press statistics', () => {
 })
 
 describe('timing statistics', () => {
-  const render = (timings: ComponentProps<typeof TimingStatsTable>['timings']) => renderToStaticMarkup(
+  const render = (timings: ComponentProps<typeof TimingStatsTable>['timings']) => renderMarkup(
     <TimingStatsTable timings={timings} buttonWindowFrames={1} notation={NOTATION} />,
   )
 
@@ -65,7 +63,7 @@ describe('timing statistics', () => {
 })
 
 describe('raw input timeline', () => {
-  const render = (props: Partial<ComponentProps<typeof RawInputTimelineView>> = {}) => getText(renderToStaticMarkup(<RawInputTimelineView
+  const render = (props: Partial<ComponentProps<typeof RawInputTimelineView>> = {}) => getText(renderMarkup(<RawInputTimelineView
     gameId="test"
     scheme={SCHEME}
     facing={AXIS_POSITIVE}
@@ -113,8 +111,8 @@ describe('input trainer context', () => {
   }
 
   it('is available only inside a trainer route', () => {
-    expect(() => renderToStaticMarkup(<GameName />)).toThrow('must be used within an input trainer route')
+    expect(() => renderMarkup(<GameName />)).toThrow('must be used within an input trainer route')
     const trainer = { game: { name: 'Test game' } } as InputTrainer
-    expect(renderToStaticMarkup(<InputTrainerProvider value={trainer}><GameName /></InputTrainerProvider>)).toBe('Test game')
+    expect(renderMarkup(<InputTrainerProvider value={trainer}><GameName /></InputTrainerProvider>)).toBe('Test game')
   })
 })

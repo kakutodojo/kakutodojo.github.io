@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react'
 import type { SignFacing } from '@/engine/implementations/2d/directions'
 import { ACTION_STYLE_SURFACE, getActionStyleClass } from '@/lib/action-style-class'
 import type { InputScheme } from '@/features/training/types'
@@ -14,9 +15,10 @@ type LiveInputHistoryProps = {
 }
 
 export function LiveInputHistory({ gameId, scheme, facing, runs }: LiveInputHistoryProps) {
-  return <section className="input-history live-input-history" aria-label="Recent inputs">
-    <h2>Recent inputs</h2>
-    {runs.length === 0 ? <p className="input-empty">The inputs of each attempt appear here.</p> : <ol>
+  const { i18n } = useLingui()
+  return <section className="input-history live-input-history" aria-label={i18n.t('controller.history.title')}>
+    <h2><Trans id="controller.history.title" /></h2>
+    {runs.length === 0 ? <p className="input-empty"><Trans id="controller.history.empty" /></p> : <ol>
       {[...runs].reverse().map(({ startTick, direction, held, frames }) => {
         const { symbol, label } = getDirectionDisplay(direction, facing, scheme.directionNotation)
         return <li key={startTick}>

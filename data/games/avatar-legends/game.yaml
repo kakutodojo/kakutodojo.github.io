@@ -1,34 +1,30 @@
 id: avatar-legends
 order: 2
 state: enabled
-name: "Avatar Legends: The Fighting Game"
-shortName: Avatar Legends
-description: Build an Eddienput sequence for Avatar Legends.
 inputSchemes:
   - id: standard
-    name: Standard
     directionNotation:
       neutral: "5"
       directions:
-        - { id: "7", label: Up-back, symbol: "↖", mirror: "9" }
-        - { id: "8", label: Up, symbol: "↑", mirror: "8" }
-        - { id: "9", label: Up-forward, symbol: "↗", mirror: "7" }
-        - { id: "4", label: Back, symbol: "←", mirror: "6" }
-        - { id: "5", label: Neutral, symbol: "○", mirror: "5" }
-        - { id: "6", label: Forward, symbol: "→", mirror: "4" }
-        - { id: "1", label: Down-back, symbol: "↙", mirror: "3" }
-        - { id: "2", label: Down, symbol: "↓", mirror: "2" }
-        - { id: "3", label: Down-forward, symbol: "↘", mirror: "1" }
+        - { id: "7", symbol: "↖", mirror: "9" }
+        - { id: "8", symbol: "↑", mirror: "8" }
+        - { id: "9", symbol: "↗", mirror: "7" }
+        - { id: "4", symbol: "←", mirror: "6" }
+        - { id: "5", symbol: "○", mirror: "5" }
+        - { id: "6", symbol: "→", mirror: "4" }
+        - { id: "1", symbol: "↙", mirror: "3" }
+        - { id: "2", symbol: "↓", mirror: "2" }
+        - { id: "3", symbol: "↘", mirror: "1" }
     bindableActions:
       - A
       - B
       - C
       - Flow
-      - { id: "B+C", label: "B+C (Dash)", bindingLabel: Dash, fallbackMacros: [Dash] }
-      - { id: "A+B+C", label: "A+B+C (Super)", bindingLabel: Super, fallbackMacros: [Super, S] }
-      - { id: "A+Flow", label: "A+Flow (Throw)", bindingLabel: Throw, fallbackMacros: [Throw, TH] }
-      - { id: "C+Flow", label: "C+Flow (Guard Reversal)", bindingLabel: GR, fallbackMacros: [GR] }
-      - { id: RESET, label: Reset position, bindingLabel: Reset }
+      - { id: "B+C", fallbackMacros: [Dash] }
+      - { id: "A+B+C", fallbackMacros: [Super, S] }
+      - { id: "A+Flow", fallbackMacros: [Throw, TH] }
+      - { id: "C+Flow", fallbackMacros: [GR] }
+      - RESET
     specialActions: [RESET]
     resetAction: RESET
     actions: [A, B, C, Flow]

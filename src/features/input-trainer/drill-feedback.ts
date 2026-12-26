@@ -1,3 +1,5 @@
+import type { I18n } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 import { BUTTON_EDGE, INPUT_EDGE_KIND, MATCHED_INPUT_KIND, type CommandDescription, type DirectionDescription, type MatchedInput } from '@/engine'
 import { NUMPAD_DIRECTION_BY_STEP } from '@/engine/implementations/2d/directions'
 import { SEQUENCE_CHECK, type SequenceCheck } from '@/engine/implementations/2d/sequence/checks'
@@ -7,10 +9,11 @@ import { ATTEMPT_END_REASON } from '@/engine/implementations/game-modes/input-ex
 import type { FailedTry, MissedCheck, TargetAnalysis } from '@/engine/observers/input-analysis'
 import { INPUT_GRADE, type InputQualityReport } from '@/engine/observers/input-quality'
 import type { UnseenInput } from '@/engine/observers/input-real-time'
+import { formatDuration, formatFrames, formatMilliseconds } from '@/i18n/format'
 import type { DirectionNotation } from '@/lib/eddieinput'
 import type { CommandNotation } from '@/lib/notation-format'
 import type { Drill, DrillResult } from './drill-session'
-import { DRILL_GO_LABEL, formatChosenButtons, formatChosenInputs } from './exercises'
+import { formatChosenButtons, formatChosenInputs } from './exercises'
 
 const FEEDBACK_TONE = {
   SUCCESS: 'success',
@@ -18,64 +21,71 @@ const FEEDBACK_TONE = {
   FAILURE: 'failure',
 } as const
 
+const EARLY_INPUT_TITLE = msg({ id: 'inputTrainer.feedback.tooEarly' })
+const PRESS_AGAIN_HINT = msg({ id: 'inputTrainer.feedback.pressAgain' })
+const FIRST_TRY_NUMBER = 1
+const EARLY_PRESS_OFFSET_SEPARATOR = ', '
+
 export type DrillFeedback = {
   tone: typeof FEEDBACK_TONE[keyof typeof FEEDBACK_TONE]
   title: string
   details: string[]
 }
 
-export const GRADE_LABELS: Readonly<Record<NonNullable<InputQualityReport['grade']>, string>> = {
-  [INPUT_GRADE.PERFECT]: 'Perfect',
-  [INPUT_GRADE.NEAR_PERFECT]: 'Near-perfect',
-  [INPUT_GRADE.GOOD]: 'Good',
-  [INPUT_GRADE.FAIR]: 'Fair',
-}
-
 export type FeedbackContext = {
+  i18n: I18n
   notation: CommandNotation
   directionNotation?: DirectionNotation
   drill: Pick<Drill, 'goal' | 'moves' | 'chosenInputs' | 'chosenButtons' | 'cancelledMoveName' | 'buttons' | 'buttonWindowFrames'>
-}
-
-export function formatFrames(frames: number): string {
-  return `${frames} ${Math.abs(frames) === 1 ? 'frame' : 'frames'}`
-}
-
-export function formatMilliseconds(milliseconds: number): string {
-  return `${Math.round(milliseconds)} ms`
-}
-
-export function formatDuration(frames: number, milliseconds: number | undefined): string {
-  return milliseconds === undefined ? formatFrames(frames) : `${formatFrames(frames)} · ${formatMilliseconds(milliseconds)}`
-}
-
-function describeOffset({ actual, allowed }: MissedCheck): string {
-  return `${formatFrames(Math.abs(actual - allowed))} too ${actual > allowed ? 'late' : 'early'}`
 }
 
 function hasOnlyDirections({ stages }: CommandDescription): boolean {
   return stages.every(({ buttons = [] }) => buttons.length === 0)
 }
 
-type MissDescriber = (miss: MissedCheck, subject: string, goal: string) => string
+export const GRADE_LABELS = {
+  [INPUT_GRADE.PERFECT]: msg({ id: 'inputTrainer.feedback.grade.perfect' }),
+  [INPUT_GRADE.NEAR_PERFECT]: msg({ id: 'inputTrainer.feedback.grade.nearPerfect' }),
+  [INPUT_GRADE.GOOD]: msg({ id: 'inputTrainer.feedback.grade.good' }),
+  [INPUT_GRADE.FAIR]: msg({ id: 'inputTrainer.feedback.grade.fair' }),
+}
 
-const MISS_DESCRIPTIONS: Readonly<Record<string, MissDescriber>> = {
-  [SEQUENCE_CHECK.BUTTON_WINDOW]: (miss, subject, goal) => `${subject} came ${describeOffset(miss)} for ${goal}.`,
-  [SEQUENCE_CHECK.CANCEL_WINDOW]: ({ actual, allowed }) => `The last direction came ${formatFrames(actual)} after the button. The game allows ${allowed}.`,
-  [SEQUENCE_CHECK.CHARGE_TO_BUTTON]: ({ actual, allowed }) => `The button came ${formatFrames(actual)} after the charge ended. The game allows ${allowed}.`,
-  [SEQUENCE_CHECK.CHORD_WINDOW]: ({ actual, allowed }) => `The buttons came ${formatFrames(actual)} apart. The game allows ${allowed}.`,
-  [SEQUENCE_CHECK.DIRECTION_STEP_GAP]: ({ actual, allowed }) => `The motion took ${formatFrames(actual)} between two directions. The game allows ${allowed}.`,
-  [SEQUENCE_CHECK.DOUBLE_TAP]: ({ actual, allowed }) => `The first tap, or the neutral after it, lasted ${formatFrames(actual)}. The game allows ${allowed}.`,
-  [SEQUENCE_CHECK.DOUBLE_TAP_DIRECTION]: () => 'Only neutral may come before and between the taps.',
-  [SEQUENCE_CHECK.HELD_BUTTONS]: () => 'The button was let go too early.',
-  [SEQUENCE_CHECK.HOLD_DURATIONS]: ({ actual, allowed }) => (
-    `The hold lasted ${formatFrames(actual)}, which is ${formatFrames(Math.abs(actual - allowed))} too ${actual > allowed ? 'long' : 'short'}.`
-  ),
-  [SEQUENCE_CHECK.TURN_DURATION]: ({ actual, allowed }) => `After its first direction, the motion took ${formatFrames(actual)}. The game allows ${allowed}.`,
-  [SEQUENCE_CHECK.STAGE_GAPS]: (miss) => `The follow-up came ${describeOffset(miss)}.`,
-  [LENIENCY.SKIPPED_DIAGONAL]: () => 'The motion skipped a diagonal, and this input needs it.',
-  [LENIENCY.EARLY_BUTTON]: () => 'The button came before the last direction, and the game does not allow that.',
-  [LENIENCY.NEGATIVE_EDGE]: () => 'The game does not count letting go of a button as a press.',
+const MISS_SUBJECT = { BUTTON: 'button', MOVE: 'move' } as const
+
+type MissSubject = typeof MISS_SUBJECT[keyof typeof MISS_SUBJECT]
+type MissDescriber = (miss: MissedCheck, i18n: I18n, subject: MissSubject, goal: string) => string
+
+function formatMissOffset({ actual, allowed }: MissedCheck, i18n: I18n): string {
+  return formatFrames(i18n, Math.abs(actual - allowed))
+}
+
+const MISS_DESCRIBERS: Readonly<Record<string, MissDescriber>> = {
+  [SEQUENCE_CHECK.BUTTON_WINDOW]: (miss, i18n, subject, goal) => {
+    const duration = formatMissOffset(miss, i18n)
+    const isLate = miss.actual > miss.allowed
+    if (subject === MISS_SUBJECT.MOVE) return isLate ? i18n.t('inputTrainer.feedback.inputTooLateForGoal', { duration, goal }) : i18n.t('inputTrainer.feedback.inputTooEarlyForGoal', { duration, goal })
+    return isLate ? i18n.t('inputTrainer.feedback.buttonTooLateForGoal', { duration, goal }) : i18n.t('inputTrainer.feedback.buttonTooEarlyForGoal', { duration, goal })
+  },
+  [SEQUENCE_CHECK.CANCEL_WINDOW]: ({ actual, allowed }, i18n) => i18n.t('inputTrainer.feedback.directionAfterButton', { duration: formatFrames(i18n, actual), allowed }),
+  [SEQUENCE_CHECK.CHARGE_TO_BUTTON]: ({ actual, allowed }, i18n) => i18n.t('inputTrainer.feedback.buttonAfterCharge', { duration: formatFrames(i18n, actual), allowed }),
+  [SEQUENCE_CHECK.CHORD_WINDOW]: ({ actual, allowed }, i18n) => i18n.t('inputTrainer.feedback.buttonsApart', { duration: formatFrames(i18n, actual), allowed }),
+  [SEQUENCE_CHECK.DIRECTION_STEP_GAP]: ({ actual, allowed }, i18n) => i18n.t('inputTrainer.feedback.motionStepTooSlow', { duration: formatFrames(i18n, actual), allowed }),
+  [SEQUENCE_CHECK.DOUBLE_TAP]: ({ actual, allowed }, i18n) => i18n.t('inputTrainer.feedback.firstTapTooLong', { duration: formatFrames(i18n, actual), allowed }),
+  [SEQUENCE_CHECK.DOUBLE_TAP_DIRECTION]: (_miss, i18n) => i18n.t('inputTrainer.feedback.onlyNeutralBetweenTaps'),
+  [SEQUENCE_CHECK.HELD_BUTTONS]: (_miss, i18n) => i18n.t('inputTrainer.feedback.buttonReleasedTooEarly'),
+  [SEQUENCE_CHECK.HOLD_DURATIONS]: (miss, i18n) => {
+    const duration = formatFrames(i18n, miss.actual)
+    const difference = formatMissOffset(miss, i18n)
+    return miss.actual > miss.allowed ? i18n.t('inputTrainer.feedback.holdTooLong', { duration, difference }) : i18n.t('inputTrainer.feedback.holdTooShort', { duration, difference })
+  },
+  [SEQUENCE_CHECK.TURN_DURATION]: ({ actual, allowed }, i18n) => i18n.t('inputTrainer.feedback.motionTooSlow', { duration: formatFrames(i18n, actual), allowed }),
+  [SEQUENCE_CHECK.STAGE_GAPS]: (miss, i18n) => {
+    const duration = formatMissOffset(miss, i18n)
+    return miss.actual > miss.allowed ? i18n.t('inputTrainer.feedback.followUpTooLate', { duration }) : i18n.t('inputTrainer.feedback.followUpTooEarly', { duration })
+  },
+  [LENIENCY.SKIPPED_DIAGONAL]: (_miss, i18n) => i18n.t('inputTrainer.feedback.skippedDiagonal'),
+  [LENIENCY.EARLY_BUTTON]: (_miss, i18n) => i18n.t('inputTrainer.feedback.buttonBeforeLastDirection'),
+  [LENIENCY.NEGATIVE_EDGE]: (_miss, i18n) => i18n.t('inputTrainer.feedback.releaseNotCounted'),
 } satisfies Record<SequenceCheck | Leniency, MissDescriber>
 
 function getPart(entry: MatchedInput): string {
@@ -93,14 +103,13 @@ export function getEarlyPresses({ analysis }: InputQualityReport): EarlyPress[] 
   }))
 }
 
-function describeWorkedPress(report: InputQualityReport, notation: CommandNotation): string | undefined {
+function describeWorkedPress(report: InputQualityReport, { notation, i18n }: FeedbackContext): string | undefined {
   const early = getEarlyPresses(report)
   const last = early.at(-1)
   if (!last) return undefined
   const button = notation.formatPart(...last.inputs)
-  if (early.length === 1) return `The second ${button} worked. The first came ${formatFrames(last.framesEarly)} too early and was ignored.`
-  const offsets = early.map(({ framesEarly }) => framesEarly).join(', ')
-  return `The last ${button} worked. ${early.length} earlier presses were ignored: ${offsets} frames too early.`
+  if (early.length === 1) return i18n.t('inputTrainer.feedback.secondPressWorked', { button, duration: formatFrames(i18n, last.framesEarly) })
+  return i18n.t('inputTrainer.feedback.lastPressWorked', { button, count: early.length, frames: early.map(({ framesEarly }) => framesEarly).join(EARLY_PRESS_OFFSET_SEPARATOR) })
 }
 
 type DirectionSteps = NonNullable<DirectionDescription['steps']>
@@ -189,72 +198,77 @@ function getMissingInput({ stage, matched: allMatched, directionsComplete }: Fai
   return { kind: MISSING_INPUT_KIND.DIRECTION, step, progress: entered === 0 && stage === 0 ? DIRECTION_PROGRESS.START : DIRECTION_PROGRESS.CONTINUE }
 }
 
-function directionName(step: string, { notation, directionNotation }: FeedbackContext): string | undefined {
+function directionName(step: string, { notation, directionNotation, i18n }: FeedbackContext): string | undefined {
   const digit = NUMPAD_DIRECTION_BY_STEP.get(step)
   const label = directionNotation?.directions.find(({ id }) => id === digit)?.label
-  return label === undefined ? undefined : `${label.toLowerCase()} (${notation.formatPart(step)})`
+  return label === undefined ? undefined : i18n.t('inputTrainer.feedback.directionWithNotation', { label: label.toLowerCase(), notation: notation.formatPart(step) })
 }
 
 function describeMissingInput(input: MissingInput, context: FeedbackContext): string {
-  const { notation } = context
+  const { notation, i18n } = context
   switch (input.kind) {
     case MISSING_INPUT_KIND.SHORT_HOLD: {
       const direction = directionName(input.input, context) ?? notation.formatPart(input.input)
-      return `You held ${direction} for ${formatFrames(input.held)}. Hold it for at least ${formatFrames(input.required)}.`
+      return i18n.t('inputTrainer.feedback.chargeTooShort', { direction, duration: formatFrames(i18n, input.held), required: formatFrames(i18n, input.required) })
     }
     case MISSING_INPUT_KIND.DIRECTION: {
       const name = directionName(input.step, context)
-      if (input.progress === DIRECTION_PROGRESS.REPEAT) return `Tap ${name ?? notation.formatPart(input.step)} again.`
-      if (name === undefined) return `The motion was missing ${notation.formatPart(input.step)}.`
-      return `${input.progress === DIRECTION_PROGRESS.START ? 'Start with' : 'Continue with'} ${name}.`
+      if (input.progress === DIRECTION_PROGRESS.REPEAT) return i18n.t('inputTrainer.feedback.tapAgain', { direction: name ?? notation.formatPart(input.step) })
+      if (name === undefined) return i18n.t('inputTrainer.feedback.missingDirection', { direction: notation.formatPart(input.step) })
+      return input.progress === DIRECTION_PROGRESS.START ? i18n.t('inputTrainer.feedback.startWithDirection', { direction: name }) : i18n.t('inputTrainer.feedback.continueWithDirection', { direction: name })
     }
-    case MISSING_INPUT_KIND.MOTION:
-      return input.button === undefined ? `Complete the ${input.input} motion.` : `Complete the ${input.input} motion before pressing ${notation.formatPart(input.button)}.`
+    case MISSING_INPUT_KIND.MOTION: {
+      const motion = input.input
+      if (input.button === undefined) return i18n.t('inputTrainer.feedback.completeMotion', { motion })
+      return i18n.t('inputTrainer.feedback.completeMotionBeforeButton', { motion, button: notation.formatPart(input.button) })
+    }
     case MISSING_INPUT_KIND.EARLY_BUTTON: {
       const button = notation.formatPart(input.button)
       const direction = directionName(input.step, context) ?? notation.formatPart(input.step)
-      return `${button} came before ${direction}. Press it as you reach that direction.`
+      return i18n.t('inputTrainer.feedback.buttonBeforeDirection', { button, direction })
     }
     case MISSING_INPUT_KIND.BUTTON: {
       const buttons = notation.formatCommand({ stages: [{ buttons: input.events }] })
-      if (input.events.some(({ trigger }) => trigger !== BUTTON_TRIGGER_KIND.PRESS)) return `The next input is ${buttons}.`
-      if (input.events.some(({ groups }) => groups.some((group) => group.length > 1))) return `Press the required buttons together (${buttons}).`
-      if (!input.afterMotion) return `Press ${buttons} next.`
-      return input.isWrongMove ? `Press ${buttons} after the motion.` : 'No button came after the motion.'
+      if (input.events.some(({ trigger }) => trigger !== BUTTON_TRIGGER_KIND.PRESS)) return i18n.t('inputTrainer.feedback.nextInput', { buttons })
+      if (input.events.some(({ groups }) => groups.some((group) => group.length > 1))) return i18n.t('inputTrainer.feedback.pressButtonsTogether', { buttons })
+      if (!input.afterMotion) return i18n.t('inputTrainer.feedback.pressButtonsNext', { buttons })
+      return input.isWrongMove ? i18n.t('inputTrainer.feedback.pressButtonsAfterMotion', { buttons }) : i18n.t('inputTrainer.feedback.noButtonAfterMotion')
     }
   }
 }
 
-function describeMiss(miss: MissedCheck, subject: string, { notation, drill: { goal } }: FeedbackContext): string | undefined {
-  if (hasOnlyDirections(goal) && miss.check === SEQUENCE_CHECK.STAGE_GAPS) return `The taps were ${formatFrames(miss.actual)} apart. The game allows ${miss.allowed}.`
-  return MISS_DESCRIPTIONS[miss.check]?.(miss, subject, notation.formatCommand(goal))
+function describeMiss(miss: MissedCheck, subject: MissSubject, { notation, i18n, drill: { goal } }: FeedbackContext): string | undefined {
+  if (hasOnlyDirections(goal) && miss.check === SEQUENCE_CHECK.STAGE_GAPS) {
+    return i18n.t('inputTrainer.feedback.tapsApart', { duration: formatFrames(i18n, miss.actual), allowed: miss.allowed })
+  }
+  return MISS_DESCRIBERS[miss.check]?.(miss, i18n, subject, notation.formatCommand(goal))
 }
 
-const BUTTON_SUBJECT = 'The button'
-
-function describeTry(failedTry: FailedTry, subject: string, context: FeedbackContext, isWrongMove = false): string {
+function describeTry(failedTry: FailedTry, subject: MissSubject, context: FeedbackContext, isWrongMove = false): string {
   const miss = failedTry.missed?.at(-1)
   const describedMiss = miss && describeMiss(miss, subject, context)
   if (describedMiss) return describedMiss
   const missing = getMissingInput(failedTry, context, isWrongMove)
-  return missing ? describeMissingInput(missing, context) : 'The required input was not completed.'
+  return missing ? describeMissingInput(missing, context) : context.i18n.t('inputTrainer.feedback.inputNotCompleted')
 }
 
 function describeTries({ earlierTries = [] }: TargetAnalysis, latest: string, context: FeedbackContext, completed = false): string[] {
+  const { i18n } = context
   if (earlierTries.length === 0) return [latest]
+  const number = earlierTries.length + FIRST_TRY_NUMBER
   return [
-    ...earlierTries.map((failedTry, index) => `Try ${index + 1}: ${describeTry(failedTry, BUTTON_SUBJECT, context)}`),
-    `Try ${earlierTries.length + 1}${completed ? ' worked' : ''}: ${latest}`,
+    ...earlierTries.map((failedTry, index) => i18n.t('inputTrainer.feedback.failedTry', { number: index + FIRST_TRY_NUMBER, text: describeTry(failedTry, MISS_SUBJECT.BUTTON, context) })),
+    completed ? i18n.t('inputTrainer.feedback.successfulTry', { number, text: latest }) : i18n.t('inputTrainer.feedback.failedTry', { number, text: latest }),
   ]
 }
 
-function describeUnseenInput(unseen: UnseenInput, notation: CommandNotation): string {
-  const part = notation.formatPart(unseen.input)
-  const duration = formatMilliseconds(unseen.durationMs)
-  if (unseen.inputKind === INPUT_EDGE_KIND.CONTROL) return `You held ${part} for only ${duration}, so the game missed it.`
+function describeUnseenInput(unseen: UnseenInput, { notation, i18n }: FeedbackContext): string {
+  const input = notation.formatPart(unseen.input)
+  const duration = formatMilliseconds(i18n, unseen.durationMs)
+  if (unseen.inputKind === INPUT_EDGE_KIND.CONTROL) return i18n.t('inputTrainer.feedback.holdMissed', { input, duration })
   return unseen.change === BUTTON_EDGE.PRESS
-    ? `You pressed ${part} for only ${duration}, so the game missed it.`
-    : `You let go of ${part} for only ${duration}, so the game saw one long press.`
+    ? i18n.t('inputTrainer.feedback.pressMissed', { input, duration })
+    : i18n.t('inputTrainer.feedback.releaseMissed', { input, duration })
 }
 
 function getMissedTap({ unseenInputs, analysis }: InputQualityReport): UnseenInput | undefined {
@@ -263,78 +277,94 @@ function getMissedTap({ unseenInputs, analysis }: InputQualityReport): UnseenInp
   return hasLaterButton ? undefined : tap
 }
 
-function describeFailure(report: InputQualityReport | undefined, subject: string, context: FeedbackContext, isWrongMove = false): string[] {
+function describeEarlyPress({ inputs, framesEarly }: EarlyPress, { notation, i18n }: FeedbackContext): string {
+  return i18n.t('inputTrainer.feedback.buttonTooEarly', { button: notation.formatPart(...inputs), duration: formatFrames(i18n, framesEarly) })
+}
+
+function describeFailure(report: InputQualityReport | undefined, subject: MissSubject, context: FeedbackContext, isWrongMove = false): string[] {
   if (!report) return []
-  const { notation } = context
-  const unseen = report.unseenInputs.map((input) => describeUnseenInput(input, notation))
+  const unseen = report.unseenInputs.map((input) => describeUnseenInput(input, context))
   const { analysis } = report
   const { earlierTries = [] } = analysis
   const early = analysis.missed ? undefined : getEarlyPresses(report).at(-1)
-  const earlyText = early && `${notation.formatPart(...early.inputs)} came ${formatFrames(early.framesEarly)} too early.`
-  const cause = earlyText ?? describeTry(analysis, earlierTries.length > 0 ? BUTTON_SUBJECT : subject, context, isWrongMove)
+  const earlyText = early && describeEarlyPress(early, context)
+  const cause = earlyText ?? describeTry(analysis, earlierTries.length > 0 ? MISS_SUBJECT.BUTTON : subject, context, isWrongMove)
   return [...describeTries(analysis, cause, context), ...unseen]
 }
 
-function describeDuration({ frames, report }: DrillResult): string {
-  return formatDuration(report?.durationFrames ?? frames, report?.durationMs)
+function describeDuration({ frames, report }: DrillResult, { i18n }: FeedbackContext): string {
+  return formatDuration(i18n, report?.durationFrames ?? frames, report?.durationMs)
 }
 
-function describeUsedInput(usedInputId: string, { notation, drill: { buttons, chosenInputs, chosenButtons } }: FeedbackContext): string {
+function describeUsedInput(usedInputId: string, { notation, i18n, drill: { buttons, chosenInputs, chosenButtons } }: FeedbackContext): string {
   const isButton = buttons.includes(usedInputId)
   const used = isButton ? notation.formatPart(usedInputId) : notation.formatInput(usedInputId)
-  const counted = isButton ? formatChosenButtons(chosenButtons, notation) : formatChosenInputs(chosenInputs, notation)
-  return `The move came out with ${used}. This drill counts only ${counted}.`
+  const counted = isButton ? formatChosenButtons(chosenButtons, notation, i18n) : formatChosenInputs(chosenInputs, notation, i18n)
+  return i18n.t('inputTrainer.feedback.wrongInput', { used, counted })
 }
 
 type ReasonDescriber = (result: DrillResult, context: FeedbackContext) => Pick<DrillFeedback, 'title' | 'details'>
 
 const FAILURE_DESCRIPTIONS: Readonly<Record<Exclude<DrillResult['reason'], typeof ATTEMPT_END_REASON.SUCCESS>, ReasonDescriber>> = {
   [ATTEMPT_END_REASON.WRONG_MOVE]: ({ command, report }, context) => {
-    const move = command && context.drill.moves.get(command.commandId)
-    const name = move ? context.notation.formatCommand(move) : 'another move'
+    const { notation, drill, i18n } = context
+    const move = command && drill.moves.get(command.commandId)
+    const name = move && notation.formatCommand(move)
+    const goal = notation.formatCommand(drill.goal)
+    const priority = name === undefined
+      ? i18n.t('inputTrainer.feedback.otherMoveHasPriority', { goal })
+      : i18n.t('inputTrainer.feedback.namedMoveHasPriority', { goal, move: name })
     const details = report?.analysis.completed
-      ? describeTries(report.analysis, `Your input also contained ${context.notation.formatCommand(context.drill.goal)}, but ${name} has priority.`, context)
-      : describeFailure(report, 'It', context, true)
-    return { title: `You got ${name}`, details }
+      ? describeTries(report.analysis, priority, context)
+      : describeFailure(report, MISS_SUBJECT.MOVE, context, true)
+    return { title: name === undefined ? i18n.t('inputTrainer.feedback.gotOtherMove') : i18n.t('inputTrainer.feedback.gotNamedMove', { move: name }), details }
   },
   [ATTEMPT_END_REASON.INPUT_NOT_COMPLETED]: ({ report, usedInputId }, context) => {
     const details = usedInputId === undefined
-      ? describeFailure(report, BUTTON_SUBJECT, context)
+      ? describeFailure(report, MISS_SUBJECT.BUTTON, context)
       : [describeUsedInput(usedInputId, context)]
-    return { title: 'Not the required input', details }
+    return { title: context.i18n.t('inputTrainer.feedback.notRequiredInput'), details }
   },
   [ATTEMPT_END_REASON.NOT_FIRST_TRY]: (result, context) => ({
-    title: 'Not on the first try', details: result.report ? describeTries(result.report.analysis, describeDuration(result), context, true) : [],
+    title: context.i18n.t('inputTrainer.feedback.notFirstTry'), details: result.report ? describeTries(result.report.analysis, describeDuration(result, context), context, true) : [],
   }),
-  [ATTEMPT_END_REASON.GRADE_TOO_LOW]: ({ report }) => ({
-    title: 'Not clean enough', details: report?.grade ? [`The move came out with the grade “${GRADE_LABELS[report.grade]}”.`] : [],
+  [ATTEMPT_END_REASON.GRADE_TOO_LOW]: ({ report }, { i18n }) => ({
+    title: i18n.t('inputTrainer.feedback.notCleanEnough'), details: report?.grade ? [i18n.t('inputTrainer.feedback.gradeTooLow', { grade: i18n.t(GRADE_LABELS[report.grade]) })] : [],
   }),
-  [ATTEMPT_END_REASON.EARLY_INPUT]: ({ report }, context) => ({ title: 'Too early', details: describeFailure(report, BUTTON_SUBJECT, context) }),
-  [ATTEMPT_END_REASON.INCOMPLETE]: ({ report }, context) => ({ title: 'Time ran out', details: describeFailure(report, BUTTON_SUBJECT, context) }),
-  [ATTEMPT_END_REASON.NO_INPUT]: () => ({ title: 'No input', details: [] }),
+  [ATTEMPT_END_REASON.EARLY_INPUT]: ({ report }, context) => ({
+    title: context.i18n.t(EARLY_INPUT_TITLE), details: describeFailure(report, MISS_SUBJECT.BUTTON, context),
+  }),
+  [ATTEMPT_END_REASON.INCOMPLETE]: ({ report }, context) => ({
+    title: context.i18n.t('inputTrainer.feedback.timeRanOut'), details: describeFailure(report, MISS_SUBJECT.BUTTON, context),
+  }),
+  [ATTEMPT_END_REASON.NO_INPUT]: (_result, { i18n }) => ({ title: i18n.t('inputTrainer.feedback.noInput'), details: [] }),
 }
 
-function describeCancelledMove({ analysis }: InputQualityReport, { drill: { cancelledMoveName } }: FeedbackContext): string | undefined {
+function describeCancelledMove({ analysis }: InputQualityReport, { i18n, drill: { cancelledMoveName } }: FeedbackContext): string | undefined {
   const move = analysis.stageTimings.at(-1)?.cancelledMove
   if (!move || cancelledMoveName === undefined) return undefined
   const { frames, minFrames } = move
-  return `${cancelledMoveName} lasted ${formatFrames(frames)}. ${frames === minFrames ? 'That is the shortest possible.' : `The shortest possible is ${minFrames}.`}`
+  const duration = formatFrames(i18n, frames)
+  return frames === minFrames
+    ? i18n.t('inputTrainer.feedback.shortestLength', { move: cancelledMoveName, duration })
+    : i18n.t('inputTrainer.feedback.lengthAboveShortest', { move: cancelledMoveName, duration, minFrames })
 }
 
 export function getAttemptFeedback(result: DrillResult, context: FeedbackContext): DrillFeedback {
+  const { i18n } = context
   if (result.reason !== ATTEMPT_END_REASON.SUCCESS) {
     const { title, details } = FAILURE_DESCRIPTIONS[result.reason](result, context)
-    const early = result.beganBeforeGo ? [`You started before “${DRILL_GO_LABEL}”, and only what comes after it counts.`] : []
-    const fallback = result.reason === ATTEMPT_END_REASON.NO_INPUT ? [] : [`The drill needed ${context.notation.formatCommand(context.drill.goal)}.`]
+    const early = result.beganBeforeGo ? [i18n.t('inputTrainer.feedback.startedBeforeGo')] : []
+    const fallback = result.reason === ATTEMPT_END_REASON.NO_INPUT ? [] : [i18n.t('inputTrainer.feedback.neededGoal', { goal: context.notation.formatCommand(context.drill.goal) })]
     return { tone: FEEDBACK_TONE.FAILURE, title, details: [...early, ...(details.length > 0 ? details : fallback)] }
   }
   const { report } = result
-  const warning = report && describeWorkedPress(report, context.notation)
+  const warning = report && describeWorkedPress(report, context)
   const cancelledMove = report && describeCancelledMove(report, context)
-  const duration = describeDuration(result)
+  const duration = describeDuration(result, context)
   return {
     tone: warning === undefined ? FEEDBACK_TONE.SUCCESS : FEEDBACK_TONE.WARNING,
-    title: report?.grade ? GRADE_LABELS[report.grade] : 'Success',
+    title: report?.grade ? i18n.t(GRADE_LABELS[report.grade]) : i18n.t('inputTrainer.feedback.success'),
     details: [
       ...(warning === undefined ? [] : [warning]),
       ...(cancelledMove === undefined ? [] : [cancelledMove]),
@@ -345,14 +375,15 @@ export function getAttemptFeedback(result: DrillResult, context: FeedbackContext
 
 export function getLiveFeedback(report: InputQualityReport | undefined, context: FeedbackContext): DrillFeedback | undefined {
   if (!report || report.completed) return undefined
+  const { i18n } = context
   const early = getEarlyPresses(report).at(-1)
   if (early) {
-    const text = `${context.notation.formatPart(...early.inputs)} came ${formatFrames(early.framesEarly)} too early. Press it again.`
-    return { tone: FEEDBACK_TONE.WARNING, title: 'Too early', details: [text] }
+    const text = describeEarlyPress(early, context)
+    return { tone: FEEDBACK_TONE.WARNING, title: i18n.t(EARLY_INPUT_TITLE), details: [`${text} ${i18n.t(PRESS_AGAIN_HINT)}`] }
   }
   const missedTap = getMissedTap(report)
-  if (missedTap) return { tone: FEEDBACK_TONE.WARNING, title: 'Too short', details: [`${describeUnseenInput(missedTap, context.notation)} Press it again.`] }
+  if (missedTap) return { tone: FEEDBACK_TONE.WARNING, title: i18n.t('inputTrainer.feedback.tooShort'), details: [`${describeUnseenInput(missedTap, context)} ${i18n.t(PRESS_AGAIN_HINT)}`] }
   const miss = hasOnlyDirections(context.drill.goal) ? report.analysis.missed?.at(-1) : undefined
-  const missText = miss && describeMiss(miss, 'It', context)
-  return missText === undefined ? undefined : { tone: FEEDBACK_TONE.WARNING, title: 'Try again', details: [missText] }
+  const missText = miss && describeMiss(miss, MISS_SUBJECT.MOVE, context)
+  return missText === undefined ? undefined : { tone: FEEDBACK_TONE.WARNING, title: i18n.t('inputTrainer.feedback.tryAgain'), details: [missText] }
 }

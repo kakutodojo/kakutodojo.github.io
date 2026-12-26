@@ -1,4 +1,3 @@
-import { parse } from 'yaml'
 import { describe, expect, it } from 'vitest'
 import { parseEddieinput } from '@/lib/eddieinput'
 import { getDefaultEddienputConfig } from '@/lib/eddieinput-config-generation.js'
@@ -8,9 +7,9 @@ import { getConfigMacros } from './game-config-macros'
 import { getAvailableInputActions } from './input-actions'
 import { generatePlayback } from './playback-generation'
 import type { EddienputConfiguration, Game, InputScheme } from './types'
+import { getGame } from '@tests/games'
 
-const SF6_GAME_PATH = '../../../data/games/sf6/game.yaml'
-const SF6_GAME = parse(getRawFile(import.meta.glob('../../../data/games/sf6/game.yaml', { eager: true, import: 'default', query: '?raw' }) as Record<string, string>, SF6_GAME_PATH)) as Game
+const SF6_GAME = getGame('sf6')
 const GENERATED_MODERN_CONFIG = JSON.parse(getRawFile(import.meta.glob('../../../public/configs/dojo-sf6-modern.json', { eager: true, import: 'default', query: '?raw' }) as Record<string, string>, '../../../public/configs/dojo-sf6-modern.json')) as EddienputConfiguration
 const MODERN_SCHEME = getScheme(SF6_GAME, 'modern')
 const MODERN_CONFIG_SOURCE = SF6_GAME.configs?.[MODERN_SCHEME.id]

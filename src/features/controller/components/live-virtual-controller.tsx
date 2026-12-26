@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react'
 import { memo, useState, type CSSProperties } from 'react'
 import { AXIS_NEUTRAL } from '@/engine'
 import { resolveRaw2DDirection } from '@/engine/implementations/2d/directional-controls'
@@ -12,7 +13,6 @@ type StickPosition = typeof DIRECTION_STEP_VECTOR[keyof typeof DIRECTION_STEP_VE
 type DirectionTrail = { id: number; from: StickPosition; to: StickPosition }
 type TrailState = { last: StickPosition; nextId: number; trails: readonly DirectionTrail[] }
 
-const LIVE_CONTROLLER_TITLE = 'Live controller'
 const HELD_CLASS_SUFFIX = ' is-held'
 const PAD_CENTER = 2
 const GATE_RADIUS = 50
@@ -94,13 +94,14 @@ type LiveVirtualControllerProps = {
 }
 
 export const LiveVirtualController = memo(function LiveVirtualController({ gameId, scheme, facing, input, directionStyle, showHeading }: LiveVirtualControllerProps) {
+  const { i18n } = useLingui()
   const direction = resolveRaw2DDirection(input.controls, DEFAULT_2D_DIRECTIONAL_INPUT, facing)
   const position: StickPosition = { x: direction[DIRECTION_AXIS.HORIZONTAL] ?? AXIS_NEUTRAL, y: direction[DIRECTION_AXIS.VERTICAL] ?? AXIS_NEUTRAL }
   const display = getDirectionDisplay(direction, facing, scheme.directionNotation)
   const styleId = scheme.styleId ?? scheme.id
 
-  return <section className={`live-controller ${getActionControllerStyleClass(gameId, styleId)}`} aria-label={LIVE_CONTROLLER_TITLE}>
-    {showHeading && <h2>{LIVE_CONTROLLER_TITLE}</h2>}
+  return <section className={`live-controller ${getActionControllerStyleClass(gameId, styleId)}`} aria-label={i18n.t('controller.live.title')}>
+    {showHeading && <h2><Trans id="controller.live.title" /></h2>}
     <div className="live-directions" role="img" aria-label={display.label}>
       {directionStyle === DIRECTION_DISPLAY_STYLE.PAD
         ? <DirectionPad position={position} symbols={STICK_POSITIONS.map((candidate) => getDirectionDisplay(toDirection(candidate), facing, scheme.directionNotation).symbol)} />

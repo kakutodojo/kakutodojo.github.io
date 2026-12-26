@@ -1,3 +1,5 @@
+import type { I18n, MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 import { INPUT_EDGE_KIND, type InputEdge } from '@/engine'
 import { getAvailable2DDirectionalControls } from '@/engine/implementations/2d/directional-controls'
 import { DEFAULT_2D_DIRECTIONAL_INPUT } from '@/engine/implementations/2d/directions'
@@ -8,21 +10,25 @@ import type { InputScheme } from '@/features/training/types'
 
 export type BoundInput = Pick<InputEdge, 'input' | 'inputKind'>
 
+export const START_CONTROL_ID = 'start'
+
 export type ControllerControl = {
   id: string
-  label: string
+  label?: string
   inputs: readonly BoundInput[]
 }
 
-const DIRECTION_CONTROL_LABELS: Readonly<Record<string, string>> = {
-  [STICK_CONTROL.LEFT]: 'Left',
-  [STICK_CONTROL.RIGHT]: 'Right',
-  [STICK_CONTROL.UP]: 'Up',
-  [STICK_CONTROL.DOWN]: 'Down',
+const CONTROL_LABELS: Readonly<Record<string, MessageDescriptor | undefined>> = {
+  [STICK_CONTROL.LEFT]: msg({ id: 'controller.control.left' }),
+  [STICK_CONTROL.RIGHT]: msg({ id: 'controller.control.right' }),
+  [STICK_CONTROL.UP]: msg({ id: 'controller.control.up' }),
+  [STICK_CONTROL.DOWN]: msg({ id: 'controller.control.down' }),
+  [START_CONTROL_ID]: msg({ id: 'controller.control.startDrill' }),
 }
 
-export function getInputLabel(input: string): string {
-  return DIRECTION_CONTROL_LABELS[input] ?? input
+export function getInputLabel(input: string, i18n: I18n): string {
+  const label = CONTROL_LABELS[input]
+  return label ? i18n.t(label) : input
 }
 
 function expandAction(action: InputScheme['bindableActions'][number], scheme: InputScheme): string[] {
@@ -31,7 +37,6 @@ function expandAction(action: InputScheme['bindableActions'][number], scheme: In
   const candidates = typeof action === 'string' ? [] : [
     action.labelActions ?? [],
     getEddienputActionNotation(scheme, id).split(SIMULTANEOUS_INPUT_SEPARATOR),
-    action.label.split(SIMULTANEOUS_INPUT_SEPARATOR),
   ]
   return candidates.find((parts) => parts.length > 0 && parts.every((part) => scheme.actions.includes(part))) ?? []
 }
@@ -39,7 +44,6 @@ function expandAction(action: InputScheme['bindableActions'][number], scheme: In
 export function getControllerControls(scheme: InputScheme): ControllerControl[] {
   const directions = getAvailable2DDirectionalControls(DEFAULT_2D_DIRECTIONAL_INPUT).map((control) => ({
     id: control,
-    label: getInputLabel(control),
     inputs: [{ input: control, inputKind: INPUT_EDGE_KIND.CONTROL }],
   }))
   const actions = scheme.bindableActions.flatMap((action) => {

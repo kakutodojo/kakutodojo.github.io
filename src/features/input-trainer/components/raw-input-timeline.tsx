@@ -1,10 +1,11 @@
+import { Trans, useLingui } from '@lingui/react'
 import type { CSSProperties } from 'react'
 import type { SignFacing } from '@/engine/implementations/2d/directions'
 import { getSourceLabel } from '@/features/controller/bindings'
 import { getDirectionDisplay } from '@/features/controller/direction-notation'
 import type { ControllerNotation, InputScheme } from '@/features/training/types'
+import { formatFrames, formatMilliseconds } from '@/i18n/format'
 import { ACTION_STYLE_SURFACE, getActionStyleClass } from '@/lib/action-style-class'
-import { formatFrames, formatMilliseconds } from '../drill-feedback'
 import type { RawInputTimeline } from '../raw-inputs'
 
 type RawInputTimelineViewProps = {
@@ -20,7 +21,6 @@ type RawInputTimelineViewProps = {
   onInputDelayChange: (addsInputDelay: boolean) => void
 }
 
-const RAW_INPUTS_TITLE = 'Keys and buttons'
 const RULER_STEP_FRAMES = 5
 
 function scrollToEnd(element: HTMLDivElement | null) {
@@ -33,18 +33,29 @@ function getSpanStyle({ start, length }: { start: number; length: number }): CSS
 
 export function RawInputTimelineView({ gameId, scheme, facing, timeline, attemptStartMs, controllerNotation, timing, inputDelayFrames, addsInputDelay, onInputDelayChange }: RawInputTimelineViewProps) {
   const { frameCount, reads, sources, hasPolledSource } = timeline
+  const { i18n } = useLingui()
   if (sources.length === 0) return null
   const hasCarriedBars = sources.some(({ bars }) => bars.some(({ isCarriedOver }) => isCarriedOver))
-  return <section className="raw-inputs" aria-label={RAW_INPUTS_TITLE}>
-    <h3>{RAW_INPUTS_TITLE}</h3>
+  const delay = formatFrames(i18n, inputDelayFrames)
+  const delayNote = addsInputDelay
+    ? i18n.t('inputTrainer.timeline.delayedBarHelp', { delay })
+    : i18n.t('inputTrainer.timeline.barHelp', { delay })
+  const notes = [
+    i18n.t('inputTrainer.timeline.columnHelp'),
+    ...(inputDelayFrames > 0 ? [delayNote] : []),
+    ...(hasCarriedBars ? [i18n.t('inputTrainer.timeline.fadedBarHelp')] : []),
+    ...(hasPolledSource ? [i18n.t('inputTrainer.timeline.gamepadPrecisionHelp')] : []),
+  ]
+  return <section className="raw-inputs" aria-label={i18n.t('inputTrainer.timeline.title')}>
+    <h3><Trans id="inputTrainer.timeline.title" /></h3>
     {inputDelayFrames > 0 && <label className="checkbox-setting">
       <input type="checkbox" checked={addsInputDelay} onChange={(event) => onInputDelayChange(event.target.checked)} />
-      Add the input delay ({formatFrames(inputDelayFrames)})
+      {i18n.t('inputTrainer.timeline.addInputDelay', { delay })}
     </label>}
-    <div key={attemptStartMs} ref={scrollToEnd} className="raw-inputs-scroll" role="region" aria-label="Scrollable frame timeline" tabIndex={0}>
+    <div key={attemptStartMs} ref={scrollToEnd} className="raw-inputs-scroll" role="region" aria-label={i18n.t('inputTrainer.timeline.scrollArea')} tabIndex={0}>
       <dl style={{ '--columns': frameCount } as CSSProperties}>
         <div>
-          <dt>Game</dt>
+          <dt><Trans id="inputTrainer.timeline.gameRow" /></dt>
           <dd>
             {Array.from({ length: Math.floor(frameCount / RULER_STEP_FRAMES) }, (_, index) => (index + 1) * RULER_STEP_FRAMES).map((frame) => <span key={frame} className="raw-inputs-frame" style={getSpanStyle({ start: frame - 1, length: 1 })}>{frame}</span>)}
             {reads.map(({ startTick, direction, pressed, ...span }) => {
@@ -57,10 +68,10 @@ export function RawInputTimelineView({ gameId, scheme, facing, timeline, attempt
           </dd>
         </div>
         {sources.map(({ sourceId, bars }) => <div key={sourceId}>
-          <dt>{getSourceLabel(sourceId, controllerNotation)}</dt>
+          <dt>{getSourceLabel(sourceId, controllerNotation, i18n)}</dt>
           <dd>
             {bars.map(({ durationMs, isCarriedOver, ...span }, index) => {
-              const duration = durationMs === undefined || isCarriedOver ? undefined : formatMilliseconds(durationMs)
+              const duration = durationMs === undefined || isCarriedOver ? undefined : formatMilliseconds(i18n, durationMs)
               return <span key={index} className="raw-inputs-bar" data-carried={isCarriedOver} style={getSpanStyle(span)} title={duration}>
                 {duration && <span className="raw-inputs-duration">{duration}</span>}
               </span>
@@ -69,9 +80,7 @@ export function RawInputTimelineView({ gameId, scheme, facing, timeline, attempt
         </div>)}
       </dl>
     </div>
-    {timing.length > 0 && <ul aria-label="Timing between inputs">{timing.map((text, index) => <li key={index}>{text}</li>)}</ul>}
-    <p>One column is one frame. {inputDelayFrames > 0 && (addsInputDelay
-      ? `Each bar is moved ${formatFrames(inputDelayFrames)} later, to where the game read it. `
-      : `Each bar starts when you pressed. The game reads it ${formatFrames(inputDelayFrames)} later. `)}{hasCarriedBars && 'A faded bar began before this attempt. '}{hasPolledSource && 'Browsers report a pad once per screen refresh, so its times are less exact than those of a keyboard.'}</p>
+    {timing.length > 0 && <ul aria-label={i18n.t('inputTrainer.timingStats.title')}>{timing.map((text, index) => <li key={index}>{text}</li>)}</ul>}
+    <p>{notes.join(' ')}</p>
   </section>
 }

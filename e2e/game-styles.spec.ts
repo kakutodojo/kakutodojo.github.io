@@ -68,7 +68,7 @@ test('uses direct Marvel colors in bindings and picker options while keeping com
   const genericTextColor = 'rgb(248, 250, 252)'
 
   await page.goto(MARVEL_TOKON_PATH)
-  const sequence = page.getByLabel('Eddieinput sequence')
+  const sequence = page.getByLabel('Eddienput sequence')
   await sequence.fill('L')
   await sequence.blur()
   const sequencePreview = page.locator('.sequence-panel').first().locator('.sequence-preview')

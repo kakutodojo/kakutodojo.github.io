@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react'
 import { GamePageLayout } from '@/features/training/components/game-page-layout'
 import { useGameRoute } from '@/features/training/components/game-route-context'
 import { GameSettingsPanel } from '@/features/training/components/game-settings-panel'
@@ -5,7 +6,8 @@ import { usePageTitle } from '@/lib/use-page-title'
 
 function GameSettingsContent() {
   const { game, state } = useGameRoute()
-  usePageTitle(`${game.shortName} settings`)
+  const { i18n } = useLingui()
+  usePageTitle(i18n.t('training.gameSettings.gameTitle', { game: game.shortName }))
 
   return <>
     {state.gameConfig && state.remappedConfig && <GameSettingsPanel

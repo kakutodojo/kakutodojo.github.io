@@ -1,4 +1,12 @@
 export const DEFAULT_IMPORTED_SEQUENCE_DESCRIPTION = 'Sequence'
+export const DEFAULT_PLAYBACK_LOOP_COUNT = 1
+export const MIN_PLAYBACK_LOOP_COUNT = 1
+export const DEFAULT_MIXUP_WEIGHT = 1
+
+export const PLAYBACK_BLOCK_KIND = {
+  sequence: 'sequence',
+  mixup: 'mixup',
+} as const
 
 export type ImportedSequence = {
   description: string
@@ -12,8 +20,8 @@ export type ImportedMixupOption = {
 }
 
 export type ImportedPlaybackBlock =
-  | { kind: 'sequence'; sequence: ImportedSequence }
-  | { kind: 'mixup'; description: string; options: ImportedMixupOption[] }
+  | { kind: typeof PLAYBACK_BLOCK_KIND.sequence; sequence: ImportedSequence }
+  | { kind: typeof PLAYBACK_BLOCK_KIND.mixup; description: string; options: ImportedMixupOption[] }
 
 export type ImportedSection = {
   loops: number

@@ -57,7 +57,7 @@ endmix`)
     vi.stubGlobal('document', { createElement: vi.fn(() => ({ click })) })
     vi.stubGlobal('URL', { createObjectURL, revokeObjectURL })
 
-    requestPlaybackDownload('test-game', 'LP')
+    requestPlaybackDownload('test-game', 'LP', 'playback')
 
     expect(document.createElement).toHaveBeenCalledWith('a')
     expect(click).toHaveBeenCalledOnce()
@@ -69,7 +69,7 @@ endmix`)
     const createObjectURL = vi.fn()
     vi.stubGlobal('URL', { createObjectURL })
 
-    requestPlaybackDownload('test-game', 'LP')
+    requestPlaybackDownload('test-game', 'LP', 'playback')
 
     expect(createObjectURL).not.toHaveBeenCalled()
   })
@@ -81,7 +81,7 @@ endmix`)
     vi.stubGlobal('document', { createElement: vi.fn(() => link) })
     vi.stubGlobal('URL', { createObjectURL: vi.fn(() => 'blob:playback'), revokeObjectURL: vi.fn() })
 
-    requestPlaybackDownload('test-game', 'LP')
+    requestPlaybackDownload('test-game', 'LP', 'playback')
 
     expect(link.download).toBe('dojo-training.txt')
     expect(click).toHaveBeenCalledOnce()

@@ -1,4 +1,5 @@
 import { getInputChangeSource, INPUT_CHANGE_KIND, parseInputChange, SIMULTANEOUS_INPUT_SEPARATOR, type InputChange } from './eddieinput-grammar'
+import { TranslatedError } from './translated-error'
 
 const STEP_SEPARATOR = /\s+/
 
@@ -28,7 +29,7 @@ export function expandMacroStepEntries(source: string, macros: Record<string, st
     const exactMacro = macroDefinitions.get(step)
     if (exactMacro !== undefined) {
       const macroName = step
-      if (stack.includes(macroName)) throw new Error(`Macro “${step}” references itself.`)
+      if (stack.includes(macroName)) throw new TranslatedError((i18n) => i18n.t('eddieinput.error.recursiveMacro', { macro: step }))
       const isNeutralMacro = isNeutralChange(parseInputChange(macroName))
       return exactMacro.trim().split(STEP_SEPARATOR).filter(Boolean)
         .flatMap((macroStep) => expandStep(macroStep, [...stack, macroName]))
@@ -46,18 +47,18 @@ export function expandMacroStepEntries(source: string, macros: Record<string, st
 
       if (macro === undefined) {
         if (change.kind !== INPUT_CHANGE_KIND.tap && baseMacro !== undefined) {
-          throw new Error(`Macro “${change.value}” cannot be held or released unless ${inputSource} is defined.`)
+          throw new TranslatedError((i18n) => i18n.t('eddieinput.error.macroNotHoldable', { macro: change.value, definition: inputSource }))
         }
 
         return [inputSource]
       }
 
-      if (stack.includes(inputSource)) throw new Error(`Macro “${inputSource}” references itself.`)
+      if (stack.includes(inputSource)) throw new TranslatedError((i18n) => i18n.t('eddieinput.error.recursiveMacro', { macro: inputSource }))
       const macroSteps = expandStep(macro, [...stack, inputSource])
-      if (macroSteps.length !== 1) throw new Error(`Macro “${change.value}” cannot be used with simultaneous inputs.`)
+      if (macroSteps.length !== 1) throw new TranslatedError((i18n) => i18n.t('eddieinput.error.macroNotSimultaneous', { macro: change.value }))
 
       const [macroStep] = macroSteps
-      if (!macroStep) throw new Error(`Macro “${change.value}” has no input steps.`)
+      if (!macroStep) throw new TranslatedError((i18n) => i18n.t('eddieinput.error.emptyMacro', { macro: change.value }))
       if (macroStep.neutral) neutral = true
       return macroStep.step.split(SIMULTANEOUS_INPUT_SEPARATOR)
     })

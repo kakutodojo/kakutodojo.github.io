@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { DEFAULT_I18N } from '@/i18n/messages'
 import type { MixupOption, InputSection, SequenceBlock, MixupBlock } from './types'
 import { toSchemeId, type InputScheme } from './types'
 import { getInputGraphItems, getInputGraphPath, getInputGraphSchema, getSequenceGraphItems, type InputGraphItem } from './input-graph'
@@ -79,7 +80,7 @@ describe('input graph items', () => {
   })
 
   it('merges waits across block boundaries', () => {
-    const items = getInputGraphPath([section([sequence('6+HP W2', 1, 1), sequence('W3 2+LP', 1, 2)])], {}, SCHEME, {})
+    const items = getInputGraphPath([section([sequence('6+HP W2', 1, 1), sequence('W3 2+LP', 1, 2)])], {}, SCHEME, {}, DEFAULT_I18N)
 
     expect(getKinds(items)).toEqual(['marker', 'node', 'wait', 'node'])
     expect(items.filter((item) => item.kind === 'wait').map((item) => item.frames)).toEqual([5])
@@ -88,7 +89,7 @@ describe('input graph items', () => {
   it('keeps a mixup option boundary waits in its complete sequence', () => {
     const items = getInputGraphPath([section([mixup([option(1, 50, '6+HP'), option(2, 25, 'W2 6+HP W3')])])], {
       '1:1:0': 2,
-    }, SCHEME, {})
+    }, SCHEME, {}, DEFAULT_I18N)
 
     expect(getKinds(items)).toEqual(['marker', 'mixup'])
     const span = items.find((item) => item.kind === 'mixup')
@@ -97,7 +98,7 @@ describe('input graph items', () => {
   })
 
   it('unrolls loops with a marker per section iteration', () => {
-    const items = getInputGraphPath([section([sequence('6+HP')], 2)], {}, SCHEME, {})
+    const items = getInputGraphPath([section([sequence('6+HP')], 2)], {}, SCHEME, {}, DEFAULT_I18N)
 
     expect(getKinds(items)).toEqual(['marker', 'node', 'link', 'marker', 'node'])
     expect(items.flatMap((item) => item.kind === 'marker' ? [item.label] : [])).toEqual([
@@ -111,20 +112,20 @@ describe('input graph items', () => {
       section([sequence('LP')]),
       { ...section([mixup([option(1, 1, 'MP')])]), id: 2 },
       { ...section([sequence('HP')]), id: 3 },
-    ], {}, SCHEME, {})
+    ], {}, SCHEME, {}, DEFAULT_I18N)
 
     expect(getKinds(items)).toEqual(['marker', 'node', 'link', 'marker', 'mixup', 'link', 'marker', 'node'])
   })
 
   it('uses an existing trailing wait to connect the next section iteration', () => {
-    const items = getInputGraphPath([section([sequence('LP W3')], 2)], {}, SCHEME, {})
+    const items = getInputGraphPath([section([sequence('LP W3')], 2)], {}, SCHEME, {}, DEFAULT_I18N)
 
     expect(getKinds(items)).toEqual(['marker', 'node', 'wait', 'marker', 'node', 'wait', 'end'])
     expect(items.filter((item) => item.kind === 'wait').map((item) => item.frames)).toEqual([3, 3])
   })
 
   it('carries holds across a block boundary', () => {
-    const items = getInputGraphPath([section([sequence('[1]', 1, 1), sequence('W2 ]1[ 6+HP', 1, 2)])], {}, SCHEME, {})
+    const items = getInputGraphPath([section([sequence('[1]', 1, 1), sequence('W2 ]1[ 6+HP', 1, 2)])], {}, SCHEME, {}, DEFAULT_I18N)
 
     expect(getKinds(items)).toEqual(['marker', 'node', 'wait', 'node'])
     expect(getNodeTokens(items)).toEqual([
@@ -163,7 +164,7 @@ describe('input graph schema', () => {
     const schema = getInputGraphSchema([
       { id: 3, description: 'Approach', loopCount: 1, blocks: [sequence('6+HP W2')] },
       { id: 4, description: 'Pressure', loopCount: 3, blocks: [mixup([option(1, 1, '2+LP')])] },
-    ], {}, SCHEME, {})
+    ], {}, SCHEME, {}, DEFAULT_I18N)
 
     expect(schema.sections.map((item) => [item.number, item.description, item.loops])).toEqual([
       [1, 'Approach', 1],
@@ -174,7 +175,7 @@ describe('input graph schema', () => {
   })
 
   it('draws a loop box for a repeated sequence block', () => {
-    const schema = getInputGraphSchema([section([sequence('6+HP W2', 3)])], {}, SCHEME, {})
+    const schema = getInputGraphSchema([section([sequence('6+HP W2', 3)])], {}, SCHEME, {}, DEFAULT_I18N)
     const groups = schema.sections[0]?.groups ?? []
 
     expect(getSchemaChainKinds(groups)).toEqual(['loop'])
@@ -184,7 +185,7 @@ describe('input graph schema', () => {
   })
 
   it('keeps waits at block boundaries separate and strips path anchors', () => {
-    const schema = getInputGraphSchema([section([sequence('W1 6+HP W2', 1, 1), sequence('W3 2+LP W4', 1, 2)])], {}, SCHEME, {})
+    const schema = getInputGraphSchema([section([sequence('W1 6+HP W2', 1, 1), sequence('W3 2+LP W4', 1, 2)])], {}, SCHEME, {}, DEFAULT_I18N)
     const group = schema.sections[0]?.groups[0]
     const items = group?.kind === 'sequence' ? group.items : []
 
@@ -193,7 +194,7 @@ describe('input graph schema', () => {
   })
 
   it('links adjacent blocks when there is no wait between them', () => {
-    const schema = getInputGraphSchema([section([sequence('[1]', 1, 1), sequence(']1[+6+HP', 1, 2)])], {}, SCHEME, {})
+    const schema = getInputGraphSchema([section([sequence('[1]', 1, 1), sequence(']1[+6+HP', 1, 2)])], {}, SCHEME, {}, DEFAULT_I18N)
     const group = schema.sections[0]?.groups[0]
     const items = group?.kind === 'sequence' ? group.items : []
 
@@ -209,7 +210,7 @@ describe('input graph schema', () => {
       option(1, 50, '2+LP'),
       option(2, 30, '4+MK'),
       option(3, 20, '6+HK', 3),
-    ])])], { '1:1:0': 2 }, SCHEME, {})
+    ])])], { '1:1:0': 2 }, SCHEME, {}, DEFAULT_I18N)
     const block = schema.sections[0]?.blocks[0]
 
     expect(block?.kind).toBe('mixup')
@@ -228,7 +229,7 @@ describe('input graph schema', () => {
       description: '',
       loopCount: 2,
       blocks: [mixup([option(1, 1, '2+LP'), option(2, 1, '4+MK')])],
-    }], { '1:1:0': 1, '1:1:1': 2 }, SCHEME, {})
+    }], { '1:1:0': 1, '1:1:1': 2 }, SCHEME, {}, DEFAULT_I18N)
     const block = schema.sections[0]?.blocks[0]
 
     expect(block?.kind === 'mixup' ? block.options.map((item) => item.selectedIterations) : undefined).toEqual([1, 1])
@@ -238,7 +239,7 @@ describe('input graph schema', () => {
     const schema = getInputGraphSchema([section([
       mixup([option(1, 1, '2+LP'), option(2, 1, '4+MK')], 1),
       mixup([option(1, 1, '6+HP', 3), option(2, 1, '6+HK')], 2),
-    ], 2)], {}, SCHEME, {})
+    ], 2)], {}, SCHEME, {}, DEFAULT_I18N)
     const blocks = schema.sections[0]?.blocks ?? []
 
     expect(blocks.map((block) => block.kind === 'mixup' ? block.options.map((item) => [item.selectedIterations, item.loops]) : [])).toEqual([
@@ -250,7 +251,7 @@ describe('input graph schema', () => {
   it('uses the same default and stale-selection fallback as the selected path', () => {
     const schema = getInputGraphSchema([section([mixup([
       option(1, 1, '2+LP'), option(2, 1, '4+MK'),
-    ])], 3)], { '1:1:0': 2, '1:1:1': 999, '1:1:3': 2 }, SCHEME, {})
+    ])], 3)], { '1:1:0': 2, '1:1:1': 999, '1:1:3': 2 }, SCHEME, {}, DEFAULT_I18N)
     const block = schema.sections[0]?.blocks[0]
 
     expect(block?.kind === 'mixup' ? block.options.map((item) => item.selectedIterations) : undefined).toEqual([2, 1])
@@ -260,7 +261,7 @@ describe('input graph schema', () => {
     const schema = getInputGraphSchema([section([
       mixup([option(1, 1, '[1]'), option(2, 1, '[2]')]),
       sequence('W2 ]1[+6+HP', 1, 2),
-    ])], { '1:1:0': 1 }, SCHEME, {})
+    ])], { '1:1:0': 1 }, SCHEME, {}, DEFAULT_I18N)
     const groups = schema.sections[0]?.groups ?? []
     const mixupItem = groups.find((item) => item.kind === 'mixup')
     const sequenceGroup = groups.find((item) => item.kind === 'sequence')

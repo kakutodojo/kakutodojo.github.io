@@ -1,11 +1,13 @@
+import type { I18n } from '@lingui/core'
+import { Trans, useLingui } from '@lingui/react'
 import { CONTROLLER_BUTTONS, CONTROLLER_NOTATION_BUTTON_FIELDS, START_CONTROLLER_BUTTON_ID } from '../constants'
-import { getBoundButtonId, getResetShortcutIssue, RESET_SHORTCUT_ISSUE, type ResetShortcutIssue } from '../game-bindings'
+import { getBoundButtonId, getResetShortcutIssue } from '../game-bindings'
 import type { BindingAction, ControllerNotation, InputScheme, ResetShortcutSelection } from '../types'
 
-const RESET_SHORTCUT_ISSUE_MESSAGES = {
-  [RESET_SHORTCUT_ISSUE.sameAsModifier]: (modifierLabel: string) => `Reset button must be different from ${modifierLabel}.`,
-  [RESET_SHORTCUT_ISSUE.boundWithoutModifier]: (modifierLabel: string) => `Without ${modifierLabel}, the reset button must not be bound to another action.`,
-} as const satisfies Record<ResetShortcutIssue, (modifierLabel: string) => string>
+const RESET_ISSUES = {
+  sameAsModifier: (i18n: I18n, modifier: string) => i18n.t('training.resetShortcut.sameAsModifier', { modifier }),
+  boundWithoutModifier: (i18n: I18n, modifier: string) => i18n.t('training.resetShortcut.buttonInUse', { modifier }),
+}
 
 const BUTTON_OPTIONS = CONTROLLER_BUTTONS.filter((button) => button.id !== START_CONTROLLER_BUTTON_ID)
 
@@ -19,6 +21,7 @@ type ResetShortcutSettingsProps = {
 }
 
 export function ResetShortcutSettings({ scheme, actions, notation, bindings, value, onChange }: ResetShortcutSettingsProps) {
+  const { i18n } = useLingui()
   const shortcut = scheme.resetShortcut
   if (!shortcut) return null
   const modifier = actions.find((action) => action.key === shortcut.functionModifier)
@@ -29,20 +32,20 @@ export function ResetShortcutSettings({ scheme, actions, notation, bindings, val
 
   return (
     <fieldset className="reset-shortcut">
-      <legend>Reset shortcut</legend>
+      <legend><Trans id="training.resetShortcut.title" /></legend>
       <div className="reset-shortcut-row">
         <label className="reset-shortcut-modifier">
-          <input type="checkbox" aria-label="Use FN modifier" checked={value.useFunctionModifier} onChange={(event) => onChange({ useFunctionModifier: event.target.checked })} />
+          <input type="checkbox" aria-label={i18n.t('training.resetShortcut.useModifier', { modifier: modifierLabel })} checked={value.useFunctionModifier} onChange={(event) => onChange({ useFunctionModifier: event.target.checked })} />
           {modifierLabel}
         </label>
         <span className="reset-shortcut-plus" aria-hidden="true">+</span>
-        <select aria-label="Reset shortcut button" value={value.buttonId} onChange={(event) => onChange({ buttonId: event.target.value })}>
-          <option value="">Not set</option>
+        <select aria-label={i18n.t('training.resetShortcut.button')} value={value.buttonId} onChange={(event) => onChange({ buttonId: event.target.value })}>
+          <option value="">{i18n.t('training.resetShortcut.notSet')}</option>
           {BUTTON_OPTIONS.map((button) => <option key={button.id} value={button.id} disabled={button.id === modifierButtonId}>{button[labelField]}</option>)}
         </select>
       </div>
-      <p className="input-help">Bind {modifierLabel} in the layout above. The selected button can be unbound.</p>
-      {issue && <p className="reset-shortcut-error" role="alert">{RESET_SHORTCUT_ISSUE_MESSAGES[issue](modifierLabel)}</p>}
+      <p className="input-help">{i18n.t('training.resetShortcut.bindModifier', { modifier: modifierLabel })}</p>
+      {issue && <p className="reset-shortcut-error" role="alert">{RESET_ISSUES[issue](i18n, modifierLabel)}</p>}
     </fieldset>
   )
 }

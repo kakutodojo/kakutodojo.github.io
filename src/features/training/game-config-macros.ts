@@ -1,5 +1,5 @@
 import { getHeldInput, getReleasedInput, SIMULTANEOUS_INPUT_SEPARATOR } from '@/lib/eddieinput'
-import { getEddienputActionNotation } from '@/lib/eddieinput-config-generation.js'
+import { CONFIGURABLE_MACRO_KIND, getEddienputActionNotation } from '@/lib/eddieinput-config-generation.js'
 import type { ConfigurableMacro, EddienputConfiguration, InputScheme } from './types'
 
 function getStringRecord(value: unknown) {
@@ -23,7 +23,7 @@ export function getConfiguredMacroOption(macros: Record<string, string>, scheme:
 }
 
 export function isPrimitiveActionOption(macro: ConfigurableMacro, actions: string[]) {
-  return macro.kind === 'actionOverride' && actions.length === 1 && actions[0] === macro.id
+  return macro.kind === CONFIGURABLE_MACRO_KIND.actionOverride && actions.length === 1 && actions[0] === macro.id
 }
 
 export function getConfiguredGameConfig(config: EddienputConfiguration, scheme: InputScheme, macroSelections: Record<string, string>) {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { DEFAULT_I18N } from '@/i18n/messages'
 import { PLAYBACK_BLOCK_KIND } from './constants'
 import {
   formatDurationRange,
@@ -75,7 +76,7 @@ describe('playback duration', () => {
   })
 
   it('formats frames and seconds for static and ranged durations', () => {
-    expect(formatDurationRange({ min: 120, max: 120 }, 60)).toBe('120F · 2.00s')
-    expect(formatDurationRange({ min: 60, max: 120 }, 60)).toBe('60–120F · 1.00s–2.00s')
+    expect(formatDurationRange({ min: 120, max: 120 }, DEFAULT_I18N, 60)).toBe('120F · 2.00s')
+    expect(formatDurationRange({ min: 60, max: 120 }, DEFAULT_I18N, 60)).toBe('60–120F · 1.00s–2.00s')
   })
 })

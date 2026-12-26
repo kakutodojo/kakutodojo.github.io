@@ -1,18 +1,22 @@
-import { PLAYBACK_BLOCK_KIND } from './constants'
-import { getParseErrorMessage, parseSchemeEddieinput } from './input-actions'
+import { FIRST_PLAYBACK_ITEM_NUMBER, PLAYBACK_BLOCK_KIND } from './constants'
+import { parseSchemeEddieinput } from './input-actions'
 import type { InputScheme, InputSection } from './types'
 
-type PlaybackValidation = { error?: string; warning?: string }
+export type PlaybackLocation = { section: number; block: number; option?: number }
+export type PlaybackError = { location: PlaybackLocation; cause: unknown }
+export type PlaybackWarning = { location: PlaybackLocation; unavailableAction: string }
+type PlaybackValidation = { error?: PlaybackError; warning?: PlaybackWarning }
 
 function* getPlaybackSequences(sections: InputSection[]) {
   for (const [sectionIndex, section] of sections.entries()) {
     for (const [blockIndex, block] of section.blocks.entries()) {
+      const location: PlaybackLocation = { section: sectionIndex + FIRST_PLAYBACK_ITEM_NUMBER, block: blockIndex + FIRST_PLAYBACK_ITEM_NUMBER }
       if (block.kind === PLAYBACK_BLOCK_KIND.sequence) {
-        yield { sequence: block.sequence, location: `Section ${sectionIndex + 1}, sequence ${blockIndex + 1}` }
+        yield { sequence: block.sequence, location }
         continue
       }
       for (const [optionIndex, option] of block.options.entries()) {
-        yield { sequence: option.sequence, location: `Section ${sectionIndex + 1}, mixup ${blockIndex + 1}, option ${optionIndex + 1}` }
+        yield { sequence: option.sequence, location: { ...location, option: optionIndex + FIRST_PLAYBACK_ITEM_NUMBER } }
       }
     }
   }
@@ -24,14 +28,12 @@ export function validatePlayback(sections: InputSection[], scheme: InputScheme, 
     let actions: string[]
     try {
       actions = parseSchemeEddieinput(sequence.source, scheme, macros).flatMap((frame) => frame.actions)
-    } catch (error) {
-      result.error ??= `${location}: ${getParseErrorMessage(error)}`
+    } catch (cause) {
+      result.error ??= { location, cause }
       continue
     }
     const unavailableAction = actions.find((action) => unavailableActions.includes(action))
-    if (unavailableAction !== undefined) {
-      result.warning ??= `${location}: ${unavailableAction} is not bound in the current settings, so the downloaded config cannot perform it.`
-    }
+    if (unavailableAction !== undefined) result.warning ??= { location, unavailableAction }
   }
   return result
 }

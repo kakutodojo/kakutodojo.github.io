@@ -1,7 +1,7 @@
+import { Trans, useLingui } from '@lingui/react'
 import { useMemo, useState, type ComponentType } from 'react'
 import { useGeneratorStore } from '@/store/generator-store'
-import { DEFAULT_FRAMES_PER_SECOND, EMPTY_PREVIEW_LABEL } from '../constants'
-import { getParseErrorMessage } from '../input-actions'
+import { DEFAULT_FRAMES_PER_SECOND } from '../constants'
 import { getInputGraphPath, getInputGraphSchema } from '../input-graph'
 import { getPlaybackPreviewSegments } from '../playback-preview'
 import type { InputHistoryOrder, InputScheme, InputSection, PlayerSide } from '../types'
@@ -12,7 +12,7 @@ import { InputSchemaView } from './input-schema-view'
 import { useMixupSelections } from './mixup-selection-context'
 import { PlaybackHistoryContent } from './playback-history-content'
 import { PlaybackSelections } from './playback-selections'
-import { COMPACT_INPUTS_LABEL, PREVIEW_LABEL, PREVIEW_MODE, PreviewModeToggle, type PreviewMode } from './preview-mode-toggle'
+import { PREVIEW_MODE, PreviewModeToggle, type PreviewMode } from './preview-mode-toggle'
 
 type PreviewPanelProps = {
   gameId: string
@@ -49,11 +49,12 @@ const PREVIEW_VIEWS = {
 const PREVIEW_MODES = Object.keys(PREVIEW_VIEWS) as PreviewMode[]
 
 export function PreviewPanel({ gameId, scheme, sections, macros, side, order, fps = DEFAULT_FRAMES_PER_SECOND, sectionNumberOffset = 0, showSectionNumber = true, defaultOpen = false }: PreviewPanelProps) {
+  const { i18n } = useLingui()
   const highlightMixups = useGeneratorStore((state) => state.highlightMixups)
   const [mode, setMode] = useState<PreviewMode>(PREVIEW_MODE.full)
   const View = PREVIEW_VIEWS[mode]
 
-  return <CollapsiblePanel className="playback-preview" summary={PREVIEW_LABEL} defaultOpen={defaultOpen}>
+  return <CollapsiblePanel className="playback-preview" summary={i18n.t('training.preview.title')} defaultOpen={defaultOpen}>
     {(isOpen) => <div className="playback-preview-content">
       <PreviewModeToggle mode={mode} onModeChange={setMode} modes={PREVIEW_MODES} />
       <PlaybackSelections sections={sections} sectionNumberOffset={sectionNumberOffset} showSectionNumber={showSectionNumber} />
@@ -63,11 +64,12 @@ export function PreviewPanel({ gameId, scheme, sections, macros, side, order, fp
 }
 
 function CompactPreview({ gameId, scheme, macros, side, sections, highlightMixups }: PreviewViewProps) {
+  const { i18n } = useLingui()
   const { selections } = useMixupSelections()
-  const segments = useMemo(() => getPlaybackPreviewSegments(sections, selections)
+  const segments = useMemo(() => getPlaybackPreviewSegments(sections, selections, i18n)
     .filter((segment) => segment.source.trim())
-    .map((segment) => ({ segment, result: getCompactInputResult(segment.source, scheme, macros) })), [macros, scheme, selections, sections])
-  const hasCompactContent = segments.some(({ result }) => result.groups.length > 0 || result.error)
+    .map((segment) => ({ segment, result: getCompactInputResult(segment.source, scheme, macros) })), [macros, scheme, selections, sections, i18n])
+  const hasCompactContent = segments.some(({ result }) => result.groups.length > 0 || result.error !== undefined)
 
   return <div className="preview-compact-content">
     {hasCompactContent
@@ -77,24 +79,25 @@ function CompactPreview({ gameId, scheme, macros, side, sections, highlightMixup
           scheme={scheme}
           side={side}
           result={result}
-          ariaLabel={segment.mixupLabel ? `${segment.mixupLabel} compact inputs` : COMPACT_INPUTS_LABEL}
+          ariaLabel={segment.mixupLabel ? i18n.t('training.preview.mixupCompactInputs', { mixup: segment.mixupLabel }) : i18n.t('training.preview.compactInputs')}
           title={segment.title ?? segment.mixupLabel}
           mixupLabel={segment.mixupLabel}
           highlightMixups={highlightMixups}
         />)
-      : <p className="input-empty">{EMPTY_PREVIEW_LABEL}</p>}
+      : <p className="input-empty"><Trans id="training.preview.empty" /></p>}
   </div>
 }
 
 function GraphPreview({ gameId, scheme, macros, side, sections, highlightMixups }: PreviewViewProps) {
+  const { i18n } = useLingui()
   const { selections } = useMixupSelections()
   const { items, error } = useMemo(() => {
     try {
-      return { items: getInputGraphPath(sections, selections, scheme, macros) }
+      return { items: getInputGraphPath(sections, selections, scheme, macros, i18n) }
     } catch (parseError) {
-      return { items: [], error: getParseErrorMessage(parseError) }
+      return { items: [], error: parseError }
     }
-  }, [macros, scheme, selections, sections])
+  }, [macros, scheme, selections, sections, i18n])
 
   return <div className="preview-graph-content">
     <InputGraphView
@@ -104,20 +107,21 @@ function GraphPreview({ gameId, scheme, macros, side, sections, highlightMixups 
       items={items}
       highlightMixups={highlightMixups}
       error={error}
-      emptyLabel={EMPTY_PREVIEW_LABEL}
+      emptyLabel={i18n.t('training.preview.empty')}
     />
   </div>
 }
 
 function SchemaPreview({ gameId, scheme, macros, side, sections, sectionNumberOffset }: PreviewViewProps) {
+  const { i18n } = useLingui()
   const { selections } = useMixupSelections()
   const { schema, error } = useMemo(() => {
     try {
-      return { schema: getInputGraphSchema(sections, selections, scheme, macros) }
+      return { schema: getInputGraphSchema(sections, selections, scheme, macros, i18n) }
     } catch (parseError) {
-      return { schema: { sections: [] }, error: getParseErrorMessage(parseError) }
+      return { schema: { sections: [] }, error: parseError }
     }
-  }, [macros, scheme, selections, sections])
+  }, [macros, scheme, selections, sections, i18n])
 
   return <div className="preview-graph-content">
     <InputSchemaView
@@ -127,7 +131,7 @@ function SchemaPreview({ gameId, scheme, macros, side, sections, sectionNumberOf
       schema={schema}
       sectionNumberOffset={sectionNumberOffset}
       error={error}
-      emptyLabel={EMPTY_PREVIEW_LABEL}
+      emptyLabel={i18n.t('training.preview.empty')}
     />
   </div>
 }

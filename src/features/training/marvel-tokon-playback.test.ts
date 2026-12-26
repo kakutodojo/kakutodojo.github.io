@@ -1,4 +1,3 @@
-import { parse } from 'yaml'
 import { describe, expect, it } from 'vitest'
 import { parseEddieinput } from '@/lib/eddieinput'
 import { parsePlaybackConfig } from '@/lib/playback-config'
@@ -6,9 +5,10 @@ import { getConfigMacros } from './game-config-macros'
 import { getAvailableEddieinputActions } from './input-actions'
 import { getBindingActions } from './game-bindings'
 import type { Game, InputScheme } from './types'
+import { getGame } from '@tests/games'
 
 const FIXTURE_SOURCE = getRawFile(import.meta.glob('../../../tests/fixtures/playbacks/marvel-tokon-comprehensive.txt', { eager: true, import: 'default', query: '?raw' }) as Record<string, string>, '../../../tests/fixtures/playbacks/marvel-tokon-comprehensive.txt')
-const MARVEL_TOKON_GAME = parse(getRawFile(import.meta.glob('../../../data/games/marvel-tokon/game.yaml', { eager: true, import: 'default', query: '?raw' }) as Record<string, string>, '../../../data/games/marvel-tokon/game.yaml')) as Game
+const MARVEL_TOKON_GAME = getGame('marvel-tokon')
 const STANDARD_SCHEME = getStandardScheme(MARVEL_TOKON_GAME)
 const STANDARD_CONFIG = MARVEL_TOKON_GAME.configs?.[STANDARD_SCHEME.id]
 

@@ -2,7 +2,7 @@ import { isNeutralDirection, NEUTRAL_INPUT, type CommandDescription, type InputS
 import { createInputGame } from '@/engine/implementations/2d/input-game'
 import { createSequenceInputReader, resolveSequenceReaderConfig, SEQUENCE_INPUT_READER_ID } from '@/engine/implementations/2d/sequence/composition'
 import { INPUT_EXERCISE_PHASE, type InputExerciseResult } from '@/engine/implementations/game-modes/input-exercise'
-import { DEFAULT_COUNTDOWN_FRAMES, INPUT_EXERCISE_GAME_MODE_KIND, type InputExerciseGameModeDefinition } from '@/engine/implementations/game-modes/input-exercise-goal'
+import { DEFAULT_COUNTDOWN_FRAMES, INPUT_EXERCISE_GAME_MODE_KIND, InputExerciseTimeoutError, type InputExerciseGameModeDefinition } from '@/engine/implementations/game-modes/input-exercise-goal'
 import type { SessionDefinition } from '@/engine/loading/game-definition'
 import { createSession, stepSessionDraft } from '@/engine/loading/session'
 import type { InputQualityReport } from '@/engine/observers/input-quality'
@@ -14,8 +14,9 @@ import { DEFAULT_FRAMES_PER_SECOND } from '@/features/training/constants'
 import type { Game, InputScheme } from '@/features/training/types'
 import { createChosenInputs, selectButtons } from '@/lib/chosen-inputs'
 import { moveInputToCommand, type MoveInputCommandOptions } from '@/lib/move-input-to-command'
+import { TranslatedError } from '@/lib/translated-error'
 import { getReadableMotions, getReadableMoves } from './character-moves'
-import { DRILL_SIDES, type DrillOptions } from './drill-options'
+import { DRILL_SIDES, getShortestTimeoutSeconds, type DrillOptions } from './drill-options'
 import { getChosenButtons, getChosenInputs, isExerciseAvailable, type TrainerExercise } from './exercises'
 import { beganDuring, createRawInputLog, type AttemptTimes } from './raw-inputs'
 import { getAttemptTiming, type AttemptTiming } from './input-timing'
@@ -300,10 +301,20 @@ function startSession(definition: SessionDefinition<SignFacing> & { goal: Comman
   }
 }
 
+function resolveCommands(session: SessionDefinition<SignFacing>) {
+  try {
+    return createSession(inputGame, session, SESSION_SEED).runtime.inputReader.commands
+  } catch (error) {
+    if (!(error instanceof InputExerciseTimeoutError)) throw error
+    const seconds = getShortestTimeoutSeconds(error.requiredFrames)
+    throw new TranslatedError((i18n) => i18n.t('inputTrainer.options.moveTimeTooShort', { seconds }))
+  }
+}
+
 export function createDrill(definition: DrillDefinition): Drill {
   const session = defineDrill(definition)
   const choices = getChoices(definition)
-  const { runtime: { inputReader: { commands } } } = createSession(inputGame, session, SESSION_SEED)
+  const commands = resolveCommands(session)
   return {
     goal: session.goal,
     moves: new Map(commands.flatMap((command) => {

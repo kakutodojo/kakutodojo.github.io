@@ -6,10 +6,12 @@
   "entry": [
     "src/main.tsx",
     "playwright.config.ts",
-    "vite.config.ts"
+    "vite.config.ts",
+    "lingui.config.ts"
   ],
   "ignore": [
     "schemas/eddienput-config.generated.d.ts",
+    "src/i18n/messages.generated.d.ts",
     "src/routeTree.gen.ts"
   ],
   "testFiles": [

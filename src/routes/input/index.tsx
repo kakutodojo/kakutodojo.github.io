@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react'
 import { createFileRoute } from '@tanstack/react-router'
 import { GAME_SELECTION_DESTINATION } from '@/features/training/components/game-list'
 import { hasInputPractice, loadGames } from '@/features/training/game-data'
@@ -9,9 +10,10 @@ export const Route = createFileRoute('/input/')({
 })
 
 function InputTrainerRoute() {
+  const { i18n } = useLingui()
   return <GameSelectionPage
-    title="Input practice"
-    message="Choose a game to drill its motions and buttons with a keyboard or gamepad."
+    title={i18n.t('common.inputPractice')}
+    message={i18n.t('gameSelection.inputPracticeHelp')}
     games={Route.useLoaderData()}
     isAvailable={hasInputPractice}
     to={GAME_SELECTION_DESTINATION.PRACTICE}

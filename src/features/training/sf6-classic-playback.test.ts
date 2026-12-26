@@ -1,13 +1,13 @@
-import { parse } from 'yaml'
 import { describe, expect, it } from 'vitest'
 import { parseEddieinput } from '@/lib/eddieinput'
 import { parsePlaybackConfig } from '@/lib/playback-config'
 import { getConfigMacros } from './game-config-macros'
 import { getAvailableInputActions } from './input-actions'
 import type { Game, InputScheme } from './types'
+import { getGame } from '@tests/games'
 
 const FIXTURE_SOURCE = getRawFile(import.meta.glob('../../../tests/fixtures/playbacks/sf6-classic-comprehensive.txt', { eager: true, import: 'default', query: '?raw' }) as Record<string, string>, '../../../tests/fixtures/playbacks/sf6-classic-comprehensive.txt')
-const SF6_GAME = parse(getRawFile(import.meta.glob('../../../data/games/sf6/game.yaml', { eager: true, import: 'default', query: '?raw' }) as Record<string, string>, '../../../data/games/sf6/game.yaml')) as Game
+const SF6_GAME = getGame('sf6')
 const CLASSIC_SCHEME = getClassicScheme(SF6_GAME)
 const CLASSIC_CONFIG = SF6_GAME.configs?.[CLASSIC_SCHEME.id]
 

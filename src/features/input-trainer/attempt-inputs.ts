@@ -7,20 +7,19 @@ import { MOTION_MARKER, type MotionGroup, type MotionToken } from '@/features/tr
 import { INPUT_REF_KIND } from '@/lib/eddieinput-types'
 import { NEUTRAL_NUMPAD_DIRECTION } from '@/engine/implementations/2d/directions'
 
-const IGNORED_LABEL = 'Ignored'
-
 type AttemptInputsOptions = {
   runs: InputRuns
   facing: SignFacing
   goal: CommandDescription
   ignoredTicks: readonly number[]
+  ignoredLabel: string
 }
 
 function usesReleases({ stages }: CommandDescription): boolean {
   return stages.some(({ buttons = [] }) => buttons.some(({ trigger }) => trigger !== BUTTON_EDGE.PRESS))
 }
 
-export function getAttemptInputs({ runs, facing, goal, ignoredTicks }: AttemptInputsOptions): { groups: MotionGroup[]; items: InputGraphItem[] } {
+export function getAttemptInputs({ runs, facing, goal, ignoredTicks, ignoredLabel }: AttemptInputsOptions): { groups: MotionGroup[]; items: InputGraphItem[] } {
   const showsReleases = usesReleases(goal)
   const groups: MotionGroup[] = []
   const items: InputGraphItem[] = []
@@ -52,7 +51,7 @@ export function getAttemptInputs({ runs, facing, goal, ignoredTicks }: AttemptIn
       continue
     }
     if (tokens.length > 0) items.push({ kind: INPUT_GRAPH_ITEM_KIND.node, group: { tokens } })
-    if (tokens.length > 0 && ignoredTicks.includes(run.startTick)) items.push({ kind: INPUT_GRAPH_ITEM_KIND.marker, label: IGNORED_LABEL })
+    if (tokens.length > 0 && ignoredTicks.includes(run.startTick)) items.push({ kind: INPUT_GRAPH_ITEM_KIND.marker, label: ignoredLabel })
     items.push({ kind: INPUT_GRAPH_ITEM_KIND.wait, frames: run.frames })
     openGroup.push(...tokens)
     if (buttons.length > 0) closeGroup()

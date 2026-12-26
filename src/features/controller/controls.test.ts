@@ -1,16 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { parse } from 'yaml'
+import { DEFAULT_I18N } from '@/i18n/messages'
 import { CONTROLLER_NOTATION } from '@/features/training/constants'
-import type { ControllerNotation, Game, InputScheme } from '@/features/training/types'
+import type { ControllerNotation, InputScheme } from '@/features/training/types'
 import { getAnalogControls, CENTERED_STICK, resolveAnalogStick } from './analog-stick'
 import { bindControllerButton, bindGamepadButton, bindKey, CONTROLLER_DEVICE, getBindingLabel, getBoundInputs, getControllerButtonBindings, getDefaultControllerBindings, getGamepadButtonSourceId, getGamepadStartLabel, getSourceLabel, getStickSourceId, RESERVED_KEYS, isStartButtonPressed, isStartKey, withStartKey } from './bindings'
 import { getControllerControls } from './controls'
-
-const GAME_FILES = import.meta.glob('../../../data/games/*/game.yaml', { eager: true, import: 'default', query: '?raw' }) as Record<string, string>
+import { getGame } from '@tests/games'
 
 function getScheme(gameId: string, schemeId: string): InputScheme {
-  const games = Object.values(GAME_FILES).map((source) => parse(source) as Game)
-  return games.find(({ id }) => id === gameId)!.inputSchemes!.find(({ id }) => id === schemeId)!
+  return getGame(gameId).inputSchemes!.find(({ id }) => id === schemeId)!
 }
 
 function getButtons(scheme: InputScheme) {
@@ -23,6 +21,12 @@ describe('getControllerControls', () => {
     expect(getButtons(getScheme('sf6', 'modern'))).toMatchObject({ A: ['A'], TH: ['TH'], LMH: ['L', 'M', 'H'], HSP: ['H', 'SP'] })
     expect(getButtons(getScheme('avatar-legends', 'standard'))).toMatchObject({ 'A+Flow': ['A', 'Flow'], 'A+B+C': ['A', 'B', 'C'] })
     expect(getButtons(getScheme('marvel-tokon', 'standard'))).toMatchObject({ QA: ['QA'], LM: ['L', 'M'], HM: ['M', 'H'] })
+  })
+
+  it('does not read buttons from a label, which may be translated', () => {
+    const scheme = getScheme('sf6', 'modern')
+    const relabelled = { ...scheme, bindableActions: scheme.bindableActions.map((action) => typeof action === 'string' ? action : { ...action, label: 'L+M' }) }
+    expect(getButtons(relabelled)).toEqual(getButtons(scheme))
   })
 
   it('leaves out actions that press no button', () => {
@@ -74,10 +78,10 @@ describe('controller bindings', () => {
     expect(isStartButtonPressed(saved, buttons)).toBe(true)
     expect(isStartButtonPressed(startAsPunch, buttons)).toBe(false)
     expect(isStartButtonPressed(saved, [])).toBe(false)
-    expect(getGamepadStartLabel(saved, buttons.length, CONTROLLER_NOTATION.pc)).toBe('Start')
-    expect(getGamepadStartLabel(saved, buttons.length, CONTROLLER_NOTATION.playstation)).toBe('☰')
-    expect(getGamepadStartLabel(startAsPunch, buttons.length, CONTROLLER_NOTATION.xbox)).toBeUndefined()
-    expect(getGamepadStartLabel(saved, 8, CONTROLLER_NOTATION.xbox)).toBeUndefined()
+    expect(getGamepadStartLabel(saved, buttons.length, CONTROLLER_NOTATION.pc, DEFAULT_I18N)).toBe('Start')
+    expect(getGamepadStartLabel(saved, buttons.length, CONTROLLER_NOTATION.playstation, DEFAULT_I18N)).toBe('☰')
+    expect(getGamepadStartLabel(startAsPunch, buttons.length, CONTROLLER_NOTATION.xbox, DEFAULT_I18N)).toBeUndefined()
+    expect(getGamepadStartLabel(saved, 8, CONTROLLER_NOTATION.xbox, DEFAULT_I18N)).toBeUndefined()
   })
 
   it('leaves the keys of the browser alone', () => {
@@ -87,11 +91,11 @@ describe('controller bindings', () => {
 
   it('names keys and buttons', () => {
     const bindings = { keyboard: { a: 'KeyT', b: 'ArrowLeft', c: 'Numpad7', d: 'Space' }, gamepad: { a: 7, b: 20 } }
-    expect(['a', 'b', 'c', 'd', 'e'].map((control) => getBindingLabel(bindings, CONTROLLER_DEVICE.KEYBOARD, control))).toEqual(['T', '←', 'Num 7', 'Space', 'Unassigned'])
-    expect(['a', 'b', 'c'].map((control) => getBindingLabel(bindings, CONTROLLER_DEVICE.GAMEPAD, control))).toEqual(['RT', 'Button 20', 'Unassigned'])
-    expect(getBindingLabel(bindings, CONTROLLER_DEVICE.GAMEPAD, 'a', CONTROLLER_NOTATION.playstation)).toBe('R2')
+    expect(['a', 'b', 'c', 'd', 'e'].map((control) => getBindingLabel(bindings, CONTROLLER_DEVICE.KEYBOARD, control, DEFAULT_I18N))).toEqual(['T', '←', 'Num 7', 'Space', undefined])
+    expect(['a', 'b', 'c'].map((control) => getBindingLabel(bindings, CONTROLLER_DEVICE.GAMEPAD, control, DEFAULT_I18N))).toEqual(['RT', 'Button 20', undefined])
+    expect(getBindingLabel(bindings, CONTROLLER_DEVICE.GAMEPAD, 'a', DEFAULT_I18N, CONTROLLER_NOTATION.playstation)).toBe('R2')
     const sources = ['KeyT', 'ArrowLeft', getGamepadButtonSourceId(7), getGamepadButtonSourceId(13), getStickSourceId('left')]
-    const getLabels = (notation: ControllerNotation) => sources.map((sourceId) => getSourceLabel(sourceId, notation))
+    const getLabels = (notation: ControllerNotation) => sources.map((sourceId) => getSourceLabel(sourceId, notation, DEFAULT_I18N))
     expect(getLabels(CONTROLLER_NOTATION.xbox)).toEqual(['T', '←', 'RT', 'D-pad ↓', 'Stick ←'])
     expect(getLabels(CONTROLLER_NOTATION.playstation)).toEqual(['T', '←', 'R2', 'D-pad ↓', 'Stick ←'])
   })

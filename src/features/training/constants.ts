@@ -20,11 +20,6 @@ export const BUTTON_INPUT_ACTION = {
   release: 'release',
 } as const
 export const BUTTON_INPUT_ACTIONS = [BUTTON_INPUT_ACTION.press, BUTTON_INPUT_ACTION.hold, BUTTON_INPUT_ACTION.release] as const
-export const BUTTON_INPUT_ACTION_LABELS = {
-  [BUTTON_INPUT_ACTION.press]: 'Press',
-  [BUTTON_INPUT_ACTION.hold]: 'Hold',
-  [BUTTON_INPUT_ACTION.release]: 'Release',
-} as const
 export const CONTROLLER_NOTATION = {
   pc: 'pc',
   playstation: 'playstation',
@@ -44,17 +39,17 @@ export const GAME_DATA_KIND = {
   character: 'character',
   scheme: 'scheme',
 } as const
-export const PLAYBACK_BLOCK_KIND = {
-  sequence: 'sequence',
-  mixup: 'mixup',
-} as const
-export const DEFAULT_PLAYBACK_LOOP_COUNT = 1
-export const DEFAULT_MIXUP_WEIGHT = 1
+export { DEFAULT_MIXUP_WEIGHT, DEFAULT_PLAYBACK_LOOP_COUNT, PLAYBACK_BLOCK_KIND } from '@/lib/playback-config-types'
+
+export const FIRST_PLAYBACK_ITEM_NUMBER = 1
+export const PLAYBACK_ITERATION_SEPARATOR = '/'
+export const PLAYBACK_BLOCK_NUMBER_SEPARATOR = '.'
 export const MIN_MIXUP_OPTIONS = 2
 export const DEFAULT_FRAMES_PER_SECOND = 60
+export const MIN_PRESS_LENGTH_FRAMES = 1
+export const MAX_PRESS_LENGTH_FRAMES = 8
 export const PERCENTAGE_SCALE = 100
 export const PREVIEW_LABEL_SEPARATOR = ' · '
-export const EMPTY_PREVIEW_LABEL = 'No inputs provided.'
 export const DEFAULT_BINDING_LAYOUT = BINDING_LAYOUT.leverless
 export const DEFAULT_BINDING_PROFILE = 'default'
 export const DEFAULT_CONTROLLER_NOTATION = CONTROLLER_NOTATION.pc
@@ -64,14 +59,6 @@ export const CONTROLLER_NOTATION_LABELS = {
   playstation: 'PlayStation',
   xbox: 'Xbox',
   switch: 'Switch',
-} as const
-
-export const BINDING_LAYOUT_LABELS = {
-  leverless: 'Leverless',
-  wasd: 'WASD',
-  stick: 'Stick',
-  gamepad: 'Gamepad',
-  keyboard: 'Keyboard',
 } as const
 
 export const CONTROLLER_NOTATION_BUTTON_FIELDS = {

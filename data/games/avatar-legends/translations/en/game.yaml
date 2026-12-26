@@ -1,0 +1,37 @@
+name: "Avatar Legends: The Fighting Game"
+shortName: Avatar Legends
+description: Build an Eddienput sequence for Avatar Legends.
+directions:
+  "7": Up-back
+  "8": Up
+  "9": Up-forward
+  "4": Back
+  "5": Neutral
+  "6": Forward
+  "1": Down-back
+  "2": Down
+  "3": Down-forward
+schemes: { standard: Standard }
+actions:
+  A: { label: A }
+  B: { label: B }
+  C: { label: C }
+  Flow: { label: Flow }
+  B+C: { label: B+C (Dash), bindingLabel: Dash }
+  A+B+C: { label: A+B+C (Super), bindingLabel: Super }
+  A+Flow: { label: A+Flow (Throw), bindingLabel: Throw }
+  C+Flow: { label: C+Flow (Guard Reversal), bindingLabel: GR }
+  RESET: { label: Reset position, bindingLabel: Reset }
+characters:
+  aang: Aang
+  korra: Korra
+  zuko: Zuko
+  katara: Katara
+  sokka: Sokka
+  azula: Azula
+  kyoshi: Kyoshi
+  toph: Toph
+  avatar-aang: Avatar Aang
+  nightmare-korra: Nightmare Korra
+  ozai: Ozai
+  zaheer: Zaheer

@@ -1,8 +1,10 @@
+import { msg } from '@lingui/core/macro'
 import { parsePlaybackConfig } from '@/lib/playback-config'
+import { TranslatedError } from '@/lib/translated-error'
 import { DEFAULT_IMPORTED_SEQUENCE_DESCRIPTION } from '@/lib/playback-config-types'
 import type { ImportedPlaybackBlock, ImportedSection, ImportedSequence } from '@/lib/playback-config-types'
-import { DEFAULT_PLAYBACK_LOOP_COUNT, PLAYBACK_BLOCK_KIND } from './constants'
-import { createSequence } from './playback'
+import { PLAYBACK_BLOCK_KIND, PLAYBACK_BLOCK_NUMBER_SEPARATOR } from './constants'
+import { getDefaultSections } from './playback-generation'
 import type { InputSection, PlaybackBlock } from './types'
 
 const FIRST_ID = 1
@@ -17,7 +19,7 @@ function getId(index: number) {
 
 function getSequenceLabel(sectionIndex: number, blockIndex: number, optionIndex?: number) {
   const indices = optionIndex === undefined ? [sectionIndex, blockIndex] : [sectionIndex, blockIndex, optionIndex]
-  return indices.map((index) => getId(index)).join('.')
+  return indices.map((index) => getId(index)).join(PLAYBACK_BLOCK_NUMBER_SEPARATOR)
 }
 
 function getImportedDescription(description: string, label: string) {
@@ -63,13 +65,21 @@ function toInputSection(section: ImportedSection, sectionIndex: number): InputSe
   }
 }
 
-export function importPlayback(source: string, configPath: string, gameName: string, schemeName: string): InputSection[] {
+export async function readPlaybackFile(file: Pick<File, 'text'>): Promise<string> {
+  try {
+    return await file.text()
+  } catch {
+    throw new TranslatedError(msg({ id: 'training.playback.unreadableFile' }))
+  }
+}
+
+export function importPlayback(source: string, configPath: string): InputSection[] {
   const playback = parsePlaybackConfig(source)
   if (normalizePath(playback.configPath) !== normalizePath(configPath)) {
-    throw new Error(`The playback must start with ${configPath} for ${gameName}'s ${schemeName} control scheme.`)
+    throw new TranslatedError((i18n) => i18n.t('training.playback.wrongConfigPath', { path: configPath }))
   }
 
   const sections = playback.sections.map((section, sectionIndex) => toInputSection(section, sectionIndex))
 
-  return sections.length > 0 ? sections : [{ id: 1, description: '', loopCount: DEFAULT_PLAYBACK_LOOP_COUNT, blocks: [{ kind: PLAYBACK_BLOCK_KIND.sequence, sequence: createSequence(1) }] }]
+  return sections.length > 0 ? sections : getDefaultSections()
 }

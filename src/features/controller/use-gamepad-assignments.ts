@@ -8,7 +8,7 @@ function getConnectedGamepads(): ConnectedGamepad[] {
     .map((gamepad) => ({
       index: gamepad.index,
       buttonCount: gamepad.buttons.length,
-      label: `${gamepad.id || 'Gamepad'} · index ${gamepad.index}`,
+      name: gamepad.id,
     }))
     .sort((first, second) => first.index - second.index)
 }

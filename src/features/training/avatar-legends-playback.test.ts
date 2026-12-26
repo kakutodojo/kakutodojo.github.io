@@ -1,13 +1,13 @@
-import { parse } from 'yaml'
 import { describe, expect, it } from 'vitest'
 import { parseEddieinput } from '@/lib/eddieinput'
 import { parsePlaybackConfig } from '@/lib/playback-config'
 import { getConfigMacros } from './game-config-macros'
 import { getAvailableInputActions } from './input-actions'
 import type { Game, InputScheme } from './types'
+import { getGame } from '@tests/games'
 
 const FIXTURE_SOURCE = getRawFile(import.meta.glob('../../../tests/fixtures/playbacks/avatar-legends-comprehensive.txt', { eager: true, import: 'default', query: '?raw' }) as Record<string, string>, '../../../tests/fixtures/playbacks/avatar-legends-comprehensive.txt')
-const AVATAR_LEGENDS_GAME = parse(getRawFile(import.meta.glob('../../../data/games/avatar-legends/game.yaml', { eager: true, import: 'default', query: '?raw' }) as Record<string, string>, '../../../data/games/avatar-legends/game.yaml')) as Game
+const AVATAR_LEGENDS_GAME = getGame('avatar-legends')
 const STANDARD_SCHEME = getStandardScheme(AVATAR_LEGENDS_GAME)
 const STANDARD_CONFIG = AVATAR_LEGENDS_GAME.configs?.[STANDARD_SCHEME.id]
 

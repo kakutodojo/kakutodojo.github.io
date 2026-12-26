@@ -4,7 +4,7 @@ import { CONTROLLER_BUTTONS_BY_ID, type BindingLayoutProps } from './binding-lay
 
 export function WasdBindingLayout({ actions, bindings, onChange }: BindingLayoutProps) {
   const buttons = CONTROLLER_BUTTONS_BY_ID
-  return <div className="wasd-binding-layout" aria-label="WASD button layout">
+  return <div className="wasd-binding-layout">
     <BindingButtonGroup group="center">
       <BindingButton actions={actions} bindings={bindings} button={buttons.BtnBack} className="wasd-binding-select" onChange={onChange} /><BindingButton actions={actions} bindings={bindings} button={buttons.BtnStart} className="wasd-binding-start" onChange={onChange} />
     </BindingButtonGroup>

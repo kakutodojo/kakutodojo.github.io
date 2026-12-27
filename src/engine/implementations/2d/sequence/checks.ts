@@ -9,6 +9,7 @@ export const SEQUENCE_CHECK = {
   DOUBLE_TAP_DIRECTION: 'double-tap-direction',
   HELD_BUTTONS: 'held-buttons',
   HOLD_DURATIONS: 'hold-durations',
+  MISSING_DIRECTION: 'missing-direction',
   STAGE_GAPS: 'stage-gaps',
   TURN_DURATION: 'turn-duration',
 } as const

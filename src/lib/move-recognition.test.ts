@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { SEQUENCE_CHECK } from '@/engine/implementations/2d/sequence/checks'
 import type { SequenceCommand } from '@/engine/implementations/2d/sequence/command'
-import { SEQUENCE_READER_PRESET, type SequenceReaderConfig } from '@/engine/implementations/2d/sequence/presets'
+import type { SequenceReaderConfig } from '@/engine/implementations/2d/sequence/reader-config'
 import { sequenceInputReader } from '@/engine/implementations/2d/sequence/composition'
 import { createSequenceHarness, parseFrames } from '@/engine/implementations/2d/sequence/test-harness'
 import { moveInputToCommand, type MoveInputCommandOptions } from './move-input-to-command'
-
-const NEGATIVE_EDGE = { negativeEdgeOnPress: true }
 
 type Move = string | [notation: string, options: MoveInputCommandOptions & { priority?: number }]
 type Expected = [commandId: string, tick: number, replacedId?: string]
@@ -30,6 +28,7 @@ function recognize(moves: readonly [Move, ...Move[]], frames: string, config?: P
 }
 
 const DP: Move = ['623P', { priority: 1 }]
+const RUSH: Move = ['66P', { cancelledMove: { minFrames: 3, activeFrames: 12, maxFrames: 30 } }]
 
 describe('what comes out', () => {
   it('gives the special in time and the plain button otherwise', () => {
@@ -120,19 +119,18 @@ describe('replacing a move', () => {
   })
 
   it('does not read one held direction as a motion', () => {
-    const moves: [Move, ...Move[]] = [['623P', { alternatives: ['636'] }], '6P']
+    const moves: [Move, ...Move[]] = ['66P', '6P']
     expect(recognize(moves, '6 6+P')).toEqual([['6P', 2]])
-    expect(recognize(moves, '6 5 6+P')).toEqual([['623P', 3]])
+    expect(recognize(moves, '6 5 6+P')).toEqual([['66P', 3]])
   })
 
-  it('turns an early button into the special it completes', () => {
-    expect(recognize(['236P', 'P'], '2 3+P 6')).toEqual([['P', 2], ['236P', 3, 'P']])
-    expect(recognize(['236P', 'P'], '2 3+P 6', { preset: SEQUENCE_READER_PRESET.STRICT })).toEqual([['P', 2]])
+  it('does not turn an early button into a special', () => {
+    expect(recognize(['236P', 'P'], '2 3+P 6')).toEqual([['P', 2]])
     expect(recognize(['2P', 'P'], '5+P 2')).toEqual([['P', 1]])
   })
 
   it('only replaces a move with a better one', () => {
-    expect(recognize([DP, ['236236P', { priority: 2 }], '236P', 'P'], '2 3 6 2 3+P 6')).toEqual([['623P', 5], ['236236P', 6, '623P']])
+    expect(recognize([RUSH, 'P'], '5+P 5*3 6 5 6')).toEqual([['P', 1], ['66P', 7, 'P']])
     expect(recognize(['236P', DP, 'P'], '6 2 3+P 6')).toEqual([['623P', 3]])
   })
 
@@ -149,8 +147,9 @@ describe('used inputs', () => {
   })
 
   it('keeps a press used when its move is replaced', () => {
-    expect(recognize(['P', 'K', 'P+K', '236P', '41K'], '2 3+P 3+K 6 4 1', { preset: SEQUENCE_READER_PRESET.LENIENT }))
-      .toEqual([['P', 2], ['P+K', 3, 'P'], ['236P', 4, 'P+K']])
+    const heldKick: Move = ['[K]', { holdDurations: 10 }]
+    expect(recognize(['K', heldKick], '5+K 5*20 5-K')).toEqual([['K', 1], ['[K]', 22]])
+    expect(recognize(['P', 'K', 'P+K', RUSH, heldKick], '5+P+K 5*3 6 5 6 5*20 5-K')).toEqual([['P+K', 1], ['66P', 7, 'P+K']])
   })
 
   it('lets a held direction open the next motion', () => {
@@ -237,14 +236,14 @@ describe('chains', () => {
   })
 
   it('waits for the follow-up of a move that came out on a release', () => {
-    const moves: [Move, ...Move[]] = [['236P > P', { stageGaps: { min: 6 } }], '236P', 'P']
-    expect(recognize(moves, '5+P 2 3 6-P 5+P 5-P 5*4 5+P', NEGATIVE_EDGE)).toEqual([['P', 1], ['236P', 4], ['236P > P', 11]])
+    const moves: [Move, ...Move[]] = [['236]P[ > P', { stageGaps: { min: 6 } }], '236]P[', 'P']
+    expect(recognize(moves, '5+P 2 3 6-P 5+P 5-P 5*4 5+P')).toEqual([['P', 1], ['236]P[', 4], ['236]P[ > P', 11]])
     expect(recognize(['[A] > ]A[+B', 'A', ']A[', 'B'], '5+A 5*3 5-A 5+B')).toEqual([['A', 1], [']A[', 5], ['[A] > ]A[+B', 6]])
   })
 
   it('continues from the latest special, even if it came out on a release', () => {
-    expect(recognize(['236P > P', '236P', 'P'], '2 3 6+P 5-P 5+P 2 3 6-P 5*10 5+P', NEGATIVE_EDGE))
-      .toEqual([['236P', 3], ['236P > P', 5], ['236P', 8], ['236P > P', 19]])
+    expect(recognize(['236P > P', '236P', '236]P[ > P', '236]P[', 'P'], '2 3 6+P 5-P 5+P 2 3 6-P 5*10 5+P'))
+      .toEqual([['236P', 3], ['236P > P', 5], ['236]P[', 8], ['236]P[ > P', 19]])
   })
 
   it('does not let a listed direction interrupt a chain that uses it', () => {
@@ -284,7 +283,6 @@ describe('chains', () => {
 
   it('continues a chain from a move that came out on a release', () => {
     expect(recognize(['236]A[ > C', '236]A[', 'C'], '5+A 2 3 6-A 5*10 5+C')).toEqual([['236]A[', 4], ['236]A[ > C', 15]])
-    expect(recognize(['236P > P', '236P', 'P'], '5+P 2 3 6-P 5*10 5+P', NEGATIVE_EDGE)).toEqual([['P', 1], ['236P', 4], ['236P > P', 15]])
   })
 
   it('lets a lead-in lose to a move with priority', () => {

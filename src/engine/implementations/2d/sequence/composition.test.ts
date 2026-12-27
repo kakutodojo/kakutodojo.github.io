@@ -21,28 +21,24 @@ import {
 } from './command'
 import {
   createSequenceInputReader,
-  DEFAULT_SEQUENCE_READER_PRESET,
-  getSequenceReaderPreset,
-  isSequenceReaderPreset,
   registerSequenceInputReader,
-  resolveSequenceReaderConfig,
   SEQUENCE_INPUT_READER_ID,
-  SEQUENCE_READER_PRESET,
-  SEQUENCE_READER_PRESETS,
   sequenceInputReader,
   sequenceInputReaderMetadata,
   type SequenceInputReader,
-  type SequenceReaderConfig,
   type SequenceReaderExtensionOptions,
   type SequenceReaderFactoryOptions,
-  type SequenceReaderPreset,
 } from './composition'
 import type { ButtonEventMatcher, CandidateResolver, DirectionPatternMatcher, ReplacementRule, TimingOrigin } from './types'
+import { readSequenceReaderConfig } from './reader-config'
+import { TEST_READER_CONFIG } from './test-harness'
 import { readFrames } from './validation'
 import { DIRECTION_AXIS, DIRECTION_STEP, type SignFacing } from '../directions'
 
 const TEST_ANY_DOWN = 'test-any-down'
 const TEST_PRESS_COUNT = 'test-press-count'
+const READER_ID = 'reader'
+const INVALID_READER_OPTION = 'Invalid sequence reader option'
 
 declare module './command' {
   interface DirectionPatternMap {
@@ -53,8 +49,6 @@ declare module './command' {
   }
 }
 
-const readerPreset: SequenceReaderPreset = SEQUENCE_READER_PRESET.STANDARD
-const readerPresetConfig: SequenceReaderConfig | undefined = SEQUENCE_READER_PRESETS[readerPreset]
 const QCF_PUNCH: SequenceCommand = {
   id: 'qcf-p',
   kind: SEQUENCE_COMMAND_KIND,
@@ -146,8 +140,9 @@ describe('sequence reader metadata', () => {
 
   it('computes required history frames from holds and windows', () => {
     const frames = sequenceInputReaderMetadata.getRequiredHistoryFrames?.({
-      id: 'reader',
+      id: READER_ID,
       kind: SEQUENCE_INPUT_READER_ID,
+      config: TEST_READER_CONFIG,
       commands: [LONG_CHARGE],
     })
     expect(frames).toBeGreaterThanOrEqual(200)
@@ -160,28 +155,17 @@ describe('sequence reader metadata', () => {
   })
 })
 
-describe('sequence reader presets', () => {
-  it('resolves strict, standard, and lenient profiles with overrides', () => {
-    expect(isSequenceReaderPreset(SEQUENCE_READER_PRESET.STRICT)).toBe(true)
-    expect(isSequenceReaderPreset('unknown')).toBe(false)
-    expect(DEFAULT_SEQUENCE_READER_PRESET).toBe(SEQUENCE_READER_PRESET.STANDARD)
-    expect(getSequenceReaderPreset(SEQUENCE_READER_PRESET.STRICT)).toEqual(SEQUENCE_READER_PRESETS.strict)
-    expect(readerPresetConfig).toBeDefined()
-    expect(SEQUENCE_READER_PRESETS.strict.negativeEdgeOnPress).toBe(false)
-    expect(SEQUENCE_READER_PRESETS.standard.skippedDiagonals).toBe(true)
-    expect(SEQUENCE_READER_PRESETS.lenient.earlyButtonFrames)
-      .toBeGreaterThan(SEQUENCE_READER_PRESETS.standard.earlyButtonFrames)
-    const overridden = resolveSequenceReaderConfig(
-      { preset: SEQUENCE_READER_PRESET.STRICT },
-      { lateButtonFrames: 12 },
-    )
-    expect(overridden.preset).toBe(SEQUENCE_READER_PRESET.STRICT)
-    expect(overridden.lateButtonFrames).toBe(12)
-    expect(overridden.negativeEdgeOnPress).toBe(false)
-    expect(() => resolveSequenceReaderConfig({ preset: 'nope' })).toThrow('Unknown sequence reader preset')
-    for (const config of [{ simultaneousButtonWindow: -1 }, { lateButtonFrames: 1.5 }, { buttonPriority: ['HP'] }]) {
-      expect(() => resolveSequenceReaderConfig(config)).toThrow('Invalid sequence reader option')
+describe('sequence reader config', () => {
+  it('requires every timing rule and accepts a button priority', () => {
+    const buttonPriority = [['HP'], ['LP']]
+    expect(readSequenceReaderConfig({ ...TEST_READER_CONFIG, buttonPriority })).toEqual({ ...TEST_READER_CONFIG, buttonPriority })
+    for (const key of Object.keys(TEST_READER_CONFIG)) {
+      expect(() => readSequenceReaderConfig({ ...TEST_READER_CONFIG, [key]: undefined }), key).toThrow(`${INVALID_READER_OPTION} “${key}”`)
     }
+    for (const config of [{ simultaneousButtonWindow: -1 }, { lateButtonFrames: 1.5 }, { buttonPriority: ['HP'] }]) {
+      expect(() => readSequenceReaderConfig({ ...TEST_READER_CONFIG, ...config })).toThrow(INVALID_READER_OPTION)
+    }
+    expect(() => readSequenceReaderConfig()).toThrow(INVALID_READER_OPTION)
   })
 })
 
@@ -193,8 +177,6 @@ describe('sequence reader composition', () => {
     }
     const extensionOptions: SequenceReaderExtensionOptions = { resolver }
     const factoryOptions: SequenceReaderFactoryOptions = {
-      preset: SEQUENCE_READER_PRESET.LENIENT,
-      config: { lateButtonFrames: 12 },
       extensions: extensionOptions,
     }
     const reader: SequenceInputReader = createSequenceInputReader(factoryOptions)
@@ -250,7 +232,7 @@ describe('sequence reader composition', () => {
       directions: { pattern: TEST_ANY_DOWN },
       buttons: [{ groups: [['P']], trigger: TEST_PRESS_COUNT }],
     }])
-    const definition = { id: 'reader', kind: SEQUENCE_INPUT_READER_ID, commands: [command] }
+    const definition = { id: READER_ID, kind: SEQUENCE_INPUT_READER_ID, config: TEST_READER_CONFIG, commands: [command] }
     const player = createPlayerState<SignFacing>('p1', AXIS_POSITIVE)
     const press: PlayerInputFrame = { direction: {}, held: ['P'], pressed: ['P'], released: [] }
     const frames: PlayerInputFrame[] = [
@@ -299,8 +281,8 @@ describe('sequence reader composition', () => {
     const chord = (group: string[]) => command(group.join('+'), [{ buttons: [{ groups: [group], trigger: { kind: BUTTON_TRIGGER_KIND.PRESS } }] }])
     expect(hasSameInput(chord(['K', 'P']), chord(['P', 'K']))).toBe(true)
     expect(() => selectStages(chain, { from: 1, to: 2 })).toThrow('has no stages')
-    const earlyButtonFrames = 5
-    expect(getReplacementFrames({ id: 'reader', kind: SEQUENCE_INPUT_READER_ID, config: { earlyButtonFrames }, commands: [] })).toBe(earlyButtonFrames)
+    const simultaneousButtonWindow = 5
+    expect(getReplacementFrames({ id: READER_ID, kind: SEQUENCE_INPUT_READER_ID, config: { ...TEST_READER_CONFIG, simultaneousButtonWindow }, commands: [] })).toBe(simultaneousButtonWindow)
   })
 
   it('lets a reader decide whether a move can be replaced', () => {
@@ -310,8 +292,9 @@ describe('sequence reader composition', () => {
       stages: [{ buttons: [{ groups: [group], trigger: { kind: BUTTON_TRIGGER_KIND.PRESS } }] }],
     })
     const definition = {
-      id: 'reader',
+      id: READER_ID,
       kind: SEQUENCE_INPUT_READER_ID,
+      config: TEST_READER_CONFIG,
       commands: [button('LP', ['LP']), button('LK', ['LK']), button('throw', ['LP', 'LK'])],
     }
     const readSecondFrame = (reader: SequenceInputReader) => {
@@ -324,10 +307,9 @@ describe('sequence reader composition', () => {
       return reader.strategy(definition, player, second, { tick: 2, recognized }).recognized
     }
     expect(readSecondFrame(createSequenceInputReader())).toMatchObject([{ commandId: 'throw', replaces: { commandId: 'LP', tick: 1 } }])
-    const replacementRule: ReplacementRule = { id: 'never', canReplace: () => false, replacementFrames: () => 0 }
+    const replacementRule: ReplacementRule = { id: 'never', canReplace: () => false }
     const neverReplaces = createSequenceInputReader({ extensions: { replacementRule } })
     expect(readSecondFrame(neverReplaces)).toMatchObject([{ commandId: 'LK' }])
-    expect(neverReplaces.metadata.getReplacementFrames(definition)).toBe(0)
   })
 
   it('tries added timing origins before the built-in ones', () => {
@@ -341,15 +323,16 @@ describe('sequence reader composition', () => {
     const player = createPlayerState<SignFacing>('p1', AXIS_POSITIVE)
     const press: PlayerInputFrame = { direction: {}, held: ['P'], pressed: ['P'], released: [] }
     updateInput(player, press, 12)
-    const definition = { id: 'reader', kind: SEQUENCE_INPUT_READER_ID, commands: [] }
+    const definition = { id: READER_ID, kind: SEQUENCE_INPUT_READER_ID, config: TEST_READER_CONFIG, commands: [] }
     const analysis = reader.analyze(command, definition, player, { tick: 12, minSampleTick: 1 })
     expect(analysis.earlyInputs).toMatchObject([{ framesEarly: 3 }])
   })
 
   it('validates commands once when compiling a definition', () => {
     const definition = {
-      id: 'reader',
+      id: READER_ID,
       kind: SEQUENCE_INPUT_READER_ID,
+      config: TEST_READER_CONFIG,
       commands: [{ id: 'invalid', kind: SEQUENCE_COMMAND_KIND, stages: [] }],
     }
     const player = createPlayerState<SignFacing>('p1', AXIS_POSITIVE)
@@ -359,7 +342,8 @@ describe('sequence reader composition', () => {
       { direction: {}, held: [], pressed: [], released: [] },
       { tick: 1 },
     )).toThrow('needs at least one stage')
-    const prioritized = { id: 'reader', kind: SEQUENCE_INPUT_READER_ID, commands: [{ ...QCF_PUNCH, priority: 1.5 }] }
+    const fractionalPriority = 1.5
+    const prioritized = { id: READER_ID, kind: SEQUENCE_INPUT_READER_ID, config: TEST_READER_CONFIG, commands: [{ ...QCF_PUNCH, priority: fractionalPriority }] }
     expect(() => sequenceInputReader(prioritized, player, { direction: {}, held: [], pressed: [], released: [] }, { tick: 1 })).toThrow('invalid priority')
   })
 })

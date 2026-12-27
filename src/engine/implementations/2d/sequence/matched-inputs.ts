@@ -1,7 +1,17 @@
 import { getButtonInput, MATCHED_INPUT_KIND, type MatchedInput } from '@/engine'
-import type { CandidateMatch } from './types'
 
 type DirectionRange = { startTick: number; endTick: number }
+
+// A lone direction is likely movement.
+export const MIN_TRY_DIRECTIONS = 2
+
+export function getMatchedEntryTick(entry: MatchedInput): number {
+  return entry.kind === MATCHED_INPUT_KIND.HOLD ? entry.startTick : entry.tick
+}
+
+export function getFirstTick(matched: readonly MatchedInput[]): number {
+  return Math.min(...matched.map((entry) => getMatchedEntryTick(entry)))
+}
 
 // Earlier stages of a chain are finished moves of their own.
 export function getFinalStage(entries: readonly MatchedInput[]): MatchedInput[] {
@@ -12,10 +22,6 @@ export function getFinalStage(entries: readonly MatchedInput[]): MatchedInput[] 
 export function coversDirections(entries: readonly MatchedInput[], used: readonly DirectionRange[]): boolean {
   const directions = getDirections(entries)
   return used.every((range) => directions.some(({ startTick, endTick }) => startTick <= range.endTick && endTick >= range.startTick))
-}
-
-export function getLeniencies({ stages }: CandidateMatch): string[] {
-  return [...new Set(stages.flatMap(({ leniencies = [] }) => leniencies))]
 }
 
 export function getButtonInputs(entries: readonly MatchedInput[]) {

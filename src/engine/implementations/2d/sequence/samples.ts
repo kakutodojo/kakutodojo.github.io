@@ -68,11 +68,6 @@ export function getDirectionStep(direction: Direction, facing: SignFacing): Dire
   return STEPS_BY_VECTOR_INDEX[getVectorIndex(horizontal * facing, vertical)] ?? DIRECTION_STEP.NEUTRAL
 }
 
-export function isDiagonalStep(step: DirectionStep): boolean {
-  const { x, y } = DIRECTION_STEP_VECTOR[step]
-  return x !== AXIS_NEUTRAL && y !== AXIS_NEUTRAL
-}
-
 export function isStepInRegion(step: DirectionStep, region: DirectionRegion): boolean {
   const { axis, sign } = REGION_VECTOR[region]
   const { x, y } = DIRECTION_STEP_VECTOR[step]

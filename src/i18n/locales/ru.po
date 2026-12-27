@@ -491,10 +491,6 @@ msgid "inputTrainer.feedback.cueHoldLongerGeneric"
 msgstr "Держите дольше."
 
 #: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.cueIncludeDiagonal"
-msgstr "Проходите через диагональ."
-
-#: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.cueIncludeDirection"
 msgstr "Добавьте направление {direction}."
 
@@ -527,10 +523,6 @@ msgid "inputTrainer.feedback.cuePressButtonSooner"
 msgstr "Нажмите кнопку раньше."
 
 #: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.cuePressNotRelease"
-msgstr "Нажимайте кнопку, а не отпускайте её."
-
-#: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.cuePressOnlyGoal"
 msgstr "Нажимайте только кнопки для {goal}."
 
@@ -541,10 +533,6 @@ msgstr "Нажимайте {buttons} вместе."
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.cuePressWithDirection"
 msgstr "Нажимайте {button} вместе с {direction}."
-
-#: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.cuePressWithLastDirection"
-msgstr "Нажимайте кнопку вместе с последним направлением."
 
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.cueReleaseButtonLater"
@@ -593,10 +581,6 @@ msgstr "Используйте {counted}."
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.cueWaitBeforeButton"
 msgstr "Подождите чуть дольше перед {button}."
-
-#: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.cueWaitForDirection"
-msgstr "Дождитесь {direction} перед нажатием кнопки."
 
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.cueWaitForGo"
@@ -693,22 +677,6 @@ msgstr "Сработало последнее нажатие {button} после
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.lengthAboveShortest"
 msgstr "{move}: {duration}. Минимум — {minFrames}."
-
-#: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.leniencyEarlyButton"
-msgstr "Кнопка нажата раньше последнего направления, но игра это засчитала."
-
-#: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.leniencyGeneric"
-msgstr "Игра засчитала ввод за счёт допусков."
-
-#: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.leniencyNegativeEdge"
-msgstr "Приём сработал на отпускание кнопки, а не на нажатие."
-
-#: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.leniencySkippedDiagonal"
-msgstr "Движение пропустило диагональ, но игра это засчитала."
 
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.missingDirection"
@@ -819,10 +787,6 @@ msgid "inputTrainer.feedback.releaseMissed"
 msgstr "Вы отпустили {input} всего на {duration}, и игра увидела одно долгое нажатие."
 
 #: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.releaseNotCounted"
-msgstr "Игра не считает отпускание кнопки нажатием."
-
-#: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.secondPressWorked"
 msgstr "Сработало второе нажатие {button}. Первое было на {duration} раньше, чем нужно, и игра его пропустила."
 
@@ -837,10 +801,6 @@ msgstr "Второе нажатие {direction}: на {duration} позже."
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.shortestLength"
 msgstr "{move}: {duration}. Это минимум."
-
-#: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.skippedDiagonal"
-msgstr "В движении пропущена диагональ, а здесь она нужна."
 
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.startedBeforeGo"
@@ -1198,22 +1158,6 @@ msgstr "Отмена так рано, как только возможно"
 #: src/features/input-trainer/stage-details.ts
 msgid "inputTrainer.stage.idealInputs"
 msgstr "Весь ввод на идеальных кадрах"
-
-#: src/features/input-trainer/stage-details.ts
-msgid "inputTrainer.stage.leniencyEarlyButton"
-msgstr "Кнопка нажата раньше последнего направления (засчитано)"
-
-#: src/features/input-trainer/stage-details.ts
-msgid "inputTrainer.stage.leniencyGeneric"
-msgstr "Засчитано с допуском ввода"
-
-#: src/features/input-trainer/stage-details.ts
-msgid "inputTrainer.stage.leniencyNegativeEdge"
-msgstr "Сработало на отпускание кнопки (засчитано)"
-
-#: src/features/input-trainer/stage-details.ts
-msgid "inputTrainer.stage.leniencySkippedDiagonal"
-msgstr "Пропущена диагональ (засчитано)"
 
 #: src/features/input-trainer/stage-details.ts
 msgid "inputTrainer.stage.motionLength"

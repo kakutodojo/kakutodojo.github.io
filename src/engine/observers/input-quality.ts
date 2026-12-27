@@ -33,6 +33,7 @@ export const INPUT_GRADE = {
 type InputGrade = typeof INPUT_GRADE[keyof typeof INPUT_GRADE]
 
 const GRADES_BEST_FIRST: readonly InputGrade[] = Object.values(INPUT_GRADE)
+const PERFECT_GRADE_RANK = 0
 
 export type GradeThresholds = {
   nearPerfectOffsetFrames: number
@@ -43,21 +44,18 @@ const DEFAULT_GRADE_THRESHOLDS: GradeThresholds = { nearPerfectOffsetFrames: 1, 
 
 const MAX_SCORE = 100
 const OFFSET_FRAME_PENALTY = 5
-const LENIENCY_PENALTY = 10
 const RETRY_PENALTY = 15
 const RETRIES_BEFORE_EXTRA_DOWNGRADE = 1
 const HELD_INPUT_LOOKBACK_FRAMES = 1
 
 export const GRADE_DRIVER = {
   PART: 'part',
-  LENIENCY: 'leniency',
   EARLY_INPUT: 'early-input',
   RETRY: 'retry',
 } as const
 
 export type GradeDriver =
   | { kind: typeof GRADE_DRIVER.PART; stage: number; part: InputPart }
-  | { kind: typeof GRADE_DRIVER.LENIENCY; leniency: string; stage?: number }
   | { kind: typeof GRADE_DRIVER.EARLY_INPUT }
   | { kind: typeof GRADE_DRIVER.RETRY }
 
@@ -74,7 +72,6 @@ type StageQuality = {
   gapFromPrevious?: number
   gapMarginFrames?: number
   strayDirections: StrayDirection[]
-  leniencyUsed?: readonly string[]
 }
 
 export type InputQualityReport = {
@@ -119,15 +116,11 @@ function pickGradeDriver(
   offsetRank: number,
   flawRank: number,
   worstPart: { stage: number; part: InputPart } | undefined,
-  stages: readonly StageQuality[],
-  { leniencyUsed = [], earlyInputs = [], earlierTries = [] }: TargetAnalysis,
+  { earlyInputs = [], earlierTries = [] }: TargetAnalysis,
 ): GradeDriver | undefined {
   if (worstPart && offsetRank > flawRank) return { kind: GRADE_DRIVER.PART, ...worstPart }
   if (earlyInputs.length > 0) return { kind: GRADE_DRIVER.EARLY_INPUT }
-  if (earlierTries.length > 0) return { kind: GRADE_DRIVER.RETRY }
-  const [leniency] = leniencyUsed
-  if (leniency === undefined) return undefined
-  return { kind: GRADE_DRIVER.LENIENCY, leniency, stage: stages.find(({ leniencyUsed: used }) => used?.includes(leniency))?.stage }
+  return earlierTries.length > 0 ? { kind: GRADE_DRIVER.RETRY } : undefined
 }
 
 function gradeInput(
@@ -135,7 +128,7 @@ function gradeInput(
   analysis: TargetAnalysis,
   thresholds: GradeThresholds,
 ): { grade: InputGrade; gradeDriver?: GradeDriver; score: number } {
-  const { leniencyUsed = [], earlyInputs = [], earlierTries = [] } = analysis
+  const { earlyInputs = [], earlierTries = [] } = analysis
   const stageParts = stages.flatMap(({ stage, parts }) => parts.map((part) => ({ stage, part })))
   const offsets = stageParts.map(({ part }) => Math.abs(part.offsetFrames))
   const worstPart = stageParts.reduce<{ stage: number; part: InputPart } | undefined>((worst, candidate) => {
@@ -144,17 +137,15 @@ function gradeInput(
     return !worst || offset > Math.abs(worst.part.offsetFrames) ? candidate : worst
   }, undefined)
   const retries = earlyInputs.length + earlierTries.length
-  const hasFlaw = leniencyUsed.length > 0 || retries > 0
   const extraDowngrades = Math.max(0, retries - RETRIES_BEFORE_EXTRA_DOWNGRADE)
-  const flawRank = hasFlaw ? GRADES_BEST_FIRST.indexOf(INPUT_GRADE.GOOD) + extraDowngrades : 0
+  const flawRank = retries > 0 ? GRADES_BEST_FIRST.indexOf(INPUT_GRADE.GOOD) + extraDowngrades : PERFECT_GRADE_RANK
   const offsetRank = GRADES_BEST_FIRST.indexOf(getOffsetGrade(Math.max(0, ...offsets), thresholds))
   const rank = Math.max(flawRank, offsetRank)
   const penalty = offsets.reduce((total, offset) => total + offset, 0) * OFFSET_FRAME_PENALTY
-    + leniencyUsed.length * LENIENCY_PENALTY
     + retries * RETRY_PENALTY
   return {
     grade: GRADES_BEST_FIRST[rank] ?? INPUT_GRADE.FAIR,
-    gradeDriver: pickGradeDriver(offsetRank, flawRank, worstPart, stages, analysis),
+    gradeDriver: pickGradeDriver(offsetRank, flawRank, worstPart, analysis),
     score: Math.max(0, MAX_SCORE - penalty),
   }
 }
@@ -224,7 +215,6 @@ export function createInputQualityAnalyzer<TPlayer extends PlayerState<unknown>>
       firstHold: getFirstHold(inputs),
       ...getGapMetrics(stage, timing ?? {}),
       strayDirections: findStrayDirections(history, inputs, ({ direction, facing }) => describeDirection(direction, facing)),
-      leniencyUsed: timing?.leniencyUsed,
     }
   }
 

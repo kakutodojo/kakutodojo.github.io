@@ -155,7 +155,7 @@ export function measureStage(
     if (minFrames !== undefined) parts.push({ part: INPUT_PART.HOLD, inputs: [input], offsetFrames: heldFrames - minFrames })
   }
   if (timing?.gapFromPrevious !== undefined && timing.idealGapFromPrevious !== undefined) {
-    // Leniency already accounts for gaps shorter than ideal.
+    // Shorter forms can beat the ideal gap.
     const offsetFrames = Math.max(0, timing.gapFromPrevious - timing.idealGapFromPrevious)
     parts.push({ part: INPUT_PART.STAGE_GAP, inputs: [], offsetFrames })
   }

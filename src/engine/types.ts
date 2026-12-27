@@ -163,7 +163,6 @@ export type RecognizedCommand = {
   commandId: string
   tick: number
   matched: MatchedInput[]
-  leniencyUsed?: string[]
   replaces?: { commandId: string; tick: number }
 }
 

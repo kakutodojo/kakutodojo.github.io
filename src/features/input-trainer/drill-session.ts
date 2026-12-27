@@ -29,6 +29,7 @@ const DISPLAYED_RUNS = 12
 
 export type InputBeforeGo = {
   directions: readonly DirectionStep[]
+  directionsAfterGo: readonly DirectionStep[]
   buttons: readonly string[]
   heldUntilTick?: number
 }
@@ -90,12 +91,18 @@ function hasInput({ direction, held }: InputRuns[number]): boolean {
   return held.length > 0 || !isNeutralDirection(direction)
 }
 
-function getInputBeforeGo(runs: InputRuns, attemptStartTick: number, facing: SignFacing): InputBeforeGo | undefined {
+function getEnteredDirections(runs: InputRuns, facing: SignFacing): DirectionStep[] {
+  return runs
+    .map(({ direction }) => getDirectionStep(direction, facing))
+    .filter((step, index, steps) => step !== DIRECTION_STEP.NEUTRAL && step !== steps[index - 1])
+}
+
+function getInputBeforeGo(runs: InputRuns, runsAfterGo: InputRuns, attemptStartTick: number, facing: SignFacing): InputBeforeGo | undefined {
   const last = runs.at(-1)
   if (!runs.some((run) => hasInput(run))) return undefined
-  const steps = runs.map(({ direction }) => getDirectionStep(direction, facing))
   return {
-    directions: [...new Set(steps)].filter((step) => step !== DIRECTION_STEP.NEUTRAL),
+    directions: getEnteredDirections(runs, facing),
+    directionsAfterGo: getEnteredDirections(runsAfterGo, facing),
     buttons: [...new Set(runs.flatMap(({ held }) => held))],
     heldUntilTick: last && hasInput(last) ? attemptStartTick : undefined,
   }
@@ -278,12 +285,12 @@ function startSession(definition: SessionDefinition<SignFacing> & { goal: Comman
       const oldRuns = getRuns().filter(({ startTick }) => startTick < attemptStartedAtTick)
       const countdownStart = attemptStartedAtTick - countdownFrames
       const { facing } = DRILL_SIDES[options.side]
+      const runs = getRunsSinceGo(current, result.tick)
       const inputBeforeGo = result.success
         ? undefined
-        : getInputBeforeGo(clipRuns(getRuns(), countdownStart, attemptStartedAtTick - 1), attemptStartedAtTick, facing)
+        : getInputBeforeGo(clipRuns(getRuns(), countdownStart, attemptStartedAtTick - 1), runs, attemptStartedAtTick, facing)
       const times = rawInputLog.takeAttempt(getGoTick(current), result.tick)
       const timing = getAttemptTiming({ goal: definition.goal, attempt: times, holds: rawInputLog.getHolds(), facing, hasCancelledMove, analysis: result.report?.analysis })
-      const runs = getRunsSinceGo(current, result.tick)
       const beforeGo = oldRuns.at(-1)
       const firstRead = runs.find(({ startTick }) => startTick === attemptStartedAtTick)
       const heldBeforeGo = firstRead?.held.some((button) => beforeGo?.held.includes(button)) === true

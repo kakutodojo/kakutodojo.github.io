@@ -3,7 +3,7 @@ import type { DirectionNotation } from '@/lib/eddieinput'
 import type { CONFIGURABLE_MACRO_KIND } from '@/lib/eddieinput-config-generation.js'
 import type { EddienputConfiguration } from '../../../schemas/eddienput-config.generated'
 import type { CancelledMove } from '@/engine/implementations/2d/sequence/command'
-import type { SequenceReaderConfig } from '@/engine/implementations/2d/sequence/presets'
+import type { SequenceReaderConfig } from '@/engine/implementations/2d/sequence/reader-config'
 import type { MoveInputCommandOptions } from '@/lib/move-input-to-command'
 import type { NotationProfileId } from '@/lib/notation-profiles'
 import type { InputExerciseGameModeDefinition, InputExerciseGoal } from '@/engine/implementations/game-modes/input-exercise-goal'
@@ -42,7 +42,7 @@ export type Game = {
   configs?: SparseRecord<SchemeId, EddienputConfiguration>
   notationProfile?: NotationProfileId
   inputDelayFrames?: number
-  inputReader?: Omit<SequenceReaderConfig, 'preset' | 'buttonPriority' | 'negativeEdgeOnPress'>
+  inputReader?: Omit<SequenceReaderConfig, 'buttonPriority'>
   inputMotions?: MoveInputCommandOptions['motions']
   inputMoves?: InputMove[]
   inputExercises?: InputExercise[]

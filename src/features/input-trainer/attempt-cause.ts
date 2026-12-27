@@ -1,9 +1,8 @@
 import { BUTTON_EDGE, getMatchedInputName, INPUT_EDGE_KIND, MATCHED_INPUT_KIND, type CommandDescription, type DirectionDescription, type MatchedInput } from '@/engine'
 import { SEQUENCE_CHECK, type SequenceCheck } from '@/engine/implementations/2d/sequence/checks'
 import { BUTTON_TRIGGER_KIND, DIRECTION_PATTERN_KIND } from '@/engine/implementations/2d/sequence/command'
-import { LENIENCY, type RequestedLeniency } from '@/engine/implementations/2d/sequence/leniency'
-import { isDiagonalStep, isStepInRegion } from '@/engine/implementations/2d/sequence/samples'
-import { isDirectionRegion, isDirectionStep } from '@/engine/implementations/2d/sequence/validation'
+import { isStepInRegion } from '@/engine/implementations/2d/sequence/samples'
+import { isDirectionRegion } from '@/engine/implementations/2d/sequence/validation'
 import { ATTEMPT_END_REASON } from '@/engine/implementations/game-modes/input-exercise'
 import type { FailedTry, MissedCheck } from '@/engine/observers/input-analysis'
 import { GRADE_DRIVER, type GradeDriver, type InputQualityReport } from '@/engine/observers/input-quality'
@@ -15,6 +14,7 @@ import { getMotionOptions, type MotionSteps } from './input-timing'
 type CauseDrillContext = Pick<Drill, 'goal' | 'moves' | 'cancelledMoveName' | 'buttons'>
 
 const FIRST_STAGE_INDEX = 0
+const UNKNOWN_DIRECTION = ''
 
 export const MISS_SUBJECT = { BUTTON: 'button', MOVE: 'move' } as const
 type MissSubject = typeof MISS_SUBJECT[keyof typeof MISS_SUBJECT]
@@ -23,6 +23,7 @@ export const DIRECTION_PROGRESS = {
   START: 'start',
   CONTINUE: 'continue',
   REPEAT: 'repeat',
+  SKIPPED: 'skipped',
 } as const
 type DirectionProgress = typeof DIRECTION_PROGRESS[keyof typeof DIRECTION_PROGRESS]
 
@@ -35,7 +36,6 @@ export const ATTEMPT_CAUSE_KIND = {
   HOLD_LENGTH: 'hold-length',
   FOLLOW_UP_TIMING: 'follow-up-timing',
   LATE_CANCEL: 'late-cancel',
-  USED_LENIENCY: 'used-leniency',
   IGNORED_EARLY_PRESS: 'ignored-early-press',
   SUCCEEDED_AFTER_RETRY: 'succeeded-after-retry',
   WRONG_CHOSEN_INPUT: 'wrong-chosen-input',
@@ -56,8 +56,6 @@ export const ATTEMPT_CAUSE_KIND = {
   HOLD_DURATION_MISSED: 'hold-duration-missed',
   TURN_TOO_SLOW: 'turn-too-slow',
   FOLLOW_UP_MISSED: 'follow-up-missed',
-  SKIPPED_DIAGONAL: 'skipped-diagonal',
-  NEGATIVE_EDGE_DISALLOWED: 'negative-edge-disallowed',
   CHARGE_TOO_SHORT: 'charge-too-short',
   MISSING_DIRECTION: 'missing-direction',
   INCOMPLETE_MOTION: 'incomplete-motion',
@@ -82,7 +80,6 @@ export type AttemptCause =
   | { kind: typeof ATTEMPT_CAUSE_KIND.HOLD_LENGTH; input: string; offsetFrames: number }
   | { kind: typeof ATTEMPT_CAUSE_KIND.FOLLOW_UP_TIMING; offsetFrames: number }
   | { kind: typeof ATTEMPT_CAUSE_KIND.LATE_CANCEL; buttons: readonly string[]; frames: number; minFrames: number }
-  | { kind: typeof ATTEMPT_CAUSE_KIND.USED_LENIENCY; leniency: string; direction?: string }
   | { kind: typeof ATTEMPT_CAUSE_KIND.IGNORED_EARLY_PRESS; inputs: readonly string[]; framesEarly: readonly number[] }
   | { kind: typeof ATTEMPT_CAUSE_KIND.SUCCEEDED_AFTER_RETRY; failedTries: number; firstTryCause?: AttemptCause }
   | { kind: typeof ATTEMPT_CAUSE_KIND.WRONG_CHOSEN_INPUT; usedInputId: string; isButton: boolean }
@@ -103,8 +100,6 @@ export type AttemptCause =
   | { kind: typeof ATTEMPT_CAUSE_KIND.HOLD_DURATION_MISSED; actual: number; allowed: number; input?: string }
   | { kind: typeof ATTEMPT_CAUSE_KIND.TURN_TOO_SLOW; actual: number; allowed: number }
   | { kind: typeof ATTEMPT_CAUSE_KIND.FOLLOW_UP_MISSED; actual: number; allowed: number; isDash: boolean }
-  | { kind: typeof ATTEMPT_CAUSE_KIND.SKIPPED_DIAGONAL }
-  | { kind: typeof ATTEMPT_CAUSE_KIND.NEGATIVE_EDGE_DISALLOWED }
   | { kind: typeof ATTEMPT_CAUSE_KIND.CHARGE_TOO_SHORT; input: string; held: number; required: number }
   | { kind: typeof ATTEMPT_CAUSE_KIND.MISSING_DIRECTION; step: string; progress: DirectionProgress }
   | { kind: typeof ATTEMPT_CAUSE_KIND.INCOMPLETE_MOTION; directions: DirectionDescription; buttons?: readonly string[] }
@@ -243,23 +238,24 @@ const MISS_CAUSE_BUILDERS: Readonly<Record<string, MissCauseBuilder>> = {
   [SEQUENCE_CHECK.CHORD_WINDOW]: ({ stage, actual, allowed }, { matched, command }) => (
     { kind: ATTEMPT_CAUSE_KIND.CHORD_TOO_WIDE, actual, allowed, buttons: getStageChordButtons(matched, stage, command) }
   ),
-  [SEQUENCE_CHECK.DIRECTION_STEP_GAP]: ({ actual, allowed, direction = '', nextDirection = '' }) => (
+  [SEQUENCE_CHECK.DIRECTION_STEP_GAP]: ({ actual, allowed, direction = UNKNOWN_DIRECTION, nextDirection = UNKNOWN_DIRECTION }) => (
     { kind: ATTEMPT_CAUSE_KIND.MOTION_STEP_TOO_SLOW, actual, allowed, from: direction, to: nextDirection }
   ),
-  [SEQUENCE_CHECK.DOUBLE_TAP_HOLD]: ({ actual, allowed, direction = '' }) => ({ kind: ATTEMPT_CAUSE_KIND.DOUBLE_TAP_HOLD_TOO_LONG, actual, allowed, step: direction }),
-  [SEQUENCE_CHECK.DOUBLE_TAP_NEUTRAL]: ({ actual, allowed, direction = '' }) => ({ kind: ATTEMPT_CAUSE_KIND.DOUBLE_TAP_NEUTRAL_TOO_LONG, actual, allowed, step: direction }),
+  [SEQUENCE_CHECK.DOUBLE_TAP_HOLD]: ({ actual, allowed, direction = UNKNOWN_DIRECTION }) => ({ kind: ATTEMPT_CAUSE_KIND.DOUBLE_TAP_HOLD_TOO_LONG, actual, allowed, step: direction }),
+  [SEQUENCE_CHECK.DOUBLE_TAP_NEUTRAL]: ({ actual, allowed, direction = UNKNOWN_DIRECTION }) => ({ kind: ATTEMPT_CAUSE_KIND.DOUBLE_TAP_NEUTRAL_TOO_LONG, actual, allowed, step: direction }),
   [SEQUENCE_CHECK.DOUBLE_TAP_DIRECTION]: () => ({ kind: ATTEMPT_CAUSE_KIND.DOUBLE_TAP_STRAY_DIRECTION }),
   [SEQUENCE_CHECK.HELD_BUTTONS]: () => ({ kind: ATTEMPT_CAUSE_KIND.BUTTON_RELEASED_TOO_EARLY }),
   [SEQUENCE_CHECK.HOLD_DURATIONS]: ({ stage, actual, allowed }, { matched }) => (
     { kind: ATTEMPT_CAUSE_KIND.HOLD_DURATION_MISSED, actual, allowed, input: getStageHoldInput(matched, stage) }
   ),
   [SEQUENCE_CHECK.TURN_DURATION]: ({ actual, allowed }) => ({ kind: ATTEMPT_CAUSE_KIND.TURN_TOO_SLOW, actual, allowed }),
+  [SEQUENCE_CHECK.MISSING_DIRECTION]: ({ direction = UNKNOWN_DIRECTION }) => (
+    { kind: ATTEMPT_CAUSE_KIND.MISSING_DIRECTION, step: direction, progress: DIRECTION_PROGRESS.SKIPPED }
+  ),
   [SEQUENCE_CHECK.STAGE_GAPS]: ({ stage, actual, allowed }, { drill }) => (
     { kind: ATTEMPT_CAUSE_KIND.FOLLOW_UP_MISSED, actual, allowed, isDash: isTapStage(drill.goal, stage) }
   ),
-  [LENIENCY.SKIPPED_DIAGONAL]: () => ({ kind: ATTEMPT_CAUSE_KIND.SKIPPED_DIAGONAL }),
-  [LENIENCY.NEGATIVE_EDGE]: () => ({ kind: ATTEMPT_CAUSE_KIND.NEGATIVE_EDGE_DISALLOWED }),
-} satisfies Record<SequenceCheck | RequestedLeniency, MissCauseBuilder>
+} satisfies Record<SequenceCheck, MissCauseBuilder>
 
 export function getMissCause(miss: MissedCheck, context: MissContext): AttemptCause | undefined {
   return MISS_CAUSE_BUILDERS[miss.check]?.(miss, context)
@@ -348,14 +344,6 @@ function getDriverCause(driver: GradeDriver, report: InputQualityReport, drill: 
   switch (driver.kind) {
     case GRADE_DRIVER.PART:
       return getPartCause(driver.part, driver.stage, report, drill)
-    case GRADE_DRIVER.LENIENCY:
-      return {
-        kind: ATTEMPT_CAUSE_KIND.USED_LENIENCY,
-        leniency: driver.leniency,
-        direction: driver.leniency === LENIENCY.EARLY_BUTTON && driver.stage !== undefined
-          ? getStageDirection(report.analysis.matched, driver.stage, drill.goal)
-          : undefined,
-      }
     case GRADE_DRIVER.EARLY_INPUT: {
       const early = getEarlyPresses(report)
       return {
@@ -385,8 +373,6 @@ function findMatchingUnseenInput(cause: AttemptCause, unseenInputs: readonly Uns
       return unseenInputs.filter((unseen) => unseen.inputKind === INPUT_EDGE_KIND.BUTTON && cause.events.some(({ groups, trigger }) => (
         groups.flat().includes(unseen.input) && (trigger === BUTTON_TRIGGER_KIND.RELEASE ? unseen.change === BUTTON_EDGE.RELEASE : unseen.change === BUTTON_EDGE.PRESS)
       ))).at(-1)
-    case ATTEMPT_CAUSE_KIND.SKIPPED_DIAGONAL:
-      return unseenInputs.filter((unseen) => unseen.inputKind === INPUT_EDGE_KIND.CONTROL && isDirectionStep(unseen.input) && isDiagonalStep(unseen.input)).at(-1)
     case ATTEMPT_CAUSE_KIND.MISSING_DIRECTION:
       return unseenInputs.filter((unseen) => unseen.inputKind === INPUT_EDGE_KIND.CONTROL && unseen.input === cause.step).at(-1)
     case ATTEMPT_CAUSE_KIND.NO_INPUT:
@@ -469,6 +455,18 @@ function hasEnteredStep(steps: MotionSteps, { directions }: InputBeforeGo): bool
   )))
 }
 
+function runsAcrossGo(steps: MotionSteps, { directions, directionsAfterGo }: InputBeforeGo): boolean {
+  let entered = 0
+  for (const direction of directions) if (steps[entered]?.accepts?.includes(direction)) entered += 1
+  return steps.some((_, index) => {
+    if (index === 0 || index > entered) return false
+    return steps.slice(index).every(({ accepts = [] }, offset) => {
+      const direction = directionsAfterGo[offset]
+      return direction !== undefined && accepts.includes(direction)
+    })
+  })
+}
+
 function lostInputBeforeGo(cause: AttemptCause, { report }: DrillResult, beforeGo: InputBeforeGo, { goal }: CauseDrillContext): boolean {
   const isFirstStage = report?.analysis.stage === FIRST_STAGE_INDEX
   switch (cause.kind) {
@@ -484,6 +482,9 @@ function lostInputBeforeGo(cause: AttemptCause, { report }: DrillResult, beforeG
     case ATTEMPT_CAUSE_KIND.MISSING_DIRECTION: {
       if (cause.progress === DIRECTION_PROGRESS.REPEAT) return beforeGo.directions.some((direction) => direction === cause.step)
       const directions = goal.stages[FIRST_STAGE_INDEX]?.directions
+      if (cause.progress === DIRECTION_PROGRESS.SKIPPED) {
+        return isFirstStage && report.failedTries === 0 && directions !== undefined && getMotionOptions(directions).some((steps) => runsAcrossGo(steps, beforeGo))
+      }
       return cause.progress === DIRECTION_PROGRESS.START && directions !== undefined
         && getMotionOptions(directions).some((steps) => hasEnteredStep(steps.slice(0, 1), beforeGo))
     }

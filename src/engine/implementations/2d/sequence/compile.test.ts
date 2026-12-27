@@ -41,7 +41,6 @@ describe('invalid commands', () => {
     ['unknown example directions', withRotation({ exampleSteps: ['sideways'] }), 'invalid rotation exampleSteps'],
     ['empty direction sets', withRotation({ directionSets: [] }), 'invalid rotation directionSets'],
     ['a direction set with an unknown direction', withRotation({ directionSets: [[['sideways']]] }), 'invalid rotation directionSets'],
-    ['a skippedDiagonals value that is not a boolean', compile({ stages: [{ directions: { kind: DIRECTION_PATTERN_KIND.SEQUENCE, steps: [DOWN] } }], skippedDiagonals: 'yes' }), 'invalid skippedDiagonals'],
   ])('rejects %s', (_problem, run, message) => {
     expect(run).toThrow(message)
   })

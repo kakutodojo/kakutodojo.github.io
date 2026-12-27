@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DIRECTION_STEP } from '@/engine/implementations/2d/directions'
 import { SEQUENCE_CHECK } from '@/engine/implementations/2d/sequence/checks'
-import { LENIENCY } from '@/engine/implementations/2d/sequence/leniency'
 import {
   BUTTON_TRIGGER_KIND,
   DIRECTION_PATTERN_KIND,
@@ -9,7 +8,7 @@ import {
   SEQUENCE_COMMAND_KIND,
   type SequenceCommand,
 } from '@/engine/implementations/2d/sequence/command'
-import { createSequenceHarness, type HarnessFrameOptions } from '@/engine/implementations/2d/sequence/test-harness'
+import { createSequenceHarness, parseFrames, type HarnessFrameOptions } from '@/engine/implementations/2d/sequence/test-harness'
 import {
   moveInputToCommand,
   type AlternativePatternInput,
@@ -18,7 +17,7 @@ import {
   type MoveInputCommandOptions,
   type RotationPatternOptions,
 } from './move-input-to-command'
-import { SEQUENCE_READER_PRESET, type SequenceReaderConfig } from '@/engine/implementations/2d/sequence/presets'
+import type { SequenceReaderConfig } from '@/engine/implementations/2d/sequence/reader-config'
 import { SEQUENCE_INPUT_READER_ID, sequenceInputReaderMetadata } from '@/engine/implementations/2d/sequence/composition'
 
 type ReaderOptions = {
@@ -198,7 +197,7 @@ describe('target analysis per-frame behavior', () => {
   it('accepts a motion entered straight from walking or crouching and counts from the first press', () => {
     const restFrames = 30
     for (const [command, directions] of [['623P', ['6', '2', '3']], ['236P', ['2', '3', '6']]] as const) {
-      const h = harness(command, { readerConfig: { preset: SEQUENCE_READER_PRESET.STRICT } })
+      const h = harness(command)
       h.run([...holdFrames({ direction: directions[0] }, restFrames), { direction: directions[1] }])
       const result = h.step({ direction: directions[2], press: ['P'] })
       expect(result.analysis.completed).toBe(true)
@@ -301,7 +300,7 @@ describe('target analysis per-frame behavior', () => {
     expect(samePunchTwice.step({ direction: '6', press: ['LP'] }).analysis.completed).toBe(false)
   })
 
-  it('does not count the release of an earlier stage press as negative edge', () => {
+  it('does not count the release of an earlier stage press as another press', () => {
     const h = harness('LP > LP')
     h.step({ press: ['LP'] })
     expect(h.step({ release: ['LP'] }).analysis.completed).toBe(false)
@@ -408,7 +407,7 @@ describe('target analysis per-frame behavior', () => {
     const strictResult = strict.step({ direction: '6', press: ['P'] })
     expect(strictResult.analysis.completed).toBe(true)
 
-    const skipStrict = harness('632146P', { readerConfig: { preset: SEQUENCE_READER_PRESET.STRICT } })
+    const skipStrict = harness('632146P')
     for (const direction of ['6', '2', '1', '4', '6']) skipStrict.step({ direction })
     const skipResult = skipStrict.step({ direction: '6', press: ['P'] })
     expect(skipResult.analysis.completed).toBe(false)
@@ -489,59 +488,17 @@ describe('target analysis per-frame behavior', () => {
     expect(result.analysis.matched.find((entry) => entry.kind === 'hold')).toMatchObject({ inputKind: 'button', input: 'up' })
   })
 
-  it('supports preset profiles and leniency reporting', () => {
-    const skipped = harness('236P', { readerConfig: { preset: SEQUENCE_READER_PRESET.STANDARD } })
-    skipped.step({ direction: '2' })
-    skipped.step({ direction: '6' })
-    const result = skipped.step({ direction: '6', press: ['P'] })
-    expect(result.analysis.completed).toBe(true)
-    expect(result.analysis.leniencyUsed).toContain(LENIENCY.SKIPPED_DIAGONAL)
-
-    const strict = harness('236P', { readerConfig: { preset: SEQUENCE_READER_PRESET.STRICT } })
-    strict.step({ direction: '2' })
-    strict.step({ direction: '6' })
-    const rejected = strict.step({ direction: '6', press: ['P'] })
-    expect(rejected.analysis.completed).toBe(false)
+  it('needs a press with the last direction or after it', () => {
+    const complete = (frames: string) => harness('236P').run(parseFrames(frames)).some(({ analysis }) => analysis.completed)
+    expect(complete('2 3 6+P')).toBe(true)
+    expect(complete('2 3 6 6+P')).toBe(true)
+    expect(complete('2 3+P 6')).toBe(false)
+    expect(complete('5+P 5*5 2 3 6-P')).toBe(false)
   })
 
-  it('accepts an early button within the profile window but not in strict mode', () => {
-    const standard = harness('236P')
-    standard.step({ direction: '2' })
-    standard.step({ direction: '3', press: ['P'] })
-    const accepted = standard.step({ direction: '6' })
-    expect(accepted.analysis.completed).toBe(true)
-    expect(accepted.analysis.leniencyUsed).toContain(LENIENCY.EARLY_BUTTON)
-
-    const strict = harness('236P', { readerConfig: { preset: SEQUENCE_READER_PRESET.STRICT } })
-    strict.step({ direction: '2' })
-    strict.step({ direction: '3', press: ['P'] })
-    const rejected = strict.step({ direction: '6' })
-    expect(rejected.analysis.completed).toBe(false)
-  })
-
-  it('accepts negative edge only when the config turns it on', () => {
-    for (const negativeEdgeOnPress of [false, true]) {
-      const h = harness('236P', { readerConfig: { negativeEdgeOnPress } })
-      h.step({ press: ['P'] })
-      h.step()
-      h.step({ direction: '2' })
-      h.step({ direction: '3' })
-      h.step({ direction: '6' })
-      const result = h.step({ direction: '6', release: ['P'] })
-      if (!negativeEdgeOnPress) {
-        expect(result.analysis.completed).toBe(false)
-        expect(h.step({ direction: '6', press: ['P'] }).analysis.completed).toBe(true)
-      } else {
-        expect(result.analysis.completed).toBe(true)
-        expect(result.analysis.leniencyUsed).toContain(LENIENCY.NEGATIVE_EDGE)
-      }
-    }
-  })
-
-  it('requires a press within the cancel window even when negative edge is enabled', () => {
+  it('requires a press within the cancel window', () => {
     const h = harness('66P', {
       commandOptions: { cancelledMove: { minFrames: 3, activeFrames: 12, maxFrames: 30 } },
-      readerConfig: { negativeEdgeOnPress: true },
     })
     h.step({ press: ['P'] })
     for (let index = 0; index < 31; index += 1) h.step()

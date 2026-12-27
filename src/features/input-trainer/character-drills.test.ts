@@ -286,6 +286,8 @@ describe('the countdown', () => {
 
   it.each([
     ['a motion whose first direction came early', 'qcf-p', `${ONE_FRAME_BEFORE_GO} 2 3 6+LP 5-LP*8`],
+    ['a dragon punch whose 6 and 2 came early', 'dp-p', '5*54 6*3 2*3 3*2 6+LP 5-LP*8'],
+    ['a dragon punch whose 6 came early', 'dp-p', '5*57 6*3 2*2 3*2 6+LP 5-LP*8'],
     ['a charge released before “Go!”', 'charge-back-p', '5*10 4*50 6+LP 5-LP*8'],
     ['the first tap of a dash', 'dash', `5*58 6 5 6 ${NEUTRAL_NUMPAD_DIRECTION}*${WAIT_THROUGH_COUNTDOWN_AND_TIMEOUT}`],
   ])('blames the early start for %s', (_, exerciseId, frames) => {
@@ -299,6 +301,8 @@ describe('the countdown', () => {
     ['an unrelated direction', 'qcf-p', '5*40 6*3 5*17 2 3 6*14 6+LP 5-LP*8', PRESS_LP_WITH_FORWARD_CUE],
     ['the first direction, held into a complete motion', 'qcf-p', '5*40 2*22 3 6*14 6+LP 5-LP*8', PRESS_LP_WITH_FORWARD_CUE],
     ['a direction that is not the missing one', 'qcf-p', '5*40 6*3 5*17 3 6+LP 5-LP*8', 'Include 2.'],
+    ['the skipped direction in an earlier motion', 'qcf-p', '5*40 2*3 3*3 5*14 2*2 6+LP 5-LP*8', 'Include 3.'],
+    ['the first direction, held into a skip', 'qcf-p', '5*40 2*22 6+LP 5-LP*8', 'Include 3.'],
     ['an unrelated button before a short charge', 'charge-back-p', '5*40 5+LK 5-LK*19 4*15 6+LP 5-LP*8', 'Hold 4 longer.'],
   ])('keeps the real cause after %s before “Go!”', (_, exerciseId, frames, cue) => {
     const drill = startDrill(exerciseId)

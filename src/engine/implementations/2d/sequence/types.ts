@@ -9,7 +9,7 @@ import type {
 } from '@/engine'
 import type { ButtonEvent, ButtonTrigger, DirectionPattern } from './command'
 import type { EarlyInput, StageTiming } from '@/engine/observers/input-analysis'
-import type { SequenceReaderConfig } from './presets'
+import type { SequenceReaderConfig } from './reader-config'
 import type { HoldRule } from './hold-rules'
 import type { RawKinded } from './validation'
 import type { SignFacing } from '../directions'
@@ -44,9 +44,6 @@ export type StageMatch = {
   matched: MatchedInput[]
   startTick: number
   endTick: number
-  leniencyRequests?: string[]
-  leniencies?: string[]
-  lacksDiagonal?: boolean
   readerData?: Record<string, unknown>
   holdRules?: HoldRule[]
   gapFromPrevious?: number
@@ -55,14 +52,12 @@ export type StageMatch = {
   startsAtButton?: boolean
   // Button holds are timed from the press.
   inputTick?: number
-  optional?: boolean
   priority?: number
 }
 
 export type StagePartial = {
   matched: MatchedInput[]
   startTick?: number
-  lacksDiagonal?: boolean
   isFinished?: boolean
   readerData?: Record<string, unknown>
 }
@@ -75,6 +70,9 @@ export type StageMiss = {
   direction?: string
   nextDirection?: string
   matched?: MatchedInput[]
+  matchedAfterSkip?: MatchedInput[]
+  // Count before the first timing miss.
+  stepsInTime?: number
   readerData?: Record<string, unknown>
 }
 
@@ -95,7 +93,6 @@ export type MatchContext = {
   config: SequenceReaderConfig
   fromTick: number
   previousStageEndTick?: number
-  previousMatched: readonly MatchedInput[]
   patterns: PatternOperations
 }
 
@@ -151,7 +148,7 @@ export type ButtonEventMatcher<TTrigger extends ButtonTrigger = ButtonTrigger> =
 }
 
 export type ConstraintResult =
-  | { ok: true; leniencies?: readonly string[] }
+  | { ok: true }
   | { ok: false; actual: number; allowed: number; check?: string; direction?: string }
   | { ok: false; framesEarly: number }
 
@@ -178,7 +175,6 @@ export type CandidateResolver = {
 export type ReplacementRule = {
   id: string
   canReplace(entries: readonly MatchedInput[], move: RecognizedCommand): boolean
-  replacementFrames(config: SequenceReaderConfig): number
 }
 
 export type SequenceEngineExtensions = {

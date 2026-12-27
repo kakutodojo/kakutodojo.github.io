@@ -491,10 +491,6 @@ msgid "inputTrainer.feedback.cueHoldLongerGeneric"
 msgstr "Hold it longer."
 
 #: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.cueIncludeDiagonal"
-msgstr "Include the diagonal."
-
-#: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.cueIncludeDirection"
 msgstr "Include {direction}."
 
@@ -527,10 +523,6 @@ msgid "inputTrainer.feedback.cuePressButtonSooner"
 msgstr "Press the button sooner."
 
 #: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.cuePressNotRelease"
-msgstr "Press the button instead of releasing it."
-
-#: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.cuePressOnlyGoal"
 msgstr "Press only the buttons for {goal}."
 
@@ -541,10 +533,6 @@ msgstr "Press {buttons} together."
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.cuePressWithDirection"
 msgstr "Press {button} as you reach {direction}."
-
-#: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.cuePressWithLastDirection"
-msgstr "Press the button with the last direction."
 
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.cueReleaseButtonLater"
@@ -593,10 +581,6 @@ msgstr "Use {counted}."
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.cueWaitBeforeButton"
 msgstr "Wait slightly before pressing {button}."
-
-#: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.cueWaitForDirection"
-msgstr "Wait until {direction} before pressing the button."
 
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.cueWaitForGo"
@@ -693,22 +677,6 @@ msgstr "The last {button} worked after {count} ignored presses (last {duration} 
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.lengthAboveShortest"
 msgstr "{move} lasted {duration}. The shortest possible is {minFrames}."
-
-#: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.leniencyEarlyButton"
-msgstr "The button came before the last direction, which the game accepted."
-
-#: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.leniencyGeneric"
-msgstr "The game accepted the input using leniency."
-
-#: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.leniencyNegativeEdge"
-msgstr "The move came out on a button release instead of a press."
-
-#: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.leniencySkippedDiagonal"
-msgstr "The motion skipped a diagonal, which the game accepted."
 
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.missingDirection"
@@ -819,10 +787,6 @@ msgid "inputTrainer.feedback.releaseMissed"
 msgstr "You let go of {input} for only {duration}, so the game saw one long press."
 
 #: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.releaseNotCounted"
-msgstr "The game does not count letting go of a button as a press."
-
-#: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.secondPressWorked"
 msgstr "The second {button} worked. The first came {duration} too early and was ignored."
 
@@ -837,10 +801,6 @@ msgstr "The second {direction} came {duration} late."
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.shortestLength"
 msgstr "{move} lasted {duration}. That is the shortest possible."
-
-#: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.skippedDiagonal"
-msgstr "The motion skipped a diagonal, and this input needs it."
 
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.startedBeforeGo"
@@ -1198,22 +1158,6 @@ msgstr "Canceled as early as possible"
 #: src/features/input-trainer/stage-details.ts
 msgid "inputTrainer.stage.idealInputs"
 msgstr "Every input on its ideal frame"
-
-#: src/features/input-trainer/stage-details.ts
-msgid "inputTrainer.stage.leniencyEarlyButton"
-msgstr "Button pressed before the last direction (accepted)"
-
-#: src/features/input-trainer/stage-details.ts
-msgid "inputTrainer.stage.leniencyGeneric"
-msgstr "Accepted with input leniency"
-
-#: src/features/input-trainer/stage-details.ts
-msgid "inputTrainer.stage.leniencyNegativeEdge"
-msgstr "Triggered by button release (accepted)"
-
-#: src/features/input-trainer/stage-details.ts
-msgid "inputTrainer.stage.leniencySkippedDiagonal"
-msgstr "Skipped a diagonal (accepted)"
 
 #: src/features/input-trainer/stage-details.ts
 msgid "inputTrainer.stage.motionLength"

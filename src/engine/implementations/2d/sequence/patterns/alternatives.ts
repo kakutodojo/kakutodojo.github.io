@@ -1,9 +1,17 @@
 import { DIRECTION_PATTERN_KIND, type DirectionPatternMap } from '../command'
+import { getFirstTick } from '../matched-inputs'
 import { mergePartials } from '../partials'
 import { mergeReaderData } from '../reader-data'
 import type { DirectionPatternMatcher, MatchContext, SampleWindow, StageMatch, StageMatchResult, StageMiss, StagePartial } from '../types'
 
 type AlternativesPattern = DirectionPatternMap[typeof DIRECTION_PATTERN_KIND.ALTERNATIVES]
+
+type FormSpan = { startTick: number; endTick?: number; steps: number }
+
+function hidesMiss({ startTick, endTick, steps }: FormSpan, { tick, matched = [] }: StageMiss): boolean {
+  const isLaterTry = endTick !== undefined && getFirstTick(matched) > endTick
+  return startTick <= tick && steps >= matched.length && !isLaterTry
+}
 
 function matchAlternativesPattern(
   pattern: AlternativesPattern,
@@ -12,7 +20,7 @@ function matchAlternativesPattern(
 ): StageMatchResult {
   const matches: StageMatch[] = []
   const partials: StagePartial[] = []
-  const openTicks: number[] = []
+  const spans: FormSpan[] = []
   const misses: StageMiss[] = []
   for (const [patternIndex, alternative] of pattern.patterns.entries()) {
     const result = context.patterns.match(alternative, window, context)
@@ -23,12 +31,12 @@ function matchAlternativesPattern(
     })
     matches.push(...result.matches.map((match) => tagged(match)))
     if (result.partial) partials.push(tagged(result.partial))
+    spans.push(...result.matches.map(({ startTick, endTick, matched }) => ({ startTick, endTick, steps: matched.length })))
     if (result.misses) misses.push(...result.misses.map((entry) => tagged(entry)))
-    else openTicks.push(...[...result.matches, result.partial].flatMap((entry) => entry?.startTick ?? []))
+    else if (result.partial?.startTick !== undefined) spans.push({ startTick: result.partial.startTick, steps: result.partial.matched.length })
   }
   matches.sort((first, second) => first.endTick - second.endTick)
-  // Wait for live alternatives before reporting a miss.
-  const missed = misses.filter((entry) => openTicks.every((tick) => tick > entry.tick))
+  const missed = misses.filter((miss) => !spans.some((span) => hidesMiss(span, miss)))
   return { matches, partial: mergePartials(partials), misses: missed.length > 0 ? missed : undefined }
 }
 

@@ -123,6 +123,5 @@ export type SequenceCommand = CommandDefinition & {
   kind: typeof SEQUENCE_COMMAND_KIND
   stages: CommandStage[]
   priority?: number
-  skippedDiagonals?: boolean
   cancelledMove?: CancelledMove
 }

@@ -2,7 +2,6 @@ import type { CommandDefinition, StageRange } from '@/engine'
 import { BUTTON_TRIGGER_KIND, INPUT_EDGE_FRAMES, MIN_STAGE_GAP_FRAMES, REPEAT_INPUT_RELEASE_FRAMES, type ButtonEvent, type CommandStage } from './command'
 import type { CompiledCommand, CompiledStage, SequenceEngineExtensions } from './types'
 import { getCancelledMove, getCancelStage } from './features/cancelled-move'
-import { readerOverridesFeature } from './features/reader-overrides'
 
 type IdealFrameExtensions = Pick<SequenceEngineExtensions, 'patterns' | 'buttonMatchers'>
 
@@ -99,8 +98,8 @@ export function selectStagePress(command: CommandDefinition, compiled: CompiledC
 
 // Compiled stages have stable keys. Button groups can be reordered.
 function getSignature(command: CompiledCommand): string {
-  const { stages, featureData } = command
-  return JSON.stringify([getCancelledMove(command), featureData[readerOverridesFeature.id], stages.map((stage) => ({
+  const { stages } = command
+  return JSON.stringify([getCancelledMove(command), stages.map((stage) => ({
     ...toCommandStage(stage),
     priority: undefined,
     buttons: stage.buttons?.map(({ groups, trigger }) => (

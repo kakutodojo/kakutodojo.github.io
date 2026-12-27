@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { DIRECTION_STEP, NEUTRAL_NUMPAD_DIRECTION } from '@/engine/implementations/2d/directions'
-import { LENIENCY } from '@/engine/implementations/2d/sequence/leniency'
 import { createFrameInputSource, parseFrames } from '@/engine/implementations/2d/sequence/test-harness'
 import { DEFAULT_COUNTDOWN_FRAMES, DEFAULT_TIMEOUT_FRAMES } from '@/engine/implementations/game-modes/input-exercise-goal'
 import { INPUT_GRADE } from '@/engine/observers/input-quality'
@@ -79,19 +78,14 @@ describe('attempt causes and feedback', () => {
     expect(review.badge.cue).toBe('Tap 6 again sooner.')
   })
 
-  it('names the leniency on an accepted skipped diagonal and early button', () => {
-    const avatarScheme = { actions: ['LP', 'MP', 'LK', 'MK'], buttonAliases: { P: ['LP', 'MP'], K: ['LK', 'MK'] } }
-    const earlyButtonFrames = 1
-    const game = { inputReader: { ...TEST_INPUT_READER, earlyButtonFrames } }
-    const run = (frames: string) => runExercise(QUARTER_CIRCLE_FORWARD, frames, game, avatarScheme)
+  it('names a skipped direction', () => {
+    const skippedDiagonal = runExercise(QUARTER_CIRCLE_FORWARD, '2 6+LP 5*20')
+    expect(skippedDiagonal.cause).toMatchObject({ kind: ATTEMPT_CAUSE_KIND.MISSING_DIRECTION, step: DIRECTION_STEP.DOWN_FORWARD })
+    expect(skippedDiagonal.badge).toMatchObject({ reason: 'The motion was missing down-forward (3).', cue: 'Include down-forward (3).' })
 
-    const skipped = run('2 6+LP 5*20')
-    expect(skipped.cause).toMatchObject({ kind: ATTEMPT_CAUSE_KIND.USED_LENIENCY, leniency: LENIENCY.SKIPPED_DIAGONAL })
-    expect(skipped.badge).toMatchObject({ title: 'Good', reason: 'The motion skipped a diagonal, which the game accepted.', cue: 'Include the diagonal.' })
-
-    const earlyButton = run('2 3+LP 6 5*20')
-    expect(earlyButton.cause).toMatchObject({ kind: ATTEMPT_CAUSE_KIND.USED_LENIENCY, leniency: LENIENCY.EARLY_BUTTON, direction: DIRECTION_STEP.FORWARD })
-    expect(earlyButton.badge).toMatchObject({ title: 'Good', reason: 'The button came before the last direction, which the game accepted.', cue: 'Wait until 6 before pressing the button.' })
+    const skippedCardinal = runExercise({ id: 'dp', name: 'DP', input: '623P' }, '6 3+LP 5*20', PLAIN_GAME)
+    expect(skippedCardinal.cause).toMatchObject({ kind: ATTEMPT_CAUSE_KIND.MISSING_DIRECTION, step: DIRECTION_STEP.DOWN })
+    expect(skippedCardinal.badge).toMatchObject({ reason: 'The motion was missing down (2).', cue: 'Include down (2).' })
   })
 
   it('gives opposite causes and cues for a long first tap vs a long neutral gap', () => {

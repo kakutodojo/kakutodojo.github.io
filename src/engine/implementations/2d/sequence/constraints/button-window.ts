@@ -1,9 +1,10 @@
 import { getButtonInput, getPresses, MATCHED_INPUT_KIND, type MatchedInput } from '@/engine'
 import { SEQUENCE_CHECK } from '../checks'
 import { getButtonLead, getCancelledMove } from '../features/cancelled-move'
-import { LENIENCY } from '../leniency'
 import { INPUT_EDGE_FRAMES, type CancelledMove } from '../command'
 import type { ConstraintResult, MatchConstraint, MatchContext, StageMatch } from '../types'
+
+const MIN_BUTTON_OFFSET_FRAMES = 0
 
 function getDirectionTick(entry: MatchedInput): number | undefined {
   if (entry.kind === MATCHED_INPUT_KIND.DIRECTION) return entry.tick
@@ -97,11 +98,8 @@ export const buttonWindowConstraint: MatchConstraint = {
     if (directionTick === undefined || buttonTick === undefined) return { ok: true }
     const difference = buttonTick - directionTick
     const lateFrames = buttonTick - (stage.heldUntilTick ?? directionTick)
-    const { earlyButtonFrames } = context.config
     const lateButtonFrames = definition.lateButtonFrames ?? context.config.lateButtonFrames
     if (lateFrames > lateButtonFrames) return { ok: false, actual: lateFrames, allowed: lateButtonFrames }
-    if (difference >= 0) return { ok: true }
-    if (-difference > earlyButtonFrames) return { ok: false, actual: difference, allowed: 0 - earlyButtonFrames }
-    return { ok: true, leniencies: [LENIENCY.EARLY_BUTTON] }
+    return difference < MIN_BUTTON_OFFSET_FRAMES ? { ok: false, actual: difference, allowed: MIN_BUTTON_OFFSET_FRAMES } : { ok: true }
   },
 }

@@ -3,9 +3,9 @@ import type { EarlyInput } from '@/engine/observers/input-analysis'
 import type { SignFacing } from '../directions'
 import { compareButtonPriority } from './button-priority'
 import { DEFAULT_PRIORITY } from './command'
-import { getDirections, getLeniencies } from './matched-inputs'
+import { getDirections, getFirstTick, getMatchedEntryTick } from './matched-inputs'
 import { getEarliestTick } from './partials'
-import type { SequenceReaderConfig } from './presets'
+import type { SequenceReaderConfig } from './reader-config'
 import { mergeReaderData } from './reader-data'
 import type {
   CandidateMatch,
@@ -91,15 +91,6 @@ export function createMatchRun(
   }
 }
 
-function uniqueStrings(values: readonly string[]): string[] {
-  return [...new Set(values)]
-}
-
-export function getMatchedEntryTick(entry: MatchedInput): number {
-  if (entry.kind === MATCHED_INPUT_KIND.HOLD) return entry.startTick
-  return entry.tick
-}
-
 export function sortMatched(entries: readonly MatchedInput[]): MatchedInput[] {
   return [...entries].sort((first, second) => getMatchedEntryTick(first) - getMatchedEntryTick(second))
 }
@@ -132,17 +123,12 @@ function makeStageContext(
     config: run.config,
     fromTick: prefix ? prefix.endTick + 1 : run.window.fromTick,
     previousStageEndTick: prefix?.endTick,
-    previousMatched: prefix?.matched ?? [],
     patterns: run.extensions.patterns,
   }
 }
 
 function getInputTick(stageMatch: StageMatch): number {
   return stageMatch.inputTick ?? stageMatch.endTick
-}
-
-export function getFirstTick(matched: readonly MatchedInput[]): number {
-  return Math.min(...matched.map((entry) => getMatchedEntryTick(entry)))
 }
 
 export function isPartOf(part: readonly MatchedInput[], whole: readonly MatchedInput[]): boolean {
@@ -154,16 +140,13 @@ function getStagePartial(
   result: StageMatchResult,
   other: StageMatchResult,
 ): StagePartial | undefined {
-  const { partial } = result
-  const required = result.matches.filter((match) => !match.optional)
-  const last = required.at(-1)
-  // Prefer a complete form when alternatives end on the same tick.
-  const latest = required.find((match) => !match.lacksDiagonal && match.endTick === last?.endTick && match.startTick >= last.startTick) ?? last
+  const { matches, partial } = result
+  const latest = matches.at(-1)
   const isNewer = partial && latest && getFirstTick(partial.matched) > latest.startTick && !isPartOf(partial.matched, latest.matched)
   if (partial && (!latest || isNewer)) return partial
-  if (!latest || other.matches.some((match) => !match.optional)) return undefined
-  const { matched, lacksDiagonal, startsAtButton } = latest
-  return { matched, lacksDiagonal, isFinished: !lacksDiagonal, startTick: startsAtButton ? undefined : Math.min(...required.map((match) => match.startTick)) }
+  if (!latest || other.matches.length > 0) return undefined
+  const { matched, startsAtButton } = latest
+  return { matched, isFinished: true, startTick: startsAtButton ? undefined : Math.min(...matches.map((match) => match.startTick)) }
 }
 
 function combineStageResults(
@@ -183,9 +166,7 @@ function combineStageResults(
           : Math.min(firstMatch.startTick, secondMatch.startTick),
         endTick,
         inputTick: Math.max(getInputTick(firstMatch), getInputTick(secondMatch)),
-        leniencyRequests: uniqueStrings([...(firstMatch.leniencyRequests ?? []), ...(secondMatch.leniencyRequests ?? [])]),
         heldUntilTick: firstMatch.heldUntilTick,
-        optional: firstMatch.optional || secondMatch.optional,
         priority: firstMatch.priority ?? secondMatch.priority,
         readerData: mergeReaderData(firstMatch.readerData, secondMatch.readerData),
         holdRules: [...(firstMatch.holdRules ?? []), ...(secondMatch.holdRules ?? [])],
@@ -200,7 +181,6 @@ function combineStageResults(
     partial: {
       matched: sortMatched([...(firstPartial?.matched ?? []), ...(secondPartial?.matched ?? [])]),
       startTick: getEarliestTick([firstPartial?.startTick, secondPartial?.startTick]),
-      lacksDiagonal: firstPartial?.lacksDiagonal,
       isFinished: firstPartial?.isFinished && secondPartial === undefined,
       readerData: mergeReaderData(firstPartial?.readerData, secondPartial?.readerData),
     },
@@ -273,14 +253,12 @@ function buildCandidate(
 
 function runConstraints(
   candidate: CandidateMatch,
-  stageMatch: StageMatch,
   context: MatchContext,
   constraints: readonly MatchConstraint[],
 ): { check: string; result: Extract<ConstraintResult, { ok: false }> } | undefined {
   for (const constraint of constraints) {
     const result = constraint.check(candidate, context)
     if (!result.ok) return { check: constraint.id, result }
-    if (result.leniencies?.length) stageMatch.leniencies = uniqueStrings([...(stageMatch.leniencies ?? []), ...result.leniencies])
   }
   return undefined
 }
@@ -314,18 +292,11 @@ function countRepeatedNonFreshDirections({ stages }: CandidateMatch): number {
 }
 
 export function isPreferred(candidate: CandidateMatch, current: CandidateMatch): boolean {
-  const leniencyDifference = getLeniencies(candidate).length - getLeniencies(current).length
-  if (leniencyDifference !== 0) return leniencyDifference < 0
   const startDifference = (candidate.stages.at(-1)?.startTick ?? 0) - (current.stages.at(-1)?.startTick ?? 0)
   if (startDifference !== 0) return startDifference > 0
   const finalDifference = getFinalDirectionTick(candidate) - getFinalDirectionTick(current)
   if (finalDifference !== 0) return finalDifference > 0
   return countRepeatedNonFreshDirections(candidate) < countRepeatedNonFreshDirections(current)
-}
-
-function sharesDirection(first: StageMatch, second: StageMatch): boolean {
-  const directions = getDirections(second.matched)
-  return getDirections(first.matched).some(({ startTick }) => directions.some((direction) => direction.startTick === startTick))
 }
 
 type SearchFilter = {
@@ -353,15 +324,12 @@ export function searchCommand(
       const originTick = getTimingOriginTick(run.extensions, command, stageIndex, context)
       const addMiss = (miss: StageMiss) => misses.push({ ...miss, stage: stageIndex, prefix })
       for (const miss of stageCandidates.misses) addMiss(miss)
-      const passedRequired: StageMatch[] = []
       let earlyInputs = prefix?.earlyInputs ?? []
       for (const rawStageMatch of stageCandidates.matches) {
-        if (rawStageMatch.optional && passedRequired.some((match) => sharesDirection(match, rawStageMatch))) continue
         const stageMatch: StageMatch = { ...rawStageMatch, gapFromPrevious: getInputTick(rawStageMatch) - originTick }
         const candidate = { ...buildCandidate(command, prefix, stageMatch, stageIndex), earlyInputs }
-        const failure = runConstraints(candidate, stageMatch, context, constraints)
+        const failure = runConstraints(candidate, context, constraints)
         if (failure) {
-          if (stageMatch.optional) continue
           const { check, result } = failure
           if ('framesEarly' in result) earlyInputs = addEarlyInput(earlyInputs, stageMatch, result.framesEarly)
           else addMiss({
@@ -376,7 +344,6 @@ export function searchCommand(
           continue
         }
         if (!isUsable(candidate)) continue
-        if (!stageMatch.optional) passedRequired.push(stageMatch)
         const key = [candidate.endTick, stageMatch.priority ?? DEFAULT_PRIORITY, ...constraints.map((constraint) => constraint.getVariant?.(candidate) ?? '')].join(CANDIDATE_KEY_SEPARATOR)
         const current = passed.get(key)
         if (!current || isPreferred(candidate, current)) passed.set(key, candidate)

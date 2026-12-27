@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { DIRECTION_STEP } from '@/engine/implementations/2d/directions'
 import { BUTTON_TRIGGER_KIND, SEQUENCE_COMMAND_KIND, type SequenceCommand } from '@/engine/implementations/2d/sequence/command'
 import { SEQUENCE_CHECK } from '@/engine/implementations/2d/sequence/checks'
-import { LENIENCY } from '@/engine/implementations/2d/sequence/leniency'
 import { createSequenceHarness, parseFrames } from '@/engine/implementations/2d/sequence/test-harness'
 import { moveInputToCommand, type MoveInputCommandOptions } from './move-input-to-command'
 
@@ -28,12 +27,12 @@ function read(input: string | SequenceCommand, frames: string, options: MoveInpu
   const command = typeof input === 'string' ? moveInputToCommand(input, { motions: MOTIONS, ...options }) : input
   const results = createSequenceHarness({ commands: [command], config: CONFIG }).run(parseFrames(frames))
   const completed = results.find(({ analysis }) => analysis.completed)?.analysis
-  return { completed: completed !== undefined, missed: results.at(-1)!.analysis.missed, leniencyUsed: completed?.leniencyUsed }
+  return { completed: completed !== undefined, missed: results.at(-1)!.analysis.missed }
 }
 
 function getEarlierTries(input: string, frames: string, historyLimit?: number) {
   const command = moveInputToCommand(input, { motions: MOTIONS })
-  const { analysis } = createSequenceHarness({ commands: [command], config: { ...CONFIG, skippedDiagonals: false }, historyLimit }).run(parseFrames(frames)).at(-1)!
+  const { analysis } = createSequenceHarness({ commands: [command], config: CONFIG, historyLimit }).run(parseFrames(frames)).at(-1)!
   return { completed: analysis.completed, earlierTries: analysis.earlierTries?.map(({ missed }) => missed?.map(({ check }) => check)) }
 }
 
@@ -112,8 +111,14 @@ describe('earlier tries', () => {
 
   it('finds a try from long before the one that worked, as far as the history goes', () => {
     const frames = '2 6+P 5-P 5*400 2 3 6+P'
-    expect(getEarlierTries('236P', frames, 1000)).toEqual({ completed: true, earlierTries: [[LENIENCY.SKIPPED_DIAGONAL]] })
-    expect(getEarlierTries('236P', frames, 120)).toEqual({ completed: true, earlierTries: undefined })
+    const fullHistoryLimit = 1000
+    const shortHistoryLimit = 120
+    expect(getEarlierTries('236P', frames, fullHistoryLimit)).toEqual({ completed: true, earlierTries: [[SEQUENCE_CHECK.MISSING_DIRECTION]] })
+    expect(getEarlierTries('236P', frames, shortHistoryLimit)).toEqual({ completed: true, earlierTries: undefined })
+  })
+
+  it('counts a try that missed a cardinal direction', () => {
+    expect(getEarlierTries('623P', '6 3 5*20 6 2 3+P')).toEqual({ completed: true, earlierTries: [[SEQUENCE_CHECK.MISSING_DIRECTION]] })
   })
 })
 
@@ -137,10 +142,26 @@ describe('direct forms', () => {
   })
 })
 
-describe('diagonals of one command', () => {
-  it('can be required when the reader lets players skip them', () => {
-    expect(read('236P', '2 6+P')).toMatchObject({ completed: true, leniencyUsed: [LENIENCY.SKIPPED_DIAGONAL] })
-    expect(read('236P', '2 6+P', { exact: true })).toMatchObject({ completed: false, missed: [{ check: LENIENCY.SKIPPED_DIAGONAL }] })
+describe('missing directions and optional forms', () => {
+  const motions = { 236: { forms: [{ steps: '2 3 6' }, { steps: '2 6' }] } }
+
+  it('accepts a form without the diagonal cleanly, and names the missing direction when required', () => {
+    expect(read('236P', '2 6+P', { motions }).completed).toBe(true)
+    expect(read('236P', '2 6+P', { motions, exact: true })).toMatchObject({
+      completed: false,
+      missed: [{ check: SEQUENCE_CHECK.MISSING_DIRECTION, direction: DIRECTION_STEP.DOWN_FORWARD }],
+    })
+  })
+
+  it('names a missing cardinal direction even when the gap is slow', () => {
+    expect(read('623P', '6 3+P')).toMatchObject({
+      completed: false,
+      missed: [{ check: SEQUENCE_CHECK.MISSING_DIRECTION, direction: DIRECTION_STEP.DOWN }],
+    })
+    expect(read('623P', '6 5*12 3+P')).toMatchObject({
+      completed: false,
+      missed: [{ check: SEQUENCE_CHECK.MISSING_DIRECTION, direction: DIRECTION_STEP.DOWN }],
+    })
   })
 })
 
@@ -155,17 +176,5 @@ describe('a button that counts on press or release', () => {
     const reader = createSequenceHarness({ commands: [command] })
     reader.run(parseFrames('5 5+P 5*3 5-P'))
     expect(reader.recognized().map(({ tick }) => tick)).toEqual([2, 6])
-  })
-})
-
-describe('negative edge', () => {
-  const command = moveInputToCommand('P > 236P')
-  const isRead = (frames: string) => (
-    createSequenceHarness({ commands: [command], config: { ...CONFIG, negativeEdgeOnPress: true } }).run(parseFrames(frames)).some(({ analysis }) => analysis.completed)
-  )
-
-  it('needs another press than the one an earlier stage used', () => {
-    expect(isRead('5+P 2 3 6-P')).toBe(false)
-    expect(isRead('5+P 5-P 2+P 3 6-P')).toBe(true)
   })
 })

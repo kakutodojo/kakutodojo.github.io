@@ -1,10 +1,9 @@
 import { getMatchedInputName, isRecord, MATCHED_INPUT_KIND, type InputHistorySample, type MatchedInput } from '@/engine'
-import { DISALLOWED_INPUT_COUNTS, SEQUENCE_CHECK } from '../checks'
+import { SEQUENCE_CHECK } from '../checks'
 import { DEFAULT_PRIORITY, DIRECTION_PATTERN_KIND, INPUT_EDGE_FRAMES, MIN_HOLD_FRAMES, REPEAT_INPUT_RELEASE_FRAMES, type DirectionPatternMap, type DirectionRegion, type DirectionStepMatch } from '../command'
-import { getCommandConfig } from '../features/reader-overrides'
 import { makeHoldEntry, makeHoldRule, type HoldRule } from '../hold-rules'
+import { MIN_TRY_DIRECTIONS } from '../matched-inputs'
 import { mergePartials } from '../partials'
-import { LENIENCY } from '../leniency'
 import type {
   DirectionPatternMatcher,
   MatchContext,
@@ -21,7 +20,6 @@ import {
   getContiguousRunEndIndex,
   getContiguousRunStartIndex,
   getDirectionStep,
-  isDiagonalStep,
   matchesStepAcceptance,
 } from '../samples'
 import {
@@ -34,6 +32,8 @@ import {
 
 type SequencePattern = DirectionPatternMap[typeof DIRECTION_PATTERN_KIND.SEQUENCE]
 const BINARY_SPLIT = 2
+const MATCHED_STEPS_IN_SKIP = 0
+const UNSET_EXPIRY_TICK = 0
 
 type SequenceRun = {
   steps: readonly DirectionStepMatch[]
@@ -48,13 +48,13 @@ type Walk = {
   stepIndex: number
   cursorTick: number
   matched: MatchedInput[]
-  leniencyRequests: string[]
   holdRules: HoldRule[]
   startTick?: number
   lastMatchedTick?: number
   stepGapOriginTick?: number
   openingEndTick?: number
   heldAtStepStart: boolean
+  previous?: Walk
 }
 
 type Attempt = {
@@ -62,6 +62,7 @@ type Attempt = {
   matches: StageMatch[]
   partials: StagePartial[]
   misses: StageMiss[]
+  overshoots: StageMiss[]
   deadTick: number
 }
 
@@ -79,9 +80,8 @@ function getMatchedDirectionStep(sample: InputHistorySample<SignFacing>, step: D
   return step.accepts.includes(actual) ? actual : step.accepts[0] ?? DIRECTION_STEP.NEUTRAL
 }
 
-function isDiagonalAcceptance(step: DirectionStepMatch): boolean {
-  if (typeof step.accepts === 'string') return false
-  return step.accepts.length > 0 && step.accepts.every(isDiagonalStep)
+function getExpectedDirection(step: DirectionStepMatch): string | undefined {
+  return typeof step.accepts === 'string' ? step.accepts : step.accepts[0]
 }
 
 function wasHeldBefore(window: SampleWindow, tick: number, step: DirectionStepMatch): boolean {
@@ -145,10 +145,6 @@ function pushPartial(run: SequenceRun, walk: Walk, attempt: Attempt, hold?: { en
   attempt.deadTick = Math.max(attempt.deadTick, hold ? Number.POSITIVE_INFINITY : getStaleTick(run, walk))
 }
 
-function lacksDiagonal({ context: { command, config } }: SequenceRun, { leniencyRequests }: Walk): boolean {
-  return leniencyRequests.includes(LENIENCY.SKIPPED_DIAGONAL) && !getCommandConfig(command, config).skippedDiagonals
-}
-
 function pushMatch(run: SequenceRun, walk: Walk, attempt: Attempt, startTick: number, endTick: number, extra: Partial<StageMatch>) {
   const frames = endTick - (walk.openingEndTick ?? startTick)
   if (run.maxFrames !== undefined && frames > run.maxFrames) {
@@ -156,26 +152,15 @@ function pushMatch(run: SequenceRun, walk: Walk, attempt: Attempt, startTick: nu
     attempt.deadTick = Math.max(attempt.deadTick, endTick)
     return
   }
-  const isIncomplete = lacksDiagonal(run, walk)
-  if (!isIncomplete) attempt.deadTick = Number.POSITIVE_INFINITY
+  attempt.deadTick = Number.POSITIVE_INFINITY
   attempt.matches.push({
     matched: walk.matched,
     startTick,
     endTick,
-    leniencyRequests: walk.leniencyRequests,
-    lacksDiagonal: isIncomplete,
     holdRules: walk.holdRules,
     readerData: { patternKind: DIRECTION_PATTERN_KIND.SEQUENCE },
     ...extra,
   })
-}
-
-// Skipping a diagonal still requires a fresh direction.
-function requireReentry(run: SequenceRun, stepIndex: number, previousStep: DirectionStepMatch | undefined, fromTick: number): SequenceRun {
-  const step = run.steps[stepIndex]
-  const sample = step && run.window.samples[findStepIndex(run, fromTick, step)]
-  if (!sample || !previousStep || !sampleMatchesStep(sample, previousStep)) return run
-  return { ...run, steps: run.steps.map((entry, index) => index === stepIndex ? { ...entry, fresh: true } : entry) }
 }
 
 // Later entries into the step extend the next step’s window.
@@ -213,39 +198,142 @@ function findInterruption({ window, direct }: SequenceRun, { avoids = [] }: Dire
   return undefined
 }
 
-function failsWithoutDiagonal(run: SequenceRun, walk: Walk): boolean {
-  const { window, steps, context: { command, config } } = run
-  if (lacksDiagonal(run, walk)) return true
-  if (getCommandConfig(command, config).skippedDiagonals) return false
-  let fromTick = walk.cursorTick
-  for (const [offset, step] of steps.slice(walk.stepIndex).entries()) {
-    const sample = window.samples[findStepIndex(run, fromTick, step)]
-    const nextStep = steps[walk.stepIndex + offset + 1]
-    const nextSample = nextStep && window.samples[findStepIndex(run, fromTick, nextStep)]
-    if (isDiagonalAcceptance(step) && nextSample && (!sample || nextSample.tick < sample.tick)) return true
-    if (!sample) return false
-    fromTick = sample.tick + 1
+function makeDirectionEntry(
+  run: SequenceRun,
+  step: DirectionStepMatch,
+  sample: InputHistorySample<SignFacing>,
+  index: number,
+  lastMatchedTick: number | undefined,
+): { entry: MatchedInput; runEndTick: number } {
+  const runEndTick = getRunEndTick(run.window, index, step)
+  return {
+    runEndTick,
+    entry: {
+      kind: MATCHED_INPUT_KIND.DIRECTION,
+      stage: run.context.stageIndex,
+      step: getMatchedDirectionStep(sample, step),
+      tick: sample.tick,
+      durationFrames: runEndTick - sample.tick + 1,
+      gapFromPrevious: lastMatchedTick === undefined ? undefined : sample.tick - lastMatchedTick,
+      fresh: step.fresh || undefined,
+    },
   }
-  return false
+}
+
+type LaterEntry = { index: number; stepIndex: number; step: DirectionStepMatch; sample: InputHistorySample<SignFacing>; skippedSteps: number }
+
+function findSkippedStepEntry(
+  run: SequenceRun,
+  walk: Walk,
+  stepIndex: number,
+  fromTick: number,
+  beforeTick: number,
+): LaterEntry | undefined {
+  const { window, steps } = run
+  let earliest: LaterEntry | undefined
+  for (let laterIndex = stepIndex + 1; laterIndex < steps.length; laterIndex += 1) {
+    const laterStep = steps[laterIndex]
+    if (!laterStep || hasHoldFrames(laterStep)) continue
+    const laterSampleIndex = findStepIndex(run, fromTick, laterStep, true)
+    const laterSample = window.samples[laterSampleIndex]
+    if (!laterSample || laterSample.tick >= beforeTick) continue
+    if (!earliest || laterSample.tick < earliest.sample.tick) {
+      earliest = { index: laterSampleIndex, stepIndex: laterIndex, step: laterStep, sample: laterSample, skippedSteps: laterIndex - stepIndex }
+    }
+  }
+  const step = steps[stepIndex]
+  if (!earliest || !step) return undefined
+  if (findInterruption(run, step, walk, earliest.sample.tick) !== undefined) return undefined
+  return earliest
+}
+
+function findFollowingEntries(run: SequenceRun, walk: Walk, { stepIndex: skippedToIndex, sample: { tick } }: LaterEntry): MatchedInput[] {
+  const { window, steps } = run
+  const following: MatchedInput[] = []
+  let lastTick = tick
+  for (let stepIndex = skippedToIndex + 1; stepIndex < steps.length; stepIndex += 1) {
+    const step = steps[stepIndex]
+    if (!step || hasHoldFrames(step)) break
+    const currentWalk = { ...walk, stepIndex, cursorTick: lastTick + 1, lastMatchedTick: lastTick, stepGapOriginTick: lastTick }
+    const index = findStepIndex(run, currentWalk.cursorTick, step, true)
+    const sample = window.samples[index]
+    if (!sample || sample.tick >= getStaleTick(run, currentWalk)) break
+    if (findSkippedStepEntry(run, currentWalk, stepIndex, currentWalk.cursorTick, sample.tick) || findInterruption(run, step, currentWalk, sample.tick) !== undefined) break
+    following.push(makeDirectionEntry(run, step, sample, index, lastTick).entry)
+    lastTick = sample.tick
+  }
+  return following
+}
+
+function makeSkipMiss(run: SequenceRun, walk: Walk, skipped: LaterEntry, slowStepIndex?: number): StageMiss | undefined {
+  const step = run.steps[walk.stepIndex]
+  const direction = step && getExpectedDirection(step)
+  if (direction === undefined) return undefined
+  const { sample, skippedSteps } = skipped
+  return {
+    check: SEQUENCE_CHECK.MISSING_DIRECTION,
+    actual: MATCHED_STEPS_IN_SKIP,
+    allowed: skippedSteps,
+    direction,
+    tick: sample.tick,
+    matched: [...walk.matched, makeDirectionEntry(run, skipped.step, sample, skipped.index, walk.lastMatchedTick).entry],
+    matchedAfterSkip: findFollowingEntries(run, walk, skipped),
+    stepsInTime: slowStepIndex ?? (sample.tick >= getStaleTick(run, walk) ? walk.matched.length : undefined),
+  }
+}
+
+function findMissingStep(run: SequenceRun, walk: Walk): StageMiss | undefined {
+  const { window, steps } = run
+  let current = walk
+  for (let stepIndex = walk.stepIndex; stepIndex < steps.length; stepIndex += 1) {
+    const step = steps[stepIndex]
+    if (!step || hasHoldFrames(step)) return undefined
+    const index = findStepIndex(run, current.cursorTick, step, needsNewDirection(current))
+    const sample = window.samples[index]
+    const skipped = findSkippedStepEntry(run, current, stepIndex, current.cursorTick, sample?.tick ?? Number.POSITIVE_INFINITY)
+    if (skipped) {
+      // Prefer the timing miss unless the skip reaches the final step.
+      const isAfterSlowStep = stepIndex > walk.stepIndex
+      if (isAfterSlowStep && skipped.stepIndex < steps.length - 1) return undefined
+      return makeSkipMiss(run, current, skipped, isAfterSlowStep ? walk.stepIndex : undefined)
+    }
+    if (!sample || findInterruption(run, step, current, sample.tick) !== undefined) return undefined
+    const { entry } = makeDirectionEntry(run, step, sample, index, current.lastMatchedTick)
+    current = {
+      ...current,
+      stepIndex: stepIndex + 1,
+      cursorTick: sample.tick + 1,
+      matched: [...current.matched, entry],
+      lastMatchedTick: sample.tick,
+      stepGapOriginTick: sample.tick,
+      heldAtStepStart: false,
+    }
+  }
+  return undefined
+}
+
+// A step entered out of order may never be re-entered.
+function findOvershoot(run: SequenceRun, { previous, lastMatchedTick }: Walk): StageMiss | undefined {
+  if (!previous || previous.lastMatchedTick === undefined || lastMatchedTick === undefined) return undefined
+  const step = run.steps[previous.stepIndex]
+  const firstEntry = step && run.window.samples[findStepIndex(run, previous.cursorTick, step, needsNewDirection(previous))]
+  const skipped = findSkippedStepEntry(run, previous, previous.stepIndex, previous.cursorTick, firstEntry?.tick ?? lastMatchedTick)
+  return skipped && makeSkipMiss(run, previous, skipped)
 }
 
 function walkPlainStep(run: SequenceRun, step: DirectionStepMatch, walk: Walk, attempt: Attempt) {
-  const { window, steps } = run
-  const nextStep = steps[walk.stepIndex + 1]
+  const { window } = run
   const index = findStepIndex(run, walk.cursorTick, step, needsNewDirection(walk))
-  if (isDiagonalAcceptance(step) && nextStep && !hasHoldFrames(nextStep)) {
-    const skippingRun = requireReentry(run, walk.stepIndex + 1, steps[walk.stepIndex - 1], walk.cursorTick)
-    const nextIndex = findStepIndex(skippingRun, walk.cursorTick, skippingRun.steps[walk.stepIndex + 1] ?? nextStep)
-    if (nextIndex >= 0 && (index < 0 || nextIndex < index)) {
-      walkSteps(skippingRun, {
-        ...walk,
-        stepIndex: walk.stepIndex + 1,
-        leniencyRequests: [...new Set([...walk.leniencyRequests, LENIENCY.SKIPPED_DIAGONAL])],
-      }, attempt)
-    }
-  }
   const sample = window.samples[index]
   const interruptedTick = findInterruption(run, step, walk, sample?.tick ?? Number.POSITIVE_INFINITY)
+  const staleTick = getStaleTick(run, walk)
+  const missing = !sample || interruptedTick !== undefined || sample.tick >= staleTick ? findMissingStep(run, walk) : undefined
+  if (missing) {
+    const failedTick = Math.min(missing.tick, sample?.tick ?? missing.tick)
+    attempt.misses.push({ ...missing, tick: failedTick })
+    attempt.deadTick = Math.max(attempt.deadTick, failedTick)
+    return
+  }
   if (interruptedTick !== undefined) {
     attempt.partials.push({ matched: walk.matched, startTick: walk.startTick })
     attempt.deadTick = Math.max(attempt.deadTick, interruptedTick)
@@ -253,21 +341,18 @@ function walkPlainStep(run: SequenceRun, step: DirectionStepMatch, walk: Walk, a
   }
   if (!sample) {
     pushPartial(run, walk, attempt)
+    const miss = findOvershoot(run, walk)
+    if (miss) attempt.overshoots.push(miss)
     return
   }
-  const staleTick = getStaleTick(run, walk)
   if (sample.tick >= staleTick) {
     const previousEntry = walk.matched.at(-1)
     attempt.misses.push({
-      ...(failsWithoutDiagonal(run, walk)
-        ? { check: LENIENCY.SKIPPED_DIAGONAL, ...DISALLOWED_INPUT_COUNTS }
-        : {
-          check: SEQUENCE_CHECK.DIRECTION_STEP_GAP,
-          actual: sample.tick - (walk.stepGapOriginTick ?? sample.tick),
-          allowed: getStepGapFrames(run, walk),
-          direction: previousEntry && getMatchedInputName(previousEntry),
-          nextDirection: getMatchedDirectionStep(sample, step),
-        }),
+      check: SEQUENCE_CHECK.DIRECTION_STEP_GAP,
+      actual: sample.tick - (walk.stepGapOriginTick ?? sample.tick),
+      allowed: getStepGapFrames(run, walk),
+      direction: previousEntry && getMatchedInputName(previousEntry),
+      nextDirection: getMatchedDirectionStep(sample, step),
       tick: sample.tick,
       matched: walk.matched,
     })
@@ -278,20 +363,10 @@ function walkPlainStep(run: SequenceRun, step: DirectionStepMatch, walk: Walk, a
 }
 
 function enterStep(run: SequenceRun, step: DirectionStepMatch, walk: Walk, attempt: Attempt, index: number) {
-  const { window, context } = run
-  const sample = window.samples[index]
+  const sample = run.window.samples[index]
   if (!sample) return
-  const runEndTick = getRunEndTick(window, index, step)
   const isOpening = walk.lastMatchedTick === undefined
-  const entry: MatchedInput = {
-    kind: MATCHED_INPUT_KIND.DIRECTION,
-    stage: context.stageIndex,
-    step: getMatchedDirectionStep(sample, step),
-    tick: sample.tick,
-    durationFrames: runEndTick - sample.tick + 1,
-    gapFromPrevious: walk.lastMatchedTick === undefined ? undefined : sample.tick - walk.lastMatchedTick,
-    fresh: step.fresh || undefined,
-  }
+  const { entry, runEndTick } = makeDirectionEntry(run, step, sample, index, walk.lastMatchedTick)
   walkSteps(run, {
     ...walk,
     stepIndex: walk.stepIndex + 1,
@@ -303,6 +378,7 @@ function enterStep(run: SequenceRun, step: DirectionStepMatch, walk: Walk, attem
     stepGapOriginTick: isOpening || walk.heldAtStepStart ? runEndTick : sample.tick,
     openingEndTick: walk.openingEndTick ?? runEndTick,
     heldAtStepStart: false,
+    previous: walk,
   }, attempt)
 }
 
@@ -406,21 +482,36 @@ function findOpeningTicks(opening: DirectionStepMatch, window: SampleWindow): nu
     .map((sample) => sample.tick)
 }
 
+function countReachedSteps({ partials, misses }: Attempt): number {
+  return Math.max(0, ...[...partials, ...misses].map(({ matched = [] }) => matched.length))
+}
+
+type AttemptMiss = { attempt: Attempt; miss: StageMiss; isOvershoot: boolean }
+
+function getAttemptMisses(attempt: Attempt): AttemptMiss[] {
+  return [
+    ...attempt.misses.map((miss) => ({ attempt, miss, isOvershoot: false })),
+    ...attempt.overshoots.map((miss) => ({ attempt, miss, isOvershoot: true })),
+  ]
+}
+
 function findLatestMisses(attempts: readonly Attempt[]): StageMiss[] {
   // Show newer progress while the finished motion waits for its button.
-  const unfinished = attempts.filter(({ matches }) => matches.every((match) => match.lacksDiagonal))
-  let index = 0
-  let deadTick = 0
-  const misses = unfinished
-    .flatMap((attempt) => attempt.misses)
-    .sort((first, second) => first.tick - second.tick)
-    .filter(({ tick }) => {
-      while (unfinished[index] && unfinished[index]!.openingTick < tick) {
-        deadTick = Math.max(deadTick, unfinished[index]!.deadTick)
-        index += 1
-      }
-      return deadTick <= tick
-    })
+  const unfinished = attempts.filter(({ matches }) => matches.length === 0)
+  const candidates = unfinished.flatMap((attempt) => getAttemptMisses(attempt)).sort((first, second) => first.miss.tick - second.miss.tick)
+  const isHidden = ({ attempt, miss, isOvershoot }: AttemptMiss) => unfinished.some((other) => (
+    other.openingTick < miss.tick
+      && other.deadTick > miss.tick
+      && !(isOvershoot && other === attempt)
+      && countReachedSteps(other) >= (miss.matched?.length ?? 0)
+  ))
+  // A late step can look like a new opening.
+  const continuesOlderTry = ({ attempt, miss }: AttemptMiss) => miss.check === SEQUENCE_CHECK.MISSING_DIRECTION && candidates.some(({ miss: older }) => (
+    older.check === SEQUENCE_CHECK.DIRECTION_STEP_GAP
+      && older.tick === attempt.openingTick
+      && (older.matched?.length ?? 0) >= (miss.matched?.length ?? 0)
+  ))
+  const misses = candidates.filter((candidate) => !isHidden(candidate) && !continuesOlderTry(candidate)).map(({ miss }) => miss)
   return misses.filter(({ tick }) => tick === misses.at(-1)?.tick)
 }
 
@@ -433,8 +524,8 @@ function matchSequencePattern(
   if (!opening) return { matches: [] }
   const run: SequenceRun = { steps: pattern.steps, direct: pattern.direct === true, maxFrames: pattern.maxFrames, window, context, indices: new Map() }
   const attempts = findOpeningTicks(opening, window).map((openingTick) => {
-    const attempt: Attempt = { openingTick, matches: [], partials: [], misses: [], deadTick: 0 }
-    walkSteps(run, { stepIndex: 0, cursorTick: openingTick, matched: [], leniencyRequests: [], holdRules: [], heldAtStepStart: false }, attempt)
+    const attempt: Attempt = { openingTick, matches: [], partials: [], misses: [], overshoots: [], deadTick: UNSET_EXPIRY_TICK }
+    walkSteps(run, { stepIndex: 0, cursorTick: openingTick, matched: [], holdRules: [], heldAtStepStart: false }, attempt)
     return attempt
   })
   const matches = attempts.flatMap((attempt) => attempt.matches).map((match) => ({ ...match, priority: pattern.priority }))
@@ -442,9 +533,15 @@ function matchSequencePattern(
   const misses = latestMisses.length > 0 ? latestMisses : undefined
   if (matches.length > 0) {
     const newer = attempts.filter(({ openingTick }) => matches.every(({ endTick }) => endTick < openingTick)).flatMap(({ partials }) => partials)
-    return { matches, misses, partial: mergePartials(newer.filter(({ matched }) => matched.length > 1)) }
+    return { matches, misses, partial: mergePartials(newer.filter(({ matched }) => matched.length >= MIN_TRY_DIRECTIONS)) }
   }
   const live = attempts.filter((attempt) => attempt.deadTick > context.currentTick).flatMap((attempt) => attempt.partials)
+  const lastMiss = misses?.at(-1)
+  const opensAtSkip = lastMiss?.check === SEQUENCE_CHECK.MISSING_DIRECTION
+  if (lastMiss && live.every(({ matched }) => matched.length < MIN_TRY_DIRECTIONS)) {
+    const newer = attempts.filter(({ openingTick }) => openingTick > lastMiss.tick || (opensAtSkip && openingTick === lastMiss.tick)).flatMap(({ partials }) => partials).filter(({ matched }) => matched.length >= MIN_TRY_DIRECTIONS)
+    if (newer.length > 0) return { matches, partial: mergePartials(newer.map(({ matched }) => ({ matched }))), misses }
+  }
   const stale = attempts.flatMap((attempt) => attempt.partials).map(({ matched }) => ({ matched }))
   return { matches, partial: mergePartials(live) ?? mergePartials(stale), misses }
 }

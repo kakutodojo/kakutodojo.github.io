@@ -58,7 +58,6 @@ interface MessageValues {
   'inputTrainer.feedback.cueTapAgainSooner': { direction: string | number }
   'inputTrainer.feedback.cueUseCounted': { counted: string | number }
   'inputTrainer.feedback.cueWaitBeforeButton': { button: string | number }
-  'inputTrainer.feedback.cueWaitForDirection': { direction: string | number }
   'inputTrainer.feedback.directionAfterButton': { duration: string | number; allowed: string | number }
   'inputTrainer.feedback.directionWithNotation': { label: string | number; notation: string | number }
   'inputTrainer.feedback.earlyPressFrames': { frames: string | number }
@@ -271,14 +270,11 @@ declare module '@lingui/core' {
       | 'inputTrainer.feedback.cueFollowUpLater'
       | 'inputTrainer.feedback.cueFollowUpSooner'
       | 'inputTrainer.feedback.cueHoldLongerGeneric'
-      | 'inputTrainer.feedback.cueIncludeDiagonal'
       | 'inputTrainer.feedback.cueKeepButtonHeld'
       | 'inputTrainer.feedback.cuePressAfterChargeSooner'
       | 'inputTrainer.feedback.cuePressButtonLater'
       | 'inputTrainer.feedback.cuePressButtonSooner'
       | 'inputTrainer.feedback.cuePressButtonsCloser'
-      | 'inputTrainer.feedback.cuePressNotRelease'
-      | 'inputTrainer.feedback.cuePressWithLastDirection'
       | 'inputTrainer.feedback.cueReleaseButtonLater'
       | 'inputTrainer.feedback.cueReleaseButtonSooner'
       | 'inputTrainer.feedback.cueReleaseEarlier'
@@ -291,10 +287,6 @@ declare module '@lingui/core' {
       | 'inputTrainer.feedback.grade.nearPerfect'
       | 'inputTrainer.feedback.grade.perfect'
       | 'inputTrainer.feedback.inputNotCompleted'
-      | 'inputTrainer.feedback.leniencyEarlyButton'
-      | 'inputTrainer.feedback.leniencyGeneric'
-      | 'inputTrainer.feedback.leniencyNegativeEdge'
-      | 'inputTrainer.feedback.leniencySkippedDiagonal'
       | 'inputTrainer.feedback.noButtonAfterMotion'
       | 'inputTrainer.feedback.noInput'
       | 'inputTrainer.feedback.notCleanEnough'
@@ -302,8 +294,6 @@ declare module '@lingui/core' {
       | 'inputTrainer.feedback.notRequiredInput'
       | 'inputTrainer.feedback.onlyNeutralBetweenTaps'
       | 'inputTrainer.feedback.pressAgain'
-      | 'inputTrainer.feedback.releaseNotCounted'
-      | 'inputTrainer.feedback.skippedDiagonal'
       | 'inputTrainer.feedback.startedBeforeGo'
       | 'inputTrainer.feedback.success'
       | 'inputTrainer.feedback.timeRanOut'
@@ -369,10 +359,6 @@ declare module '@lingui/core' {
       | 'inputTrainer.share.selectLink'
       | 'inputTrainer.stage.idealCancel'
       | 'inputTrainer.stage.idealInputs'
-      | 'inputTrainer.stage.leniencyEarlyButton'
-      | 'inputTrainer.stage.leniencyGeneric'
-      | 'inputTrainer.stage.leniencyNegativeEdge'
-      | 'inputTrainer.stage.leniencySkippedDiagonal'
       | 'inputTrainer.stats.average'
       | 'inputTrainer.stats.longest'
       | 'inputTrainer.stats.shortest'

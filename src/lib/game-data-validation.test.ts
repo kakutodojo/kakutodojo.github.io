@@ -269,7 +269,7 @@ describe('game data validation', () => {
 
   it('checks the input reader', () => {
     const path = 'game.inputReader'
-    const reader = { ...TEST_INPUT_READER, earlyButtonFrames: 0, skippedDiagonals: false }
+    const reader = TEST_INPUT_READER
     const validate = (inputReader: unknown) => () => validateGameData({ ...VALID_GAME, inputReader }, 'test-game.yaml')
     expect(validate(reader)).not.toThrow()
     for (const field of Object.keys(reader)) {
@@ -278,8 +278,7 @@ describe('game data validation', () => {
       expect(validate(incomplete), field).toThrow(`${path}.${field} is required`)
     }
     expect(validate({ ...reader, lateButtonFrames: -1 })).toThrow(`${path}.lateButtonFrames must be an integer of at least 0`)
-    expect(validate({ ...reader, skippedDiagonals: 1 })).toThrow(`${path}.skippedDiagonals must be a boolean`)
-    expect(validate({ ...reader, preset: 'strict' })).toThrow(`${path}.preset is not a supported field`)
+    expect(validate({ ...reader, skippedDiagonals: false })).toThrow(`${path}.skippedDiagonals is not a supported field`)
   })
 
   it('checks the moves that win over others', () => {

@@ -3,7 +3,6 @@ import { msg } from '@lingui/core/macro'
 import { BUTTON_EDGE, INPUT_EDGE_KIND, MATCHED_INPUT_KIND } from '@/engine'
 import { NUMPAD_DIRECTION_BY_STEP } from '@/engine/implementations/2d/directions'
 import { BUTTON_TRIGGER_KIND } from '@/engine/implementations/2d/sequence/command'
-import { LENIENCY } from '@/engine/implementations/2d/sequence/leniency'
 import { ATTEMPT_END_REASON } from '@/engine/implementations/game-modes/input-exercise'
 import { INPUT_GRADE, type InputQualityReport } from '@/engine/observers/input-quality'
 import { MIN_CHORD_BUTTONS } from '@/engine/observers/input-quality-parts'
@@ -35,8 +34,6 @@ const FEEDBACK_TONE = {
 const EARLY_INPUT_TITLE = msg({ id: 'inputTrainer.feedback.tooEarly' })
 const PRESS_AGAIN_HINT = msg({ id: 'inputTrainer.feedback.pressAgain' })
 const FIRST_TRY_CUE = msg({ id: 'inputTrainer.feedback.cueFirstTry' })
-const INCLUDE_DIAGONAL_CUE = msg({ id: 'inputTrainer.feedback.cueIncludeDiagonal' })
-const PRESS_INSTEAD_OF_RELEASE_CUE = msg({ id: 'inputTrainer.feedback.cuePressNotRelease' })
 const COMPLETE_MOTION_FASTER_CUE = msg({ id: 'inputTrainer.feedback.cueCompleteMotionFaster' })
 const CANCEL_SOONER_CUE = msg({ id: 'inputTrainer.feedback.cueCancelSooner' })
 const pressWithDirectionCue = (i18n: I18n, button: string, direction: string) => i18n.t('inputTrainer.feedback.cuePressWithDirection', { button, direction })
@@ -97,34 +94,6 @@ function formatDirectionRef(step: string, context: FeedbackContext): string {
 
 function describeDuration({ frames, report }: DrillResult, { i18n }: FeedbackContext): string {
   return formatDuration(i18n, report?.durationFrames ?? frames, report?.durationMs)
-}
-
-function formatLeniencyMessage(leniency: string, direction: string | undefined, context: FeedbackContext): CauseMessage {
-  const { i18n } = context
-  switch (leniency) {
-    case LENIENCY.SKIPPED_DIAGONAL:
-      return {
-        reason: i18n.t('inputTrainer.feedback.leniencySkippedDiagonal'),
-        cue: i18n.t(INCLUDE_DIAGONAL_CUE),
-      }
-    case LENIENCY.EARLY_BUTTON:
-      return {
-        reason: i18n.t('inputTrainer.feedback.leniencyEarlyButton'),
-        cue: direction === undefined
-          ? i18n.t('inputTrainer.feedback.cuePressWithLastDirection')
-          : i18n.t('inputTrainer.feedback.cueWaitForDirection', { direction: formatDirectionRef(direction, context) }),
-      }
-    case LENIENCY.NEGATIVE_EDGE:
-      return {
-        reason: i18n.t('inputTrainer.feedback.leniencyNegativeEdge'),
-        cue: i18n.t(PRESS_INSTEAD_OF_RELEASE_CUE),
-      }
-    default:
-      return {
-        reason: i18n.t('inputTrainer.feedback.leniencyGeneric'),
-        cue: getFollowGoalCue(context),
-      }
-  }
 }
 
 function getFollowGoalCue(context: FeedbackContext): string {
@@ -254,8 +223,6 @@ function formatCause(cause: AttemptCause, context: FeedbackContext): CauseMessag
         cue: i18n.t(CANCEL_SOONER_CUE),
       }
     }
-    case ATTEMPT_CAUSE_KIND.USED_LENIENCY:
-      return formatLeniencyMessage(cause.leniency, cause.direction, context)
     case ATTEMPT_CAUSE_KIND.IGNORED_EARLY_PRESS: {
       const button = notation.formatPart(...cause.inputs)
       const count = cause.framesEarly.length
@@ -429,16 +396,6 @@ function formatCause(cause: AttemptCause, context: FeedbackContext): CauseMessag
       }
       return formatFollowUp(cause.actual > cause.allowed, formatOffset(cause.actual, cause.allowed, i18n), i18n)
     }
-    case ATTEMPT_CAUSE_KIND.SKIPPED_DIAGONAL:
-      return {
-        reason: i18n.t('inputTrainer.feedback.skippedDiagonal'),
-        cue: i18n.t(INCLUDE_DIAGONAL_CUE),
-      }
-    case ATTEMPT_CAUSE_KIND.NEGATIVE_EDGE_DISALLOWED:
-      return {
-        reason: i18n.t('inputTrainer.feedback.releaseNotCounted'),
-        cue: i18n.t(PRESS_INSTEAD_OF_RELEASE_CUE),
-      }
     case ATTEMPT_CAUSE_KIND.CHARGE_TOO_SHORT: {
       const direction = formatDirectionRef(cause.input, context)
       return {
@@ -452,10 +409,11 @@ function formatCause(cause: AttemptCause, context: FeedbackContext): CauseMessag
       if (cause.progress === DIRECTION_PROGRESS.REPEAT) {
         return { cue: i18n.t('inputTrainer.feedback.tapAgain', { direction: name ?? raw }) }
       }
-      if (name === undefined) {
+      if (cause.progress === DIRECTION_PROGRESS.SKIPPED || name === undefined) {
+        const direction = name ?? raw
         return {
-          reason: i18n.t('inputTrainer.feedback.missingDirection', { direction: raw }),
-          cue: i18n.t('inputTrainer.feedback.cueIncludeDirection', { direction: raw }),
+          reason: i18n.t('inputTrainer.feedback.missingDirection', { direction }),
+          cue: i18n.t('inputTrainer.feedback.cueIncludeDirection', { direction }),
         }
       }
       return {

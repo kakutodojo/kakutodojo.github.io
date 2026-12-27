@@ -96,12 +96,11 @@ function chooseChordCompletions(
   return closest ? [closest] : []
 }
 
-export function createChordMatches(
+function createChordMatches(
   event: ButtonEvent,
   window: SampleWindow,
   context: MatchContext,
   triggers: readonly ButtonEdge[],
-  leniencyRequests?: string[],
 ): StageMatch[] {
   const allButtons = new Set<string>()
   for (const group of event.groups) {
@@ -125,7 +124,6 @@ export function createChordMatches(
         matched: sorted.map((occurrence) => makeButtonEntry(context.stageIndex, occurrence)),
         startTick: minTick,
         endTick: maxTick,
-        leniencyRequests,
         readerData: { trigger: sorted[0]?.trigger ?? BUTTON_EDGE.PRESS },
       })
     }

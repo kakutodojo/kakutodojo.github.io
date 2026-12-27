@@ -212,10 +212,8 @@ const EXERCISE_FIELD_VALIDATORS = {
 
 const INPUT_READER_FIELD_VALIDATORS = {
   simultaneousButtonWindow: validateIndex,
-  earlyButtonFrames: validateIndex,
   lateButtonFrames: validateIndex,
   directionStepGapFrames: validateIndex,
-  skippedDiagonals: validateBoolean,
 }
 
 function validateInputReader(value, source, path) {

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { DIRECTION_STEP } from '@/engine/implementations/2d/directions'
-import { LENIENCY } from '@/engine/implementations/2d/sequence/leniency'
 import { INPUT_PART } from '@/engine/observers/input-quality-parts'
 import { DEFAULT_I18N } from '@/i18n/messages'
 import { createCommandNotation } from '@/lib/notation-format'
@@ -22,7 +21,7 @@ describe('describeStage', () => {
     expect(describe(2)).toEqual(['LP+LK active 2 frames longer than needed'])
   })
 
-  it('names transitions, repeated taps, and leniencies', () => {
+  it('names transitions and repeated taps', () => {
     expect(describeStage({
       ...STAGE,
       parts: [
@@ -58,13 +57,5 @@ describe('describeStage', () => {
       'Motion 2 frames slow after ↘',
       'Second → 1 frame early',
     ])
-  })
-
-  it('reports leniency instead of claiming every input was on its ideal frame', () => {
-    expect(describeStage({
-      ...STAGE,
-      parts: [{ part: INPUT_PART.DIRECTION, inputs: [DIRECTION_STEP.DOWN, DIRECTION_STEP.FORWARD], offsetFrames: 0 }, { part: INPUT_PART.BUTTON, inputs: ['A'], offsetFrames: 0 }],
-      leniencyUsed: [LENIENCY.SKIPPED_DIAGONAL],
-    }, NOTATION, DEFAULT_I18N)).toEqual(['Skipped a diagonal (accepted)'])
   })
 })

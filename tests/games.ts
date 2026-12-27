@@ -1,5 +1,5 @@
 import { parse } from 'yaml'
-import { getSequenceReaderPreset, SEQUENCE_READER_PRESET } from '@/engine/implementations/2d/sequence/composition'
+import { TEST_READER_CONFIG } from '@/engine/implementations/2d/sequence/test-harness'
 import { hasInputPractice } from '@/features/training/game-data'
 import type { Character, Game, PracticeGame } from '@/features/training/types'
 import { DEFAULT_LOCALE, LOCALES, type Locale } from '@/i18n/locale'
@@ -13,21 +13,7 @@ const GAME_SOURCE_FILE = 'game.yaml'
 
 export const SF6_GAME_ID = 'sf6'
 
-const {
-  simultaneousButtonWindow,
-  earlyButtonFrames,
-  lateButtonFrames,
-  directionStepGapFrames,
-  skippedDiagonals,
-} = getSequenceReaderPreset(SEQUENCE_READER_PRESET.STANDARD)
-
-export const TEST_INPUT_READER: PracticeGame['inputReader'] = {
-  simultaneousButtonWindow,
-  earlyButtonFrames,
-  lateButtonFrames,
-  directionStepGapFrames,
-  skippedDiagonals,
-}
+export const TEST_INPUT_READER: PracticeGame['inputReader'] = TEST_READER_CONFIG
 
 type GameTranslation = NonNullable<NonNullable<Game['translations']>[Locale]>
 type MoveTranslation = Pick<NonNullable<NonNullable<Character['translations']>[Locale]>, 'moves'>

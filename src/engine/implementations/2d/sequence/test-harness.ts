@@ -13,7 +13,7 @@ import {
   type RecognizedCommand,
 } from '@/engine'
 import type { SequenceCommand } from './command'
-import type { SequenceReaderConfig } from './presets'
+import type { SequenceReaderConfig } from './reader-config'
 import type { TargetAnalysis } from '@/engine/observers/input-analysis'
 import { analyzeSequenceTarget, SEQUENCE_INPUT_READER_ID, sequenceInputReader } from './composition'
 import {
@@ -28,6 +28,8 @@ import {
 const FRAME_TOKEN_PATTERN = /^([1-9])((?:[+-][A-Z]+)*)(?:\*(\d+))?(@-1)?$/
 const FRAME_BUTTON_PREFIX = { PRESS: '+', RELEASE: '-' } as const
 const DEFAULT_FRAME_COUNT = 1
+
+export const TEST_READER_CONFIG: SequenceReaderConfig = { simultaneousButtonWindow: 2, lateButtonFrames: 3, directionStepGapFrames: 8 }
 
 export type HarnessFrameOptions = {
   direction?: string
@@ -97,7 +99,7 @@ export function createSequenceHarness(options: SequenceHarnessOptions): Sequence
   const definition: InputReaderDefinition = {
     id: 'sequence-test',
     kind: SEQUENCE_INPUT_READER_ID,
-    config: options.config,
+    config: { ...TEST_READER_CONFIG, ...options.config },
     commands: [...options.commands],
   }
   const player = createPlayerState<SignFacing>('p1', options.facing ?? AXIS_POSITIVE)

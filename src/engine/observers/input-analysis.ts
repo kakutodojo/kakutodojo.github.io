@@ -34,7 +34,6 @@ export type StageTiming = {
   idealGapFromPrevious?: number
   cancelledMove?: { frames: number; minFrames: number }
   holds: StageHold[]
-  leniencyUsed?: string[]
 }
 
 export type FailedTry = Pick<TargetAnalysis, 'stage' | 'matched' | 'missed' | 'directionsComplete'>
@@ -49,7 +48,6 @@ export type TargetAnalysis = {
   stageTimings: StageTiming[]
   startTick?: number
   totalFrames?: number
-  leniencyUsed?: string[]
   earlyInputs?: EarlyInput[]
   missed?: MissedCheck[]
   earlierTries?: FailedTry[]

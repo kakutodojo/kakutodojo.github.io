@@ -5,10 +5,8 @@ notationProfile: numpad
 inputDelayFrames: 2
 inputReader:
   simultaneousButtonWindow: 1
-  earlyButtonFrames: 0
   lateButtonFrames: 9
   directionStepGapFrames: 11
-  skippedDiagonals: false
 # Each step lists its accepted directions, with the written direction first.
 inputMotions:
   "236":

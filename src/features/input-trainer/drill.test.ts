@@ -177,7 +177,7 @@ describe('createDrill', () => {
 
   it('sees a 4 ms diagonal only when the game reads it', () => {
     const enter = (rightMs: number) => {
-      const { session, run, getReview } = startDrill('236P', {}, {}, { inputReader: { ...TEST_INPUT_READER, skippedDiagonals: false } })
+      const { session, run, getReview } = startDrill('236P')
       run(COUNTDOWN)
       const recorder = createInputRecorder()
       const press = (key: string, inputKind: typeof INPUT_EDGE_KIND.CONTROL | typeof INPUT_EDGE_KIND.BUTTON, timeMs: number) => (
@@ -314,12 +314,22 @@ describe('attempt feedback', () => {
     expect(items.map((item) => item.kind)).toEqual(['node', 'wait', 'node', 'marker', 'wait', 'node', 'wait'])
   })
 
-  it('follows the game on skipped diagonals', () => {
-    const skips = (skippedDiagonals: boolean) => {
-      const { run } = startDrill('236P', {}, {}, { inputReader: { ...TEST_INPUT_READER, skippedDiagonals } })
-      return run(`${COUNTDOWN}2 6+LP 5*10`).successes === 1
-    }
-    expect([skips(true), skips(false)]).toEqual([true, false])
+  it('accepts a form without the diagonal at full marks when the game lists it, unless the drill asks for the full motion', () => {
+    const inputMotions = { 236: { choices: ['236', '26'], forms: [{ steps: '2 3 6' }, { steps: '2 6' }] } }
+    const fullMotion = { inputs: ['236'] }
+    const skipDiagonal = `${COUNTDOWN}2 6+LP 5*10`
+    const anyForm = startDrill('236P', {}, {}, { inputMotions })
+    expect(anyForm.run(skipDiagonal)).toMatchObject({ successes: 1 })
+    expect(anyForm.getFeedback()).toEqual({ tone: 'success', title: 'Perfect', meta: '2 frames' })
+
+    const fullOnly = startDrill('236P', fullMotion, {}, { inputMotions })
+    expect(fullOnly.run(skipDiagonal)).toMatchObject({ successes: 0 })
+    expect(fullOnly.getFeedback()).toMatchObject({
+      tone: 'failure',
+      title: 'Not the required input',
+      reason: 'The move came out with 26. This drill counts only 236.',
+    })
+    expect(startDrill('236P', fullMotion, {}, { inputMotions }).run(`${COUNTDOWN}2 3 6+LP 5*10`)).toMatchObject({ successes: 1 })
   })
 
   it('names every button of an early chord', () => {

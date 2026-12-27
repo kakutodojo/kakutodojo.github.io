@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { SEQUENCE_CHECK } from '@/engine/implementations/2d/sequence/checks'
-import { LENIENCY } from '@/engine/implementations/2d/sequence/leniency'
 import type { TargetAnalysis } from '@/engine/observers/input-analysis'
 import {
   DIRECTION_PATTERN_KIND,
@@ -8,7 +7,7 @@ import {
   type DirectionStepMatch,
   type SequenceCommand,
 } from '@/engine/implementations/2d/sequence/command'
-import { SEQUENCE_READER_PRESET, type SequenceReaderConfig } from '@/engine/implementations/2d/sequence/presets'
+import type { SequenceReaderConfig } from '@/engine/implementations/2d/sequence/reader-config'
 import { SEQUENCE_INPUT_READER_ID, sequenceInputReaderMetadata } from '@/engine/implementations/2d/sequence/composition'
 import { createSequenceHarness, parseFrames } from '@/engine/implementations/2d/sequence/test-harness'
 import { moveInputToCommand, type MoveInputCommandOptions } from './move-input-to-command'
@@ -19,8 +18,6 @@ type ReadOptions = MoveInputCommandOptions & {
   historyLimit?: number
 }
 
-const STRICT = { preset: SEQUENCE_READER_PRESET.STRICT }
-const NEGATIVE_EDGE = { negativeEdgeOnPress: true }
 
 function createReader(input: string | SequenceCommand, options: ReadOptions = {}) {
   const { config, minSampleTick, historyLimit, ...commandOptions } = options
@@ -43,7 +40,6 @@ function read(input: string | SequenceCommand, frames: string, options: ReadOpti
     tick: reader.tick(),
     completed: analysis?.completed,
     missed: analysis?.missed,
-    leniencyUsed: analysis?.leniencyUsed,
     earlyInputs: analysis?.earlyInputs,
     totalFrames: analysis?.totalFrames,
     matched: analysis?.matched ?? [],
@@ -64,13 +60,13 @@ function directionCommand(...steps: DirectionStepMatch[]): SequenceCommand {
 
 describe('choosing between candidates', () => {
   it('uses a valid press after a stray one', () => {
-    expect(read('236P', '5+P 2-P 3 6+P', { config: STRICT }).completed).toBe(true)
+    expect(read('236P', '5+P 2-P 3 6+P').completed).toBe(true)
     expect(read('236P', '5+LP 2-LP 3 5 6+HP', { buttonAliases: { P: ['LP', 'HP'] } }).completed).toBe(true)
     expect(read('LP > HP', '5+LP 5-LP 5+LP 5-LP 5*3 5+HP', { stageGaps: [undefined, { min: 2, max: 5 }] }).completed).toBe(true)
   })
 
   it('reports how early or late the button was', () => {
-    expect(read('236P', '5+P 2-P 3 6', { config: STRICT })).toMatchObject({ completed: false, missed: [missedCheck(SEQUENCE_CHECK.BUTTON_WINDOW, 4, -3, 0)] })
+    expect(read('236P', '5+P 2-P 3 6')).toMatchObject({ completed: false, missed: [missedCheck(SEQUENCE_CHECK.BUTTON_WINDOW, 4, -3, 0)] })
     expect(read('236P', '2 3 6 5*10 5+P', { config: { lateButtonFrames: 8 } })).toMatchObject({ completed: false, missed: [missedCheck(SEQUENCE_CHECK.BUTTON_WINDOW, 14, 11, 8)] })
   })
 
@@ -81,12 +77,9 @@ describe('choosing between candidates', () => {
     expect(read('236P', '2 3 6*10 6+P')).toMatchObject({ completed: false, missed: [missedCheck(SEQUENCE_CHECK.BUTTON_WINDOW, 13, 10, 3)] })
   })
 
-  it('prefers exact matches over lenient ones', () => {
-    expect(read('236P', '2 6+P', { alternatives: ['26'], config: STRICT }).completed).toBe(true)
-    expect(read('236P', '2 6 3 6+P', { config: STRICT }).completed).toBe(true)
-    const exact = read('236P', '2 6 3 6+P')
-    expect(exact.completed).toBe(true)
-    expect(exact.leniencyUsed).toBeUndefined()
+  it('reads a listed form, and a motion with a stray direction', () => {
+    expect(read('236P', '2 6+P', { alternatives: ['26'] }).completed).toBe(true)
+    expect(read('236P', '2 6 3 6+P').completed).toBe(true)
   })
 
   it('keeps an alternative alive while another one fails', () => {
@@ -132,10 +125,10 @@ describe('directions held into a stage', () => {
     expect(read('236K > 6K', '2 3 6+K 6-K 6*12 6+K', { stageGaps: { max: 10 } })).toMatchObject({ completed: false, missed: [missedCheck(SEQUENCE_CHECK.STAGE_GAPS, 17, 14, 10)] })
   })
 
-  it('starts the gap on the frame the previous stage completes, not on its press', () => {
+  it('starts the gap on the frame the previous stage completes, not on its first press', () => {
     const stageGaps = { min: 5 }
-    expect(read('236K > K', '2 3+K 6 6-K 6*3 6+K', { stageGaps })).toMatchObject({ tick: 8, completed: true })
-    expect(read('236K > K', '2 3+K 6 6-K 6*2 6+K', { stageGaps }).completed).toBe(false)
+    expect(read('LP+MP > K', '5+LP 5+MP 5*4 5+K', { stageGaps })).toMatchObject({ tick: 7, completed: true })
+    expect(read('LP+MP > K', '5+LP 5+MP 5*3 5+K', { stageGaps }).completed).toBe(false)
   })
 
   it('measures the gap of a motion to the frame it completes', () => {
@@ -182,7 +175,7 @@ describe('inputs before a stage opens', () => {
 
   it('accepts a later press and reports the ignored ones', () => {
     const result = read('236K > K', '2 3 6+K 5-K 5+K 5-K 5+K 5-K 5+K', { stageGaps })
-    expect(result).toMatchObject({ tick: 9, completed: true, leniencyUsed: undefined })
+    expect(result).toMatchObject({ tick: 9, completed: true })
     expect(result.matched.at(-1)).toMatchObject({ kind: 'button', button: 'K', tick: 9 })
     expect(result.earlyInputs).toEqual([early(5, 4), early(7, 2)])
   })
@@ -234,18 +227,13 @@ describe('button edges', () => {
   })
 })
 
-describe('negative edge', () => {
-  it('ignores the release of an old button', () => {
-    expect(read('236P', '5+P 5 2-P 3 3 3 6 6+P', { minSampleTick: 3, config: NEGATIVE_EDGE })).toMatchObject({ completed: true, leniencyUsed: undefined })
-    for (const config of [STRICT, NEGATIVE_EDGE]) {
-      expect(read('LP', '5+LP 5 5-LP 5', { minSampleTick: 3, config }).completed).toBe(false)
-      expect(read('LP', '5+LP 5 5-LP 5 5+LP', { minSampleTick: 3, config })).toMatchObject({ tick: 5, completed: true })
-    }
-  })
-
-  it('accepts a release on time after an early press', () => {
-    expect(read('236P', '2+P 2 2 3 6-P', { config: NEGATIVE_EDGE })).toMatchObject({ completed: true, leniencyUsed: [LENIENCY.NEGATIVE_EDGE] })
-    expect(read('236P', '2+P 2 2 3 6-P').completed, 'off unless the game turns it on').toBe(false)
+describe('releases of a button that has to be pressed', () => {
+  it('ignores them and waits for a press', () => {
+    const minSampleTick = 3
+    expect(read('236P', '5+P 5 2-P 3 3 3 6 6+P', { minSampleTick }).completed).toBe(true)
+    expect(read('236P', '2+P 2 2 3 6-P').completed).toBe(false)
+    expect(read('LP', '5+LP 5 5-LP 5', { minSampleTick }).completed).toBe(false)
+    expect(read('LP', '5+LP 5 5-LP 5 5+LP', { minSampleTick })).toMatchObject({ tick: 5, completed: true })
   })
 })
 
@@ -258,7 +246,7 @@ describe('charges and direction holds', () => {
     expect(read('[2]319K', '2*45 3 1 9+K').completed).toBe(true)
     expect(read('[2]319K', '3*80 1 9+K').completed).toBe(true)
     expect(read('[2]319K', '2*45 3 2*20 3 1 9+K').completed).toBe(true)
-    expect(read('[2]36P', '2*45 3 6+P', { config: STRICT }).completed).toBe(true)
+    expect(read('[2]36P', '2*45 3 6+P').completed).toBe(true)
   })
 
   it('measures a step with listed directions from its unbroken run', () => {

@@ -10,11 +10,11 @@ import {
 } from '@/engine'
 import { DIRECTION_STEP } from '@/engine/implementations/2d/directions'
 import { createInputGame } from '@/engine/implementations/2d/input-game'
+import { SEQUENCE_CHECK } from '@/engine/implementations/2d/sequence/checks'
 import { SEQUENCE_INPUT_READER_ID } from '@/engine/implementations/2d/sequence/composition'
-import { LENIENCY } from '@/engine/implementations/2d/sequence/leniency'
-import type { SequenceReaderConfig } from '@/engine/implementations/2d/sequence/presets'
-import { createFrameInputSource, parseFrames } from '@/engine/implementations/2d/sequence/test-harness'
-import { INPUT_EXERCISE_PHASE } from '@/engine/implementations/game-modes/input-exercise'
+import type { SequenceReaderConfig } from '@/engine/implementations/2d/sequence/reader-config'
+import { createFrameInputSource, parseFrames, TEST_READER_CONFIG } from '@/engine/implementations/2d/sequence/test-harness'
+import { ATTEMPT_END_REASON, INPUT_EXERCISE_PHASE } from '@/engine/implementations/game-modes/input-exercise'
 import { EARLY_INPUTS, INPUT_EXERCISE_GAME_MODE_KIND, type InputExerciseGameModeDefinition, type InputExerciseGoal } from '@/engine/implementations/game-modes/input-exercise-goal'
 import { createSession, stepSessionDraft } from '@/engine/loading/session'
 import { GRADE_DRIVER, INPUT_GRADE, summarizeExerciseAttempts } from '@/engine/observers/input-quality'
@@ -62,7 +62,7 @@ function createExercise(move: Notation, options: ExerciseOptions = {}) {
   const game = createInputGame()
   const { state, runtime } = createSession(game, {
     engine: {
-      inputReader: { id: 'test', kind: SEQUENCE_INPUT_READER_ID, config: reader, commands: [...buttons.map((button) => moveInputToCommand(button)), ...commands] },
+      inputReader: { id: 'test', kind: SEQUENCE_INPUT_READER_ID, config: { ...TEST_READER_CONFIG, ...reader }, commands: [...buttons.map((button) => moveInputToCommand(button)), ...commands] },
       outcomeResetFrames: { failure: OUTCOME_RESET_FRAMES, success: OUTCOME_RESET_FRAMES },
       systems: { [GAME_MODES_SYSTEM_ID]: { definitions: [definition] } },
     },
@@ -253,7 +253,7 @@ describe('what ends an attempt', () => {
     const buttons = ['LP', 'LK']
     expect(createExercise('LP+LK', { buttons }).run('5+LP 5+LK 5*2')).toMatchObject({ success: true, tick: 2 })
     expect(createExercise('LP+LK', { buttons }).run('5+LP 5*2')).toMatchObject({ reason: 'wrong-move', tick: 1 })
-    expect(createExercise('236P').run('2 3+P 6 5*2')).toMatchObject({ success: true, report: { analysis: { leniencyUsed: ['early-button'] } } })
+    expect(createExercise('236P').run('2 3+P 6 5*2')).toMatchObject({ reason: ATTEMPT_END_REASON.WRONG_MOVE, tick: 2 })
   })
 
   it('leaves time to try again after an unfinished input', () => {
@@ -372,7 +372,9 @@ describe('the goal', () => {
     expect(createExercise(charge, exact).run('1*4 2*10 8+K 5*2')).toMatchObject({ success: true, report: { grade: 'perfect' } })
     const dp: Notation = ['623P', { alternatives: ['323'], exact: true }]
     expect(createExercise(['623P', { alternatives: ['323'] }], { input: dp }).run('3 2 3+P 5*2')).toMatchObject({ reason: 'input-not-completed' })
-    expect(createExercise('236P', { input: ['236P', { exact: true }] }).run('2 6+P 5*2')).toMatchObject({ reason: 'input-not-completed' })
+    const fireballWithShortcut: Notation = ['236P', { alternatives: ['26'] }]
+    const exactFireball: Notation = ['236P', { exact: true }]
+    expect(createExercise(fireballWithShortcut, { input: exactFireball }).run('2 6+P 5*2')).toMatchObject({ reason: ATTEMPT_END_REASON.INPUT_NOT_COMPLETED })
   })
 
   it('requires a grade', () => {
@@ -441,7 +443,6 @@ describe('grading', () => {
     expect(grade('2 3 6 6+P')).toBe('near-perfect')
     expect(grade('2 3*4 6+P')).toBe('good')
     expect(grade('2 3*6 6+P')).toBe('fair')
-    expect(grade('2 6+P')).toBe('good')
     expect(grade('6*10 6+K', '6K')).toBe('perfect')
     expect(grade('5+LP 5+LK', 'LP+LK', { buttons: ['LP', 'LK'] })).toBe('near-perfect')
     expect(createExercise('LP+LK', { buttons: ['LP', 'LK'] }).run('5+LP 5+LK 5*2')?.report?.stages[0]?.parts)
@@ -511,25 +512,15 @@ describe('grading', () => {
     expect(report?.stages[0]?.motionFrames).toBe(1)
   })
 
-  it('records the grade driver and per-stage leniency', () => {
+  it('records the grade driver', () => {
     expect(createExercise('236P').run('2 3 6+P 5*3')?.report?.gradeDriver).toBeUndefined()
     expect(createExercise('236P').run('2 3*2 6+P 5*3')?.report).toMatchObject({
       grade: INPUT_GRADE.NEAR_PERFECT,
       gradeDriver: { kind: GRADE_DRIVER.PART, stage: 0, part: { part: INPUT_PART.DIRECTION, inputs: [DIRECTION_STEP.DOWN_FORWARD, DIRECTION_STEP.FORWARD], offsetFrames: 1 } },
     })
-    expect(createExercise('236P').run('2 6+P 5*3')?.report).toMatchObject({
-      grade: INPUT_GRADE.GOOD,
-      gradeDriver: { kind: GRADE_DRIVER.LENIENCY, leniency: LENIENCY.SKIPPED_DIAGONAL, stage: 0 },
-      stages: [{ leniencyUsed: [LENIENCY.SKIPPED_DIAGONAL] }],
-    })
-    expect(createExercise('236P').run('2 3*6 6+P 5*3')?.report, 'larger timing offset beats leniency').toMatchObject({
+    expect(createExercise('236P').run('2 3*6 6+P 5*3')?.report).toMatchObject({
       grade: INPUT_GRADE.FAIR,
       gradeDriver: { kind: GRADE_DRIVER.PART, stage: 0, part: { part: INPUT_PART.DIRECTION, inputs: [DIRECTION_STEP.DOWN_FORWARD, DIRECTION_STEP.FORWARD], offsetFrames: 5 } },
-    })
-    expect(createExercise('236P > 236K').run('2 3 6+P 5-P 2 6+K 5*3')?.report).toMatchObject({
-      grade: INPUT_GRADE.GOOD,
-      gradeDriver: { kind: GRADE_DRIVER.LENIENCY, leniency: LENIENCY.SKIPPED_DIAGONAL, stage: 1 },
-      stages: [{}, { leniencyUsed: [LENIENCY.SKIPPED_DIAGONAL] }],
     })
     expect(createExercise(['MP > K', { stageGaps: { min: 10, max: 20 } }], { buttons: ['MP', 'K'] }).run('5+MP 5-MP 5*6 5+K 5-K 5*2 5+K 5*3')?.report).toMatchObject({
       grade: INPUT_GRADE.GOOD,
@@ -675,12 +666,12 @@ describe('real time', () => {
 
   it('reports a direction no frame saw', () => {
     const exercise = createExercise('236P')
-    const report = exercise.run('2 6+P 5*2', [
+    const report = exercise.run('2 6+P 5*3', [
       { sampledAtMs: 16, edges: [edge('down', 'press', 10)] },
       { sampledAtMs: 32, edges: [edge('right', 'press', 20), edge('down', 'release', 26), edge('P', 'press', 28, 'button')] },
     ])?.report
     expect(report?.unseenInputs).toEqual([{ input: 'down-forward', inputKind: 'control', tick: 2, durationMs: 6 }])
-    expect(report?.analysis.leniencyUsed).toEqual(['skipped-diagonal'])
+    expect(report?.analysis.missed).toMatchObject([{ check: SEQUENCE_CHECK.MISSING_DIRECTION, direction: DIRECTION_STEP.DOWN_FORWARD }])
     expect(exercise.state.players[0]?.inputHistory[1]?.timing?.sampledTick).toBe(2)
   })
 })

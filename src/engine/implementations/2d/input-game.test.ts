@@ -29,6 +29,7 @@ import { DIRECTION_AXIS, type SignFacing } from './directions'
 import { createInputGame } from './input-game'
 import { BUTTON_TRIGGER_KIND, SEQUENCE_COMMAND_KIND, type SequenceCommand } from './sequence/command'
 import { createSequenceInputReader, SEQUENCE_INPUT_READER_ID, sequenceInputReaderMetadata } from './sequence/composition'
+import { TEST_READER_CONFIG } from './sequence/test-harness'
 
 type InputPlayer = PlayerState<SignFacing>
 
@@ -42,7 +43,7 @@ function createButton(button: string): SequenceCommand {
   return { id: button, kind: SEQUENCE_COMMAND_KIND, stages: [{ buttons: [{ groups: [[button]], trigger: { kind: BUTTON_TRIGGER_KIND.PRESS } }] }] }
 }
 
-const inputReader = { id: 'reader', kind: SEQUENCE_INPUT_READER_ID, commands: [createButton('P'), createButton('K')] }
+const inputReader = { id: 'reader', kind: SEQUENCE_INPUT_READER_ID, config: TEST_READER_CONFIG, commands: [createButton('P'), createButton('K')] }
 
 const EXERCISE: InputExerciseGameModeDefinition = {
   id: 'press-p',

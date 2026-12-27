@@ -13,7 +13,6 @@ import { createCommandCompiler } from './compile'
 import { MIN_STAGE_GAP_FRAMES } from './command'
 import { cancelledMoveFeature, getCancelledMove } from './features/cancelled-move'
 import { priorityFeature } from './features/priority'
-import { readerOverridesFeature } from './features/reader-overrides'
 import { createMatchRun } from './matching'
 import { getIdealFrames, hasSameStages, pickGapBounds, selectStagePress, selectStages } from './stage-metadata'
 import { recognizeCommand } from './reader'
@@ -31,13 +30,12 @@ import { chordWindowConstraint } from './constraints/chord-window'
 import { doubleTapConstraint } from './constraints/double-tap'
 import { heldButtonsConstraint } from './constraints/held-buttons'
 import { holdDurationsConstraint } from './constraints/hold-durations'
-import { lenienciesConstraint } from './constraints/leniencies'
 import { stageGapsConstraint } from './constraints/stage-gaps'
 import { attemptStartOrigin } from './origins/attempt-start'
 import { previousStageOrigin } from './origins/previous-stage'
 import { betterMoveReplacement } from './replacements/better-move'
 import { priorityResolver } from './resolvers/priority'
-import { resolveSequenceReaderConfig, type SequenceReaderConfig, type SequenceReaderPreset } from './presets'
+import { readSequenceReaderConfig, type SequenceReaderConfig } from './reader-config'
 import type {
   ButtonEventMatcher,
   CandidateResolver,
@@ -52,17 +50,6 @@ import type {
 import type { SignFacing } from '../directions'
 import { getDirectionStep } from './samples'
 import { createPatternOperations } from './pattern-operations'
-
-export {
-  DEFAULT_SEQUENCE_READER_PRESET,
-  getSequenceReaderPreset,
-  isSequenceReaderPreset,
-  resolveSequenceReaderConfig,
-  SEQUENCE_READER_PRESET,
-  SEQUENCE_READER_PRESETS,
-  type SequenceReaderConfig,
-  type SequenceReaderPreset,
-} from './presets'
 
 export const SEQUENCE_INPUT_READER_ID = 'sequence'
 
@@ -80,8 +67,6 @@ export type SequenceReaderExtensionOptions = {
 }
 
 export type SequenceReaderFactoryOptions = {
-  preset?: SequenceReaderPreset
-  config?: Partial<SequenceReaderConfig>
   extensions?: SequenceReaderExtensionOptions
 }
 
@@ -104,7 +89,6 @@ const DEFAULT_CONSTRAINTS: readonly MatchConstraint[] = [
   stageGapsConstraint,
   heldButtonsConstraint,
   holdDurationsConstraint,
-  lenienciesConstraint,
   chargeToButtonConstraint,
   buttonWindowConstraint,
   cancelWindowConstraint,
@@ -113,7 +97,6 @@ const DEFAULT_CONSTRAINTS: readonly MatchConstraint[] = [
 
 const DEFAULT_FEATURES: readonly CommandFeature[] = [
   priorityFeature,
-  readerOverridesFeature,
   cancelledMoveFeature,
 ]
 
@@ -198,16 +181,13 @@ export function createSequenceInputReader(options?: SequenceReaderFactoryOptions
   const { compile, tryCompile } = createCommandCompiler(extensions)
   const analyzeTarget = createTargetAnalysis(options?.extensions === undefined, (command) => getSearchFrames(command, extensions))
   const compiledCache = new WeakMap<InputReaderDefinition, { commands: CompiledCommand[]; config: SequenceReaderConfig }>()
-  const factoryConfig = options?.preset || options?.config
-    ? { ...(options.config ?? {}), ...(options.preset ? { preset: options.preset } : {}) }
-    : undefined
 
   const getCompiled = (definition: InputReaderDefinition) => {
     const cached = compiledCache.get(definition)
     if (cached) return cached
     const compiled = {
       commands: definition.commands.map((command) => compile(command)),
-      config: resolveSequenceReaderConfig(factoryConfig, definition.config),
+      config: readSequenceReaderConfig(definition.config),
     }
     compiledCache.set(definition, compiled)
     return compiled
@@ -248,9 +228,7 @@ export function createSequenceInputReader(options?: SequenceReaderFactoryOptions
     selectStagePress: (command, stage) => selectStagePress(command, compile(command), stage),
     hasSameInput: (first, second) => hasSameStages(compile(first), compile(second)),
     getCancelFrames: (command) => getCancelledMove(compile(command))?.maxFrames ?? 0,
-    getReplacementFrames: (definition) => (
-      extensions.replacementRule.replacementFrames(resolveSequenceReaderConfig(factoryConfig, definition.config))
-    ),
+    getReplacementFrames: (definition) => readSequenceReaderConfig(definition.config).simultaneousButtonWindow,
   }
 
   return { strategy, metadata, analyze }

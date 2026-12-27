@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { validateCharacterData, validateGameData, validateGameListData, validateMoveTranslation } from './game-data-validation.js'
-import { GAMES } from '@tests/games'
+import { GAMES, TEST_INPUT_READER } from '@tests/games'
 
 const VALID_GAME = {
   id: 'test-game',
@@ -221,6 +221,7 @@ describe('game data validation', () => {
     expect(validate({ id: 'settings' })).toThrow('must not be a reserved ID (settings)')
     expect(validate({}, { id: 'qcf-p', name: 'Again', input: '236P' })).toThrow('game.inputExercises must not repeat a value (qcf-p)')
     expect(validate({ window: 30 })).toThrow(`${path}.window is not a supported field`)
+    expect(validate({ skippedDiagonals: true })).toThrow(`${path}.skippedDiagonals is not a supported field`)
     expect(validate({ conditions: { strict: true } })).toThrow(`${path}.conditions.strict is not a supported field`)
     expect(validate({ reps: 0 })).toThrow(`${path}.reps must be an integer of at least 1`)
     expect(validate({ stageGaps: [{ minimum: 6 }] })).toThrow(`${path}.stageGaps[0].minimum is not a supported field`)
@@ -232,6 +233,8 @@ describe('game data validation', () => {
     expect(validate({ holdDurations: 0 })).toThrow('must be an integer of at least 1')
     expect(validate({ chargeDurations: { min: 45, max: 40 } })).toThrow('must have min and max in order')
     expect(validate({ cancelledMove: { ...cancelledMove, maxFrames: undefined } })).toThrow(`${path}.cancelledMove.maxFrames must be an integer of at least 1`)
+    const numericMoveId = 236
+    for (const id of [numericMoveId, null, undefined]) expect(validate({ cancelledMove: { ...cancelledMove, id } })).toThrow(`${path}.cancelledMove.id must be a non-empty string`)
     expect(validate({ gradeFirstHold: 'yes' })).toThrow(`${path}.gradeFirstHold must be a boolean`)
     expect(() => validateGameData({ ...VALID_GAME, inputDelayFrames: -1 }, 'test-game.yaml')).toThrow('game.inputDelayFrames must be an integer of at least 0')
   })
@@ -265,11 +268,18 @@ describe('game data validation', () => {
   })
 
   it('checks the input reader', () => {
+    const path = 'game.inputReader'
+    const reader = { ...TEST_INPUT_READER, earlyButtonFrames: 0, skippedDiagonals: false }
     const validate = (inputReader: unknown) => () => validateGameData({ ...VALID_GAME, inputReader }, 'test-game.yaml')
-    expect(validate({ lateButtonFrames: 3, skippedDiagonals: false })).not.toThrow()
-    expect(validate({ lateButtonFrames: -1 })).toThrow('game.inputReader.lateButtonFrames must be an integer of at least 0')
-    expect(validate({ skippedDiagonals: 1 })).toThrow('game.inputReader.skippedDiagonals must be a boolean')
-    expect(validate({ preset: 'strict' })).toThrow('game.inputReader.preset is not a supported field')
+    expect(validate(reader)).not.toThrow()
+    for (const field of Object.keys(reader)) {
+      const incomplete = { ...reader }
+      Reflect.deleteProperty(incomplete, field)
+      expect(validate(incomplete), field).toThrow(`${path}.${field} is required`)
+    }
+    expect(validate({ ...reader, lateButtonFrames: -1 })).toThrow(`${path}.lateButtonFrames must be an integer of at least 0`)
+    expect(validate({ ...reader, skippedDiagonals: 1 })).toThrow(`${path}.skippedDiagonals must be a boolean`)
+    expect(validate({ ...reader, preset: 'strict' })).toThrow(`${path}.preset is not a supported field`)
   })
 
   it('checks the moves that win over others', () => {

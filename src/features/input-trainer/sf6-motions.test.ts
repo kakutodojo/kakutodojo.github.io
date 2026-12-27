@@ -10,9 +10,9 @@ import { getAttemptReview } from './drill-feedback'
 import { DRILL_SIDES, resolveDrillOptions } from './drill-options'
 import { createDrill } from './drill-session'
 import { resolveTrainerSettings } from './trainer-settings'
-import { getGame } from '@tests/games'
+import { getPracticeGame, SF6_GAME_ID } from '@tests/games'
 
-const SF6 = getGame('sf6')
+const SF6 = getPracticeGame(SF6_GAME_ID)
 const SCHEME = SF6.inputSchemes!.find(({ id }) => id === 'classic')!
 const NOTATION = createCommandNotation(NOTATION_PROFILES.numpad, SCHEME)
 const SUCCESS = 'success'

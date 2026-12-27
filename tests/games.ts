@@ -1,5 +1,7 @@
 import { parse } from 'yaml'
-import type { Character, Game } from '@/features/training/types'
+import { getSequenceReaderPreset, SEQUENCE_READER_PRESET } from '@/engine/implementations/2d/sequence/composition'
+import { hasInputPractice } from '@/features/training/game-data'
+import type { Character, Game, PracticeGame } from '@/features/training/types'
 import { DEFAULT_LOCALE, LOCALES, type Locale } from '@/i18n/locale'
 import { addCharacterTexts, addGameTexts } from '@/lib/game-translation.js'
 
@@ -8,6 +10,24 @@ const GAMES_PATH = '../data/games/'
 const GAME_PATH_PATTERN = /^\.\.\/data\/games\/([^/]+)\/game\.yaml$/
 
 const GAME_SOURCE_FILE = 'game.yaml'
+
+export const SF6_GAME_ID = 'sf6'
+
+const {
+  simultaneousButtonWindow,
+  earlyButtonFrames,
+  lateButtonFrames,
+  directionStepGapFrames,
+  skippedDiagonals,
+} = getSequenceReaderPreset(SEQUENCE_READER_PRESET.STANDARD)
+
+export const TEST_INPUT_READER: PracticeGame['inputReader'] = {
+  simultaneousButtonWindow,
+  earlyButtonFrames,
+  lateButtonFrames,
+  directionStepGapFrames,
+  skippedDiagonals,
+}
 
 type GameTranslation = NonNullable<NonNullable<Game['translations']>[Locale]>
 type MoveTranslation = Pick<NonNullable<NonNullable<Character['translations']>[Locale]>, 'moves'>
@@ -29,6 +49,12 @@ export const GAMES = Object.entries(FILES).flatMap(([path, source]) => {
 export function getGame(id: string): Game {
   const game = GAMES.find((item) => item.id === id)
   if (!game) throw new Error(`Missing game: ${id}`)
+  return game
+}
+
+export function getPracticeGame(id: string): PracticeGame {
+  const game = getGame(id)
+  if (!hasInputPractice(game)) throw new Error(`Game without input practice: ${id}`)
   return game
 }
 

@@ -4,18 +4,19 @@ import { LENIENCY } from '@/engine/implementations/2d/sequence/leniency'
 import { createFrameInputSource, parseFrames } from '@/engine/implementations/2d/sequence/test-harness'
 import { DEFAULT_COUNTDOWN_FRAMES, DEFAULT_TIMEOUT_FRAMES } from '@/engine/implementations/game-modes/input-exercise-goal'
 import { INPUT_GRADE } from '@/engine/observers/input-quality'
-import type { Game, InputExercise, InputScheme } from '@/features/training/types'
+import type { InputExercise, InputScheme } from '@/features/training/types'
 import { DEFAULT_I18N } from '@/i18n/messages'
 import { createCommandNotation } from '@/lib/notation-format'
 import { NOTATION_PROFILES } from '@/lib/notation-profiles'
 import { ATTEMPT_CAUSE_KIND } from './attempt-cause'
 import { getAttemptReview } from './drill-feedback'
 import { DRILL_SIDES, resolveDrillOptions } from './drill-options'
-import { createDrill } from './drill-session'
+import { createDrill, type DrillGame } from './drill-session'
 import { resolveTrainerSettings } from './trainer-settings'
-import { getGame } from '@tests/games'
+import { getPracticeGame, SF6_GAME_ID, TEST_INPUT_READER } from '@tests/games'
 
-const SF6 = getGame('sf6')
+const SF6 = getPracticeGame(SF6_GAME_ID)
+const PLAIN_GAME: DrillGame = { inputReader: TEST_INPUT_READER }
 const CLASSIC = SF6.inputSchemes!.find(({ id }) => id === 'classic')!
 const NOTATION = createCommandNotation(NOTATION_PROFILES.numpad, CLASSIC)
 const COUNTDOWN = `${NEUTRAL_NUMPAD_DIRECTION}*${DEFAULT_COUNTDOWN_FRAMES} `
@@ -39,7 +40,7 @@ const IGNORED_EARLY_PRESS_REASON = 'The second LK worked. The first came 4 frame
 function runExercise(
   exercise: InputExercise,
   frames: string,
-  game: Pick<Game, 'inputReader' | 'inputMotions' | 'inputMoves' | 'inputSchemes'> = SF6,
+  game: DrillGame = SF6,
   scheme: Pick<InputScheme, 'actions' | 'buttonAliases'> & Partial<Pick<InputScheme, 'directionNotation'>> = CLASSIC,
 ) {
   const options = resolveDrillOptions({ reps: 1, delay: 0 }, resolveTrainerSettings(undefined, {}), exercise)
@@ -64,7 +65,7 @@ describe('attempt causes and feedback', () => {
 
   it('names the transition for both a neutral gap and a held direction on slow motions', () => {
     for (const frames of ['2 3 5*4 6+LP 5*20', '2 3*5 6+LP 5*20']) {
-      const review = runExercise(QUARTER_CIRCLE_FORWARD, frames, {})
+      const review = runExercise(QUARTER_CIRCLE_FORWARD, frames, PLAIN_GAME)
       expect(review.cause).toMatchObject({ kind: ATTEMPT_CAUSE_KIND.SLOW_TRANSITION, from: DIRECTION_STEP.DOWN_FORWARD, to: DIRECTION_STEP.FORWARD, offsetFrames: 4 })
       expect(review.badge.reason).toBe('3 to 6 was 4 frames slow.')
       expect(review.badge.cue).toBe(SLOW_TRANSITION_CUE)
@@ -80,7 +81,8 @@ describe('attempt causes and feedback', () => {
 
   it('names the leniency on an accepted skipped diagonal and early button', () => {
     const avatarScheme = { actions: ['LP', 'MP', 'LK', 'MK'], buttonAliases: { P: ['LP', 'MP'], K: ['LK', 'MK'] } }
-    const game = { inputReader: { skippedDiagonals: true, earlyButtonFrames: 1 } }
+    const earlyButtonFrames = 1
+    const game = { inputReader: { ...TEST_INPUT_READER, earlyButtonFrames } }
     const run = (frames: string) => runExercise(QUARTER_CIRCLE_FORWARD, frames, game, avatarScheme)
 
     const skipped = run('2 6+LP 5*20')
@@ -118,23 +120,23 @@ describe('attempt causes and feedback', () => {
   })
 
   it('gives an evidence-backed reason and cue for every imperfect driver', () => {
-    const chord = runExercise({ id: 'chord', name: 'Chord', input: 'LP+LK' }, '5+LP 5+LK 5*20', {})
+    const chord = runExercise({ id: 'chord', name: 'Chord', input: 'LP+LK' }, '5+LP 5+LK 5*20', PLAIN_GAME)
     expect(chord.cause.kind).toBe(ATTEMPT_CAUSE_KIND.CHORD_SPREAD)
     expect(chord.badge).toMatchObject({ reason: 'LP+LK were 1 frame apart.', cue: 'Press LP+LK together.' })
 
-    const lateButton = runExercise(QUARTER_CIRCLE_FORWARD, '2 3 6 6+LP 5*20', {})
+    const lateButton = runExercise(QUARTER_CIRCLE_FORWARD, '2 3 6 6+LP 5*20', PLAIN_GAME)
     expect(lateButton.cause.kind).toBe(ATTEMPT_CAUSE_KIND.BUTTON_TIMING)
     expect(lateButton.badge).toMatchObject({ reason: 'LP was 1 frame late.', cue: 'Press LP as you reach 6.' })
 
-    const holdLong = runExercise({ id: 'charge', name: 'Charge', input: '[4]6P', chargeDurations: 45 }, '4*47 6+LP 5*20', {})
+    const holdLong = runExercise({ id: 'charge', name: 'Charge', input: '[4]6P', chargeDurations: 45 }, '4*47 6+LP 5*20', PLAIN_GAME)
     expect(holdLong.cause.kind).toBe(ATTEMPT_CAUSE_KIND.HOLD_LENGTH)
     expect(holdLong.badge).toMatchObject({ reason: 'Hold of 4 was 2 frames longer than needed.', cue: 'Release 4 sooner.' })
 
-    const followUp = runExercise({ id: 'chain', name: 'Chain', input: 'MP > LK', stageGaps: { min: 4, max: 12 } }, '5+MP 5-MP 5*5 5+LK 5*20', {})
+    const followUp = runExercise({ id: 'chain', name: 'Chain', input: 'MP > LK', stageGaps: { min: 4, max: 12 } }, '5+MP 5-MP 5*5 5+LK 5*20', PLAIN_GAME)
     expect(followUp.cause.kind).toBe(ATTEMPT_CAUSE_KIND.FOLLOW_UP_TIMING)
     expect(followUp.badge).toMatchObject({ reason: 'The follow-up came 3 frames too late.', cue: FOLLOW_UP_SOONER_CUE })
 
-    const earlyPress = runExercise(CHAIN_WITH_EARLY_PRESS_WINDOW, '5+MP 5-MP 5*4 5+LK 5-LK 5*4 5+LK 5*20', {})
+    const earlyPress = runExercise(CHAIN_WITH_EARLY_PRESS_WINDOW, '5+MP 5-MP 5*4 5+LK 5-LK 5*4 5+LK 5*20', PLAIN_GAME)
     expect(earlyPress.cause.kind).toBe(ATTEMPT_CAUSE_KIND.IGNORED_EARLY_PRESS)
     expect(earlyPress.badge.reason).toBe(IGNORED_EARLY_PRESS_REASON)
     expect(earlyPress.badge.cue).toBe('Wait slightly before pressing LK.')
@@ -151,19 +153,19 @@ describe('attempt causes and feedback', () => {
   })
 
   it('explains rule rejections with both the move that came out and the failed rule', () => {
-    const gradeTooLow = runExercise({ ...QUARTER_CIRCLE_FORWARD, conditions: { minGrade: INPUT_GRADE.PERFECT } }, '2 3*3 6+LP 5*20', {})
+    const gradeTooLow = runExercise({ ...QUARTER_CIRCLE_FORWARD, conditions: { minGrade: INPUT_GRADE.PERFECT } }, '2 3*3 6+LP 5*20', PLAIN_GAME)
     expect(gradeTooLow.cause).toMatchObject({ kind: ATTEMPT_CAUSE_KIND.RULE_GRADE_TOO_LOW, grade: INPUT_GRADE.GOOD })
     expect(gradeTooLow.badge.reason).toBe('236P came out as “Good”. 3 to 6 was 2 frames slow.')
     expect(gradeTooLow.badge.cue).toBe(SLOW_TRANSITION_CUE)
 
-    const gradeAfterRetry = runExercise({ ...QUARTER_CIRCLE_FORWARD, conditions: { minGrade: INPUT_GRADE.PERFECT } }, '2 3 5*20 2 3 6+LP 5*20', {})
+    const gradeAfterRetry = runExercise({ ...QUARTER_CIRCLE_FORWARD, conditions: { minGrade: INPUT_GRADE.PERFECT } }, '2 3 5*20 2 3 6+LP 5*20', PLAIN_GAME)
     expect(gradeAfterRetry.badge.meta).toBeUndefined()
     expect(gradeAfterRetry.badge.cue).toBe('On try 1: Continue with forward (6).')
     expect(gradeAfterRetry.details).toEqual(['Try 1: Continue with forward (6).', 'Try 2 worked: 3 frames'])
   })
 
   it('keeps non-driving ignored early presses in inspector details and clarifies multiple offsets', () => {
-    const lateAfterEarly = runExercise(CHAIN_WITH_EARLY_PRESS_WINDOW, '5+MP 5-MP 5*4 5+LK 5-LK 5*8 5+LK 5*20', {})
+    const lateAfterEarly = runExercise(CHAIN_WITH_EARLY_PRESS_WINDOW, '5+MP 5-MP 5*4 5+LK 5-LK 5*8 5+LK 5*20', PLAIN_GAME)
     expect(lateAfterEarly.cause).toMatchObject({ kind: ATTEMPT_CAUSE_KIND.FOLLOW_UP_TIMING, offsetFrames: 6 })
     expect(lateAfterEarly.badge).toMatchObject({
       tone: 'warning',
@@ -173,13 +175,13 @@ describe('attempt causes and feedback', () => {
     })
     expect(lateAfterEarly.details).toEqual([IGNORED_EARLY_PRESS_REASON])
 
-    const multipleEarly = runExercise(CHAIN_WITH_EARLY_PRESS_WINDOW, '5+MP 5-MP 5*3 5+LK 5-LK 5*2 5+LK 5-LK 5*3 5+LK 5*20', {})
+    const multipleEarly = runExercise(CHAIN_WITH_EARLY_PRESS_WINDOW, '5+MP 5-MP 5*3 5+LK 5-LK 5*2 5+LK 5-LK 5*3 5+LK 5*20', PLAIN_GAME)
     expect(multipleEarly.badge.reason).toBe('The last LK worked after 2 ignored presses (last 1 frame early).')
     expect(multipleEarly.details).toEqual(['Ignored early presses (frames too early): 5, 1.'])
   })
 
   it('handles gradeFirstHold on double taps and rolled DP motions accurately', () => {
-    const firstTapHold = runExercise({ id: 'dash', name: 'Dash', input: '66', gradeFirstHold: true }, '6*6 5 6 5*20', {})
+    const firstTapHold = runExercise({ id: 'dash', name: 'Dash', input: '66', gradeFirstHold: true }, '6*6 5 6 5*20', PLAIN_GAME)
     expect(firstTapHold.cause).toMatchObject({ kind: ATTEMPT_CAUSE_KIND.HOLD_LENGTH, input: DIRECTION_STEP.FORWARD, offsetFrames: 5 })
     expect(firstTapHold.badge).toMatchObject({
       title: 'Fair',
@@ -208,7 +210,7 @@ describe('attempt causes and feedback', () => {
     expect(dashFromDown.badge.cue).toBe('Start from neutral and return to neutral between the taps.')
 
     const maxFollowUpGap = 10
-    const directionChain = runExercise({ id: 'motions', name: 'Motions', input: '236 > 214', stageGaps: { max: maxFollowUpGap } }, `2 3 6 5*${maxFollowUpGap} 2 1 4 ${WAIT_FOR_TIMEOUT}`, {})
+    const directionChain = runExercise({ id: 'motions', name: 'Motions', input: '236 > 214', stageGaps: { max: maxFollowUpGap } }, `2 3 6 5*${maxFollowUpGap} 2 1 4 ${WAIT_FOR_TIMEOUT}`, PLAIN_GAME)
     expect(directionChain.cause).toMatchObject({ kind: ATTEMPT_CAUSE_KIND.FOLLOW_UP_MISSED, isDash: false })
     expect(directionChain.badge.cue).toBe(FOLLOW_UP_SOONER_CUE)
 
@@ -222,7 +224,7 @@ describe('attempt causes and feedback', () => {
     const missedEx = runExercise(OVERDRIVE_FIREBALL, '2 3 6 5*10 5+LP+MP 5*20')
     expect(missedEx.badge.cue).toBe(pressChordWithForward)
 
-    const releaseTiming = runExercise({ id: 'rel', name: 'Release', input: '236]LP[' }, '5+LP 2 3 6 6-LP 5*20', {})
+    const releaseTiming = runExercise({ id: 'rel', name: 'Release', input: '236]LP[' }, '5+LP 2 3 6 6-LP 5*20', PLAIN_GAME)
     expect(releaseTiming.cause).toMatchObject({ kind: ATTEMPT_CAUSE_KIND.BUTTON_TIMING, button: 'LP', isRelease: true })
     expect(releaseTiming.badge).toMatchObject({ reason: 'LP release was 1 frame late.', cue: 'Release LP as you reach 6.' })
 

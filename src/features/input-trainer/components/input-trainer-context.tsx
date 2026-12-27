@@ -1,13 +1,13 @@
 import { createContext, useContext } from 'react'
 import type { GamepadAssignmentState } from '@/features/controller/use-gamepad-assignments'
-import type { Game, InputScheme } from '@/features/training/types'
+import type { InputScheme, PracticeGame } from '@/features/training/types'
 import type { CommandNotation } from '@/lib/notation-format'
 import type { TrainerSettings } from '@/store/input-trainer-store'
 import type { DrillSearch } from '../drill-options'
 import type { TrainerExercise } from '../exercises'
 
 export type TrainerData = {
-  game: Game
+  game: PracticeGame
   exercises: readonly TrainerExercise[]
   scheme: InputScheme
 }

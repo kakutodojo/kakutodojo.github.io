@@ -1,6 +1,6 @@
 import { isNeutralDirection, NEUTRAL_INPUT, type CommandDescription, type InputSourceHold } from '@/engine'
 import { createInputGame } from '@/engine/implementations/2d/input-game'
-import { createSequenceInputReader, resolveSequenceReaderConfig, SEQUENCE_INPUT_READER_ID } from '@/engine/implementations/2d/sequence/composition'
+import { createSequenceInputReader, SEQUENCE_INPUT_READER_ID } from '@/engine/implementations/2d/sequence/composition'
 import { INPUT_EXERCISE_PHASE, type InputExerciseResult } from '@/engine/implementations/game-modes/input-exercise'
 import { DEFAULT_COUNTDOWN_FRAMES, INPUT_EXERCISE_GAME_MODE_KIND, InputExerciseTimeoutError, type InputExerciseGameModeDefinition } from '@/engine/implementations/game-modes/input-exercise-goal'
 import type { SessionDefinition } from '@/engine/loading/game-definition'
@@ -12,7 +12,7 @@ import { getDirectionStep } from '@/engine/implementations/2d/sequence/samples'
 import type { InputRuns } from '@/features/controller/input-recorder'
 import type { LiveSession } from '@/features/controller/use-input-session'
 import { DEFAULT_FRAMES_PER_SECOND } from '@/features/training/constants'
-import type { Game, InputScheme } from '@/features/training/types'
+import type { PracticeGame, InputScheme } from '@/features/training/types'
 import { createChosenInputs, selectButtons } from '@/lib/chosen-inputs'
 import { moveInputToCommand, type MoveInputCommandOptions } from '@/lib/move-input-to-command'
 import { TranslatedError } from '@/lib/translated-error'
@@ -66,10 +66,12 @@ export type Drill = {
 
 type DrillSessionOptions = Omit<DrillOptions, 'views'>
 
+export type DrillGame = Pick<PracticeGame, 'inputReader' | 'inputMotions' | 'inputMoves'>
+
 type DrillDefinition = {
   exercise: TrainerExercise
   scheme: Pick<InputScheme, 'actions' | 'buttonAliases' | 'buttonPriority'>
-  game?: Pick<Game, 'inputReader' | 'inputMotions' | 'inputMoves'>
+  game: DrillGame
   options: DrillSessionOptions
 }
 
@@ -127,8 +129,8 @@ const NO_CHOICE: Choice = { chosen: [], others: [] }
 const NO_CHOICES: GoalChoices = { inputs: NO_CHOICE, buttons: NO_CHOICE }
 
 function createGoal(exercise: TrainerExercise, { buttonAliases }: Pick<InputScheme, 'buttonAliases'>, { motions, priority }: Pick<MoveInputCommandOptions, 'motions' | 'priority'> = {}, { inputs, buttons }: GoalChoices = NO_CHOICES) {
-  const { input, stages, conditions = {}, stageGaps, holdDurations, chargeDurations, regions, rotation, alternatives, skippedDiagonals, cancelledMove } = exercise
-  const moveOptions = { stageGaps, holdDurations, chargeDurations, regions, rotation, alternatives, skippedDiagonals, cancelledMove, buttonAliases }
+  const { input, stages, conditions = {}, stageGaps, holdDurations, chargeDurations, regions, rotation, alternatives, cancelledMove } = exercise
+  const moveOptions = { stageGaps, holdDurations, chargeDurations, regions, rotation, alternatives, cancelledMove, buttonAliases }
   const gameOptions = { ...moveOptions, motions, priority }
   const move = moveInputToCommand(input, gameOptions)
   const selectDrilled = (command: typeof move) => stages ? reader.metadata.selectStages(command, stages) : command
@@ -137,7 +139,6 @@ function createGoal(exercise: TrainerExercise, { buttonAliases }: Pick<InputSche
   const counted = hasChosenInputs ? createChosenInputs(input, inputs.chosen, gameOptions) : { command: move, shown: moveInputToCommand(input, moveOptions) }
   const selectCounted = (command: typeof move, chosenButtons: readonly string[]) => selectDrilled(selectButtons(command, chosenButtons))
   const otherMotions = hasChosenInputs ? inputs.others.map((motion) => ({ ...selectDrilled(createChosenInputs(input, [motion], gameOptions).command), id: motion })) : []
-  // A longer motion can also match its allowed prefix.
   const excludedInputs = otherMotions.filter(({ id }) => inputs.chosen.some((motion) => id.startsWith(motion)))
   const otherInputs = [
     ...otherMotions,
@@ -153,11 +154,11 @@ export function describeExercise(exercise: TrainerExercise, scheme: Pick<InputSc
 }
 
 function getChoices({ exercise, scheme, game, options }: DrillDefinition): GoalChoices {
-  return { inputs: getChosenInputs(exercise, getReadableMotions(exercise.moves, game ?? {}, scheme), options.inputs, scheme.buttonAliases), buttons: getChosenButtons(exercise, scheme, options.buttons) }
+  return { inputs: getChosenInputs(exercise, getReadableMotions(exercise.moves, game, scheme), options.inputs, scheme.buttonAliases), buttons: getChosenButtons(exercise, scheme, options.buttons) }
 }
 
 function defineDrill(definition: DrillDefinition): SessionDefinition<SignFacing> & { goal: CommandDescription } {
-  const { exercise, scheme, game = {}, options } = definition
+  const { exercise, scheme, game, options } = definition
   const { inputReader, inputMoves = [] } = game
   const motions = getReadableMotions(exercise.moves, game, scheme)
   const { id, name, input, gradeFirstHold } = exercise
@@ -345,7 +346,7 @@ export function createDrill(definition: DrillDefinition): Drill {
     chosenInputs: choices.inputs.chosen,
     chosenButtons: choices.buttons.chosen,
     buttons: definition.scheme.actions,
-    buttonWindowFrames: resolveSequenceReaderConfig(definition.game?.inputReader).simultaneousButtonWindow,
+    buttonWindowFrames: definition.game.inputReader.simultaneousButtonWindow,
     createSession: () => startSession(session, definition.options, definition.exercise.cancelledMove !== undefined),
   }
 }

@@ -10,14 +10,16 @@ import { UnavailableGamePage } from '@/features/training/components/unavailable-
 import { hasInputPractice, loadCharacters, loadGame } from '@/features/training/game-data'
 import { useLocalizedCharacters, useLocalizedGame } from '@/features/training/use-localized-game'
 
+const INPUT_GAMES_PATH = '/input'
+
 function InputGameLayout() {
   const { game: loadedGame, characters: loadedCharacters } = Route.useLoaderData()
   const game = useLocalizedGame(loadedGame)
   const characters = useLocalizedCharacters(loadedCharacters)
   const { i18n } = useLingui()
 
-  if (!loadedGame || !game) return <UnavailableGamePage backTo="/input" title={i18n.t('common.gameNotFound')}><Trans id="common.gameUnavailable" /></UnavailableGamePage>
-  if (!hasInputPractice(game)) return <UnavailableGamePage backTo="/input" title={i18n.t('common.namedGameUnavailable', { game: game.shortName })}>{i18n.t('gameSelection.noInputPractice', { game: game.shortName })}</UnavailableGamePage>
+  if (!loadedGame || !game) return <UnavailableGamePage backTo={INPUT_GAMES_PATH} title={i18n.t('common.gameNotFound')}><Trans id="common.gameUnavailable" /></UnavailableGamePage>
+  if (!hasInputPractice(loadedGame) || !hasInputPractice(game)) return <UnavailableGamePage backTo={INPUT_GAMES_PATH} title={i18n.t('common.namedGameUnavailable', { game: game.shortName })}>{i18n.t('gameSelection.noInputPractice', { game: game.shortName })}</UnavailableGamePage>
   return <InputTrainerRoute key={game.id} shown={{ game, characters }} loaded={{ game: loadedGame, characters: loadedCharacters }} />
 }
 
@@ -28,7 +30,7 @@ function InputTrainerRoute({ shown, loaded }: { shown: GameData; loaded: GameDat
   const state = useInputTrainerState(shown, loaded, search)
   const gamepadAssignments = useLocalGamepad()
 
-  if (!state) return <UnavailableGamePage backTo="/input" title={i18n.t('common.namedGameUnavailable', { game: game.shortName })}>{i18n.t('common.noSchemeData', { game: game.name })}</UnavailableGamePage>
+  if (!state) return <UnavailableGamePage backTo={INPUT_GAMES_PATH} title={i18n.t('common.namedGameUnavailable', { game: game.shortName })}>{i18n.t('common.noSchemeData', { game: game.name })}</UnavailableGamePage>
   return <><GameStylesheet gameId={game.id} /><InputTrainerProvider value={{ ...state, updateSearch, gamepadAssignments }}><Outlet /></InputTrainerProvider></>
 }
 

@@ -42,12 +42,14 @@ export type Game = {
   configs?: SparseRecord<SchemeId, EddienputConfiguration>
   notationProfile?: NotationProfileId
   inputDelayFrames?: number
-  inputReader?: Partial<Omit<SequenceReaderConfig, 'preset' | 'buttonPriority' | 'negativeEdgeOnPress'>>
+  inputReader?: Omit<SequenceReaderConfig, 'preset' | 'buttonPriority' | 'negativeEdgeOnPress'>
   inputMotions?: MoveInputCommandOptions['motions']
   inputMoves?: InputMove[]
   inputExercises?: InputExercise[]
   translations?: Partial<Record<Locale, GameTranslation>>
 }
+
+export type PracticeGame = Game & Required<Pick<Game, 'inputReader'>>
 
 type GameTranslation = {
   name?: string
@@ -80,7 +82,7 @@ export type InputExercise = {
   cancelledMove?: { id: string; name: string } & CancelledMove
 } & Pick<InputExerciseGoal, 'stages'>
   & Pick<InputExerciseGameModeDefinition, 'gradeFirstHold'>
-  & Pick<MoveInputCommandOptions, 'stageGaps' | 'holdDurations' | 'chargeDurations' | 'regions' | 'rotation' | 'skippedDiagonals'>
+  & Pick<MoveInputCommandOptions, 'stageGaps' | 'holdDurations' | 'chargeDurations' | 'regions' | 'rotation'>
 
 export type InputScheme = {
   id: SchemeId

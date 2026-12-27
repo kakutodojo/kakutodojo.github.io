@@ -4,20 +4,21 @@ import { createFrameInputSource, parseFrames } from '@/engine/implementations/2d
 import { INPUT_EXERCISE_PHASE } from '@/engine/implementations/game-modes/input-exercise'
 import { BUTTON_EDGE, INPUT_EDGE_KIND, INPUT_EDGE_SOURCE } from '@/engine'
 import { createInputRecorder } from '@/features/controller/input-recorder'
-import type { Game, InputExercise } from '@/features/training/types'
+import type { InputExercise } from '@/features/training/types'
 import { createCommandNotation } from '@/lib/notation-format'
 import { isNotationProfileId, NOTATION_PROFILES, type NotationProfileId } from '@/lib/notation-profiles'
 import { getAttemptInputs } from './attempt-inputs'
 import { getEarlyPresses } from './attempt-cause'
 import { getAttemptFeedback, getAttemptReview, getLiveFeedback } from './drill-feedback'
 import { DRILL_SIDES, resolveDrillOptions, type DrillSearch } from './drill-options'
-import { createDrill, describeExercise } from './drill-session'
+import { createDrill, describeExercise, type DrillGame } from './drill-session'
 import { isExerciseAvailable } from './exercises'
 import { isDrillView } from './drill-views'
 import { getStageInputs, joinTaps } from './input-tokens'
 import { resolveTrainerSettings } from './trainer-settings'
-import { GAMES, getGame } from '@tests/games'
+import { GAMES, getPracticeGame, SF6_GAME_ID, TEST_INPUT_READER } from '@tests/games'
 
+const SF6 = getPracticeGame(SF6_GAME_ID)
 const SCHEME = { actions: ['LP', 'MP', 'LK', 'MK'], buttonAliases: { P: ['LP', 'MP'], K: ['LK', 'MK'] }, buttonPriority: [['MP', 'MK'], ['LP', 'LK']] }
 const NOTATION = createCommandNotation(NOTATION_PROFILES.numpad, SCHEME)
 const COUNTDOWN = '5*60 '
@@ -27,9 +28,9 @@ function createExercise(input: string): InputExercise {
   return { id: 'test', name: 'Test', input }
 }
 
-function startDrill(input: string, search: DrillSearch = {}, exercise: Partial<InputExercise> = {}, game: Pick<Game, 'inputReader' | 'inputMotions' | 'inputMoves' | 'inputSchemes'> = {}) {
+function startDrill(input: string, search: DrillSearch = {}, exercise: Partial<InputExercise> = {}, game: Partial<DrillGame> = {}) {
   const options = resolveDrillOptions({ reps: 1, ...search }, resolveTrainerSettings(undefined, {}), {})
-  const drill = createDrill({ exercise: { ...createExercise(input), ...exercise }, scheme: SCHEME, game, options })
+  const drill = createDrill({ exercise: { ...createExercise(input), ...exercise }, scheme: SCHEME, game: { inputReader: TEST_INPUT_READER, ...game }, options })
   const session = drill.createSession()
   const toInput = createFrameInputSource()
   const context = { i18n: DEFAULT_I18N, drill, notation: NOTATION }
@@ -176,7 +177,7 @@ describe('createDrill', () => {
 
   it('sees a 4 ms diagonal only when the game reads it', () => {
     const enter = (rightMs: number) => {
-      const { session, run, getReview } = startDrill('236P', {}, { skippedDiagonals: false })
+      const { session, run, getReview } = startDrill('236P', {}, {}, { inputReader: { ...TEST_INPUT_READER, skippedDiagonals: false } })
       run(COUNTDOWN)
       const recorder = createInputRecorder()
       const press = (key: string, inputKind: typeof INPUT_EDGE_KIND.CONTROL | typeof INPUT_EDGE_KIND.BUTTON, timeMs: number) => (
@@ -289,7 +290,8 @@ describe('attempt feedback', () => {
   })
 
   it('says which move came out and why', () => {
-    const { run, getFeedback } = startDrill('236P', {}, {}, { inputReader: { lateButtonFrames: 2 } })
+    const lateButtonFrames = 2
+    const { run, getFeedback } = startDrill('236P', {}, {}, { inputReader: { ...TEST_INPUT_READER, lateButtonFrames } })
     run(`${COUNTDOWN}2 3 6 5*4 5+LP 5*10`)
     expect(getFeedback()).toMatchObject({ tone: 'failure', title: 'You got LP', reason: 'It came 3 frames too late for 236P.', cue: 'Press LP as you reach 6.' })
   })
@@ -312,14 +314,12 @@ describe('attempt feedback', () => {
     expect(items.map((item) => item.kind)).toEqual(['node', 'wait', 'node', 'marker', 'wait', 'node', 'wait'])
   })
 
-  it('lets the game or a single exercise decide about skipped diagonals', () => {
-    const skips = (exercise: Partial<InputExercise>, inputReader: Game['inputReader']) => {
-      const { run } = startDrill('236P', {}, exercise, { inputReader })
+  it('follows the game on skipped diagonals', () => {
+    const skips = (skippedDiagonals: boolean) => {
+      const { run } = startDrill('236P', {}, {}, { inputReader: { ...TEST_INPUT_READER, skippedDiagonals } })
       return run(`${COUNTDOWN}2 6+LP 5*10`).successes === 1
     }
-    expect([skips({}, { skippedDiagonals: true }), skips({}, { skippedDiagonals: false })]).toEqual([true, false])
-    expect(skips({ skippedDiagonals: false }, { skippedDiagonals: true })).toBe(false)
-    expect(skips({ skippedDiagonals: true }, { skippedDiagonals: false })).toBe(true)
+    expect([skips(true), skips(false)]).toEqual([true, false])
   })
 
   it('names every button of an early chord', () => {
@@ -416,7 +416,7 @@ describe('getAttemptInputs', () => {
 })
 
 describe('feedback for each result', () => {
-  const directionNotation = getGame('sf6').inputSchemes![0]!.directionNotation
+  const directionNotation = SF6.inputSchemes![0]!.directionNotation
   const getFeedback = (frames: string, exercise: Partial<InputExercise> = {}) => {
     const { run, drill } = startDrill('236P', {}, exercise)
     const result = run(`${COUNTDOWN}${frames}`).attempts[0]!.result
@@ -457,25 +457,28 @@ describe('feedback for each result', () => {
 
 describe('game exercises', () => {
   for (const game of GAMES) {
-    const { id, inputSchemes = [], inputExercises = [], notationProfile } = game
+    const { id, inputReader, inputSchemes = [], inputExercises = [], notationProfile } = game
     it(`can run every exercise of ${id}`, () => {
       expect(notationProfile === undefined || isNotationProfileId(notationProfile)).toBe(true)
+      if (!inputReader) {
+        expect(inputExercises, 'exercises need an inputReader').toEqual([])
+        return
+      }
       for (const exercise of inputExercises) {
         const schemes = inputSchemes.filter((scheme) => isExerciseAvailable(exercise, scheme))
         expect(schemes.length, exercise.id).toBeGreaterThan(0)
         expect(exercise.views?.every((view) => isDrillView(view)) ?? true, exercise.id).toBe(true)
         for (const scheme of schemes) {
           const options = resolveDrillOptions({}, resolveTrainerSettings(undefined, {}), exercise)
-          expect(createDrill({ exercise, scheme, game, options }).createSession().getSnapshot().phase, exercise.id).toBe(INPUT_EXERCISE_PHASE.COUNTDOWN)
+          expect(createDrill({ exercise, scheme, game: { ...game, inputReader }, options }).createSession().getSnapshot().phase, exercise.id).toBe(INPUT_EXERCISE_PHASE.COUNTDOWN)
         }
       }
     })
   }
 
   it('gives the dragon punch when a fireball input contains it', () => {
-    const sf6 = getGame('sf6')
     const getMove = (input: string, frames: string) => {
-      const { run, getFeedback } = startDrill(input, {}, {}, sf6)
+      const { run, getFeedback } = startDrill(input, {}, {}, SF6)
       const { result } = run(`${COUNTDOWN}${frames} 5-LP*20`).attempts[0]!
       return result.success ? input : getFeedback()
     }
@@ -492,9 +495,8 @@ describe('game exercises', () => {
   })
 
   it('ends a fireball drill on a dash, but takes no motion for one', () => {
-    const sf6 = getGame('sf6')
     const getResult = (input: string, frames: string) => {
-      const { run, getFeedback } = startDrill(input, {}, {}, sf6)
+      const { run, getFeedback } = startDrill(input, {}, {}, SF6)
       run(`${COUNTDOWN}${frames} 5*20`)
       return getFeedback()
     }
@@ -545,10 +547,9 @@ describe('game exercises', () => {
   })
 
   it('counts only the chosen inputs, and names another one that worked', () => {
-    const sf6 = getGame('sf6')
     const start = (exerciseId: string, inputs?: string[]) => {
-      const exercise = sf6.inputExercises!.find(({ id }) => id === exerciseId)!
-      return startDrill(exercise.input, { inputs }, exercise, sf6)
+      const exercise = SF6.inputExercises!.find(({ id }) => id === exerciseId)!
+      return startDrill(exercise.input, { inputs }, exercise, SF6)
     }
     const enter = (exerciseId: string, frames: string, inputs?: string[]) => {
       const { run, getFeedback } = start(exerciseId, inputs)
@@ -599,10 +600,9 @@ describe('game exercises', () => {
   })
 
   it('grades a drive rush by the length of its parry', () => {
-    const sf6 = getGame('sf6')
-    const exercise = sf6.inputExercises!.find(({ id }) => id === 'drive-rush')!
+    const exercise = SF6.inputExercises!.find(({ id }) => id === 'drive-rush')!
     const rush = (frames: string) => {
-      const { run, getFeedback } = startDrill(exercise.input, {}, exercise, sf6)
+      const { run, getFeedback } = startDrill(exercise.input, {}, exercise, SF6)
       const { attempts } = run(`${COUNTDOWN}${frames} 5-MP-MK*40`)
       return { ...getFeedback(), grade: attempts[0]?.result.report?.grade }
     }
@@ -620,10 +620,9 @@ describe('game exercises', () => {
   })
 
   it('explains a drive rush whose dash was late or had one tap', () => {
-    const sf6 = getGame('sf6')
-    const exercise = sf6.inputExercises!.find(({ id }) => id === 'drive-rush')!
+    const exercise = SF6.inputExercises!.find(({ id }) => id === 'drive-rush')!
     const getFeedback = (frames: string) => {
-      const { run, getFeedback: read } = startDrill(exercise.input, {}, exercise, sf6)
+      const { run, getFeedback: read } = startDrill(exercise.input, {}, exercise, SF6)
       run(`${COUNTDOWN}${frames}`)
       return read()
     }
@@ -632,16 +631,14 @@ describe('game exercises', () => {
   })
 
   it('shows the result of a drive rush without waiting for its parry', () => {
-    const sf6 = getGame('sf6')
-    const exercise = sf6.inputExercises!.find(({ id }) => id === 'drive-rush')!
-    const { run } = startDrill(exercise.input, {}, exercise, sf6)
+    const exercise = SF6.inputExercises!.find(({ id }) => id === 'drive-rush')!
+    const { run } = startDrill(exercise.input, {}, exercise, SF6)
     expect(run(`${COUNTDOWN}6 5 6+MP+MK 5-MP-MK*3`).attempts).toHaveLength(1)
   })
 
   it('includes a failed dash after the parry in the attempt details', () => {
-    const sf6 = getGame('sf6')
-    const exercise = sf6.inputExercises!.find(({ id }) => id === 'drive-rush')!
-    const { run } = startDrill(exercise.input, {}, exercise, sf6)
+    const exercise = SF6.inputExercises!.find(({ id }) => id === 'drive-rush')!
+    const { run } = startDrill(exercise.input, {}, exercise, SF6)
     const { attempts } = run(`${COUNTDOWN}5+MP+MK 6 1 6 5-MP-MK*40`)
     const [attempt] = attempts
     expect(attempt?.result.report?.analysis.missed).toContainEqual(expect.objectContaining({ check: 'double-tap-direction' }))
@@ -650,23 +647,20 @@ describe('game exercises', () => {
   })
 
   it('keeps the priorities and cancel timing of the moves in a chain', () => {
-    const sf6 = getGame('sf6')
-    const restricted = { ...sf6, inputMoves: [{ input: '236P' }] }
+    const restricted = { ...SF6, inputMoves: [{ input: '236P' }] }
     expect(startDrill('623P > LP', {}, {}, restricted).run(`${COUNTDOWN}6 2 3 6+MP 5-MP 5+LP 5*3`).attempts[0]?.result.success).toBe(true)
-    const { input, cancelledMove } = sf6.inputExercises!.find(({ id }) => id === 'drive-rush')!
-    expect(startDrill(`${input} > LP`, {}, { cancelledMove }, sf6).run(`${COUNTDOWN}5+MP+MK 6 5 6 5-MP-MK 5+LP 5*3`).attempts[0]?.result.success).toBe(true)
+    const { input, cancelledMove } = SF6.inputExercises!.find(({ id }) => id === 'drive-rush')!
+    expect(startDrill(`${input} > LP`, {}, { cancelledMove }, SF6).run(`${COUNTDOWN}5+MP+MK 6 5 6 5-MP-MK 5+LP 5*3`).attempts[0]?.result.success).toBe(true)
   })
 
   it('accepts exercise alternatives alongside the game forms', () => {
-    const sf6 = getGame('sf6')
-    expect(startDrill('236P', {}, { alternatives: ['26'] }, sf6).run(`${COUNTDOWN}2 6+LP 5*3`).attempts[0]?.result.success).toBe(true)
+    expect(startDrill('236P', {}, { alternatives: ['26'] }, SF6).run(`${COUNTDOWN}2 6+LP 5*3`).attempts[0]?.result.success).toBe(true)
   })
 
   it('says how short a charge was, however the drill asks for it', () => {
-    const sf6 = getGame('sf6')
-    const exercise = sf6.inputExercises!.find(({ id }) => id === 'charge-back-p')!
+    const exercise = SF6.inputExercises!.find(({ id }) => id === 'charge-back-p')!
     const getFeedback = (frames: string, inputs?: string[]) => {
-      const { run, getFeedback: read } = startDrill(exercise.input, { inputs, timeout: 1 }, exercise, sf6)
+      const { run, getFeedback: read } = startDrill(exercise.input, { inputs, timeout: 1 }, exercise, SF6)
       run(`${COUNTDOWN}${frames} 5*70`)
       return read()
     }
@@ -688,15 +682,15 @@ describe('game exercises', () => {
     expect(attempts[0]?.runs[0]?.startTick).toBe(61)
   })
 
-  it('knows the button window of the reader when the game sets none', () => {
-    expect(startDrill('236PP').drill.buttonWindowFrames).toBe(2)
-    expect(startDrill('236PP', {}, {}, { inputReader: { simultaneousButtonWindow: 1 } }).drill.buttonWindowFrames).toBe(1)
+  it('takes the button window from the game', () => {
+    const simultaneousButtonWindow = 1
+    const { drill } = startDrill('236PP', {}, {}, { inputReader: { ...TEST_INPUT_READER, simultaneousButtonWindow } })
+    expect(drill.buttonWindowFrames).toBe(simultaneousButtonWindow)
   })
 
   it('keeps the whole-turn time limit on a chosen rotation', () => {
-    const sf6 = getGame('sf6')
-    const exercise = sf6.inputExercises!.find(({ id }) => id === 'rotation-p')!
-    const { run } = startDrill(exercise.input, { inputs: ['6248'] }, exercise, sf6)
+    const exercise = SF6.inputExercises!.find(({ id }) => id === 'rotation-p')!
+    const { run } = startDrill(exercise.input, { inputs: ['6248'] }, exercise, SF6)
     const { attempts } = run(`${COUNTDOWN}6 2*20 4*20 8+LP 5*3`)
     expect(attempts[0]?.result.report?.analysis).toMatchObject({
       completed: false,
@@ -705,7 +699,7 @@ describe('game exercises', () => {
   })
 
   it('offers only the exercises whose buttons the scheme has', () => {
-    const classic = getGame('sf6').inputSchemes!.find(({ id }) => id === 'classic')!
+    const classic = SF6.inputSchemes!.find(({ id }) => id === 'classic')!
     expect(['236P', '236KK', 'HP+HK', '66'].map((input) => isExerciseAvailable(createExercise(input), classic))).toEqual([true, true, true, true])
     expect(['236H', 'L+H'].map((input) => isExerciseAvailable(createExercise(input), classic))).toEqual([false, false])
   })

@@ -19,6 +19,7 @@ const ARRAY_REQUIRED_ERROR = 'must be an array'
 const OBJECT_REQUIRED_ERROR = 'must be an object'
 const DIRECTION_REFERENCE_ERROR = 'must reference a direction ID'
 const UNSUPPORTED_FIELD_ERROR = 'is not a supported field'
+const REQUIRED_FIELD_ERROR = 'is required'
 
 const DIRECTION_PATTERN = /^[1-9]$/
 const DIRECTION_REGIONS = ['back', 'down', 'forward', 'up']
@@ -159,10 +160,15 @@ function perStage(validate) {
 
 const CANCELLED_MOVE_FIELD_VALIDATORS = { id: validateId, name: validateString, minFrames: validateCount, activeFrames: validateCount, maxFrames: validateCount }
 
+function validateRequiredKeys(record, validators, source, path) {
+  validateKeys(record, validators, source, path)
+  const missing = Object.keys(validators).find((key) => record[key] === undefined)
+  if (missing !== undefined) fail(source, `${path}.${missing}`, REQUIRED_FIELD_ERROR)
+}
+
 function validateCancelledMove(value, source, path) {
   const move = getRecord(value, source, path)
-  validateKeys(move, CANCELLED_MOVE_FIELD_VALIDATORS, source, path)
-  for (const [key, validate] of Object.entries(CANCELLED_MOVE_FIELD_VALIDATORS)) validate(move[key], source, `${path}.${key}`)
+  validateRequiredKeys(move, CANCELLED_MOVE_FIELD_VALIDATORS, source, path)
   if (move.minFrames > move.activeFrames || move.activeFrames > move.maxFrames) fail(source, path, 'must have minFrames, activeFrames, and maxFrames in order')
 }
 
@@ -200,7 +206,6 @@ const EXERCISE_FIELD_VALIDATORS = {
   rotation: perStage(validateRotation),
   alternatives: validateDrilledMotions,
   cancelledMove: validateCancelledMove,
-  skippedDiagonals: validateBoolean,
   gradeFirstHold: validateBoolean,
   views: validateViews,
 }
@@ -214,7 +219,7 @@ const INPUT_READER_FIELD_VALIDATORS = {
 }
 
 function validateInputReader(value, source, path) {
-  validateKeys(getRecord(value, source, path), INPUT_READER_FIELD_VALIDATORS, source, path)
+  validateRequiredKeys(getRecord(value, source, path), INPUT_READER_FIELD_VALIDATORS, source, path)
 }
 
 function validateMotion(value, source, path) {
@@ -304,6 +309,7 @@ function validateCharacterMoves(value, source, path) {
 }
 
 function validateId(value, source, path) {
+  validateString(value, source, path)
   if (!ID_PATTERN.test(value)) fail(source, path, 'must use lowercase letters, digits, and dashes')
 }
 

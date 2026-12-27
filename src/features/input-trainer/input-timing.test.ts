@@ -6,6 +6,7 @@ import { resolveDrillOptions } from './drill-options'
 import { BUTTON_GAP_RESULT, getAttemptTiming, getButtonGapResult, getTimingStats } from './input-timing'
 import { describeAttemptTiming, describeTimingStats } from './timing-text'
 import { resolveTrainerSettings } from './trainer-settings'
+import { TEST_INPUT_READER } from '@tests/games'
 
 const SCHEME = { actions: ['LP', 'MP', 'LK', 'MK'], buttonAliases: { P: ['LP', 'MP'], K: ['LK', 'MK'] } }
 const CONTROLS = ['down', 'left', 'right', 'up']
@@ -18,7 +19,7 @@ function getTiming(input: string, entries: readonly [input: string, startMs: num
   analysis?: Parameters<typeof getAttemptTiming>[0]['analysis']
 } = {}) {
   const options = resolveDrillOptions({}, resolveTrainerSettings(undefined, {}), {})
-  const { goal } = createDrill({ exercise: { id: 'test', name: 'Test', input }, scheme: SCHEME, options })
+  const { goal } = createDrill({ exercise: { id: 'test', name: 'Test', input }, scheme: SCHEME, game: { inputReader: TEST_INPUT_READER }, options })
   const holds = entries.map(([id, startMs, endMs]): InputSourceHold => ({
     sourceId: id, startMs, endMs, source: INPUT_EDGE_SOURCE.EVENT,
     inputs: [{ input: id, inputKind: CONTROLS.includes(id) ? INPUT_EDGE_KIND.CONTROL : INPUT_EDGE_KIND.BUTTON }],

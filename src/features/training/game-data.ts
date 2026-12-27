@@ -1,4 +1,4 @@
-import { toGameId, toSchemeId, type Character, type EddienputConfiguration, type Game, type InputScheme } from './types'
+import { toGameId, toSchemeId, type Character, type EddienputConfiguration, type Game, type InputScheme, type PracticeGame } from './types'
 import { GAME_STATE } from './constants'
 import { validateCharacterData, validateGameListData } from '@/lib/game-data-validation.js'
 
@@ -51,6 +51,6 @@ export function isGameEnabled(game: Game) {
   return game.state === undefined || game.state === GAME_STATE.enabled
 }
 
-export function hasInputPractice(game: Game) {
+export function hasInputPractice(game: Game): game is PracticeGame {
   return isGameEnabled(game) && game.inputReader !== undefined
 }

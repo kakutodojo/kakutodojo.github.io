@@ -13,9 +13,9 @@ import { DEFAULT_COUNTDOWN_FRAMES, DEFAULT_TIMEOUT_FRAMES } from '@/engine/imple
 import { toSchemeId, type Character, type CharacterMove, type InputScheme } from '@/features/training/types'
 import { createCommandNotation } from '@/lib/notation-format'
 import { NOTATION_PROFILES } from '@/lib/notation-profiles'
-import { getCharacters, getGame } from '@tests/games'
+import { getCharacters, getGame, getPracticeGame, SF6_GAME_ID } from '@tests/games'
 
-const SF6 = getGame('sf6')
+const SF6 = getPracticeGame(SF6_GAME_ID)
 const ALL_CHARACTER_FILES = import.meta.glob<string>('../../../data/games/*/characters/*.yaml', { eager: true, query: '?raw', import: 'default' })
 const CHARACTER_PATH_PATTERN = /\/([^/]+)\/characters\/[^/]+$/
 const CHARACTERS = getCharacters(SF6)

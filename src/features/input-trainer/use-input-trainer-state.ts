@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import type { Character, Game } from '@/features/training/types'
+import type { Character, PracticeGame } from '@/features/training/types'
 import { createCommandNotation } from '@/lib/notation-format'
 import { NOTATION_PROFILES } from '@/lib/notation-profiles'
 import { useGeneratorStore } from '@/store/generator-store'
@@ -9,7 +9,7 @@ import type { DrillSearch } from './drill-options'
 import { getPracticeSchemes, getTrainerExercises } from './exercises'
 import { resolveTrainerSettings } from './trainer-settings'
 
-export type GameData = { game: Game; characters: readonly Character[] }
+export type GameData = { game: PracticeGame; characters: readonly Character[] }
 
 function useTrainerData({ game: loadedGame, characters }: GameData, searchedSchemeId: string | undefined): TrainerData | undefined {
   const game = useMemo(() => ({ ...loadedGame, inputSchemes: getPracticeSchemes(loadedGame) }), [loadedGame])

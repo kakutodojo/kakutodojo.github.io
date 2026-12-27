@@ -85,8 +85,7 @@ export type MoveInputCommandOptions = {
   alternatives?: AlternativesOption
   motions?: Readonly<Record<string, MotionRule>>
   priority?: number
-  skippedDiagonals?: boolean
-  // Requires the written form even if the reader accepts shortcuts.
+  // Requires the written input despite reader shortcuts.
   exact?: boolean
   cancelledMove?: CancelledMove
   buttonAliases?: Readonly<Record<string, readonly string[]>>
@@ -431,7 +430,7 @@ export function moveInputToCommand(
   input: string,
   givenOptions: MoveInputCommandOptions = {},
 ): SequenceCommand {
-  const options = givenOptions.exact ? { ...givenOptions, alternatives: undefined, regions: undefined, skippedDiagonals: false } : givenOptions
+  const options = givenOptions.exact ? { ...givenOptions, alternatives: undefined, regions: undefined } : givenOptions
   const drafts = createStageDrafts(input, options)
   const firstDirectionalIndex = drafts.find(({ stage }) => stage.directions !== undefined)?.writtenIndex
   const longestMotion = Math.max(...drafts.map(({ stage }) => getMotionLength(stage)))
@@ -439,7 +438,7 @@ export function moveInputToCommand(
     id: options.id ?? input.trim(),
     kind: SEQUENCE_COMMAND_KIND,
     priority: options.priority ?? drafts.at(-1)?.rule.priority,
-    skippedDiagonals: options.skippedDiagonals,
+    skippedDiagonals: options.exact ? false : undefined,
     cancelledMove: options.cancelledMove,
     stages: drafts.map(({ stage, writtenIndex, rule }, index) => {
       if (writtenIndex === undefined) return stage

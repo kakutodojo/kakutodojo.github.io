@@ -4,7 +4,7 @@ import { CONTROLLER_NOTATION } from '@/features/training/constants'
 import { DEFAULT_I18N } from '@/i18n/messages'
 import { createCommandNotation } from '@/lib/notation-format'
 import { NOTATION_PROFILES } from '@/lib/notation-profiles'
-import { getGame } from '@tests/games'
+import { getPracticeGame, SF6_GAME_ID } from '@tests/games'
 import { renderMarkup } from '@tests/render'
 import { DRILL_SIDES, resolveDrillOptions } from '../drill-options'
 import { createDrill } from '../drill-session'
@@ -12,7 +12,7 @@ import { resolveTrainerSettings } from '../trainer-settings'
 import { AttemptInspector } from './attempt-inspector'
 import { DrillSummary } from './drill-summary'
 
-const GAME = getGame('sf6')
+const GAME = getPracticeGame(SF6_GAME_ID)
 const SCHEME = GAME.inputSchemes![0]!
 const NOTATION = createCommandNotation(NOTATION_PROFILES.numpad, SCHEME)
 const FAILED_THEN_CLEAN = '5*60 2 3 5+LP 5-LP 5*130 2 3 6+LP 5*10'

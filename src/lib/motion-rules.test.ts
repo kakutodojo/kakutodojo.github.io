@@ -140,7 +140,7 @@ describe('direct forms', () => {
 describe('diagonals of one command', () => {
   it('can be required when the reader lets players skip them', () => {
     expect(read('236P', '2 6+P')).toMatchObject({ completed: true, leniencyUsed: [LENIENCY.SKIPPED_DIAGONAL] })
-    expect(read('236P', '2 6+P', { skippedDiagonals: false })).toMatchObject({ completed: false, missed: [{ check: LENIENCY.SKIPPED_DIAGONAL }] })
+    expect(read('236P', '2 6+P', { exact: true })).toMatchObject({ completed: false, missed: [{ check: LENIENCY.SKIPPED_DIAGONAL }] })
   })
 })
 

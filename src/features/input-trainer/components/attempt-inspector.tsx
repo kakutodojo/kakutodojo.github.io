@@ -5,8 +5,9 @@ import type { InputQualityReport } from '@/engine/observers/input-quality'
 import { CompactInputView } from '@/features/training/components/compact-input-view'
 import { InputGraphView } from '@/features/training/components/input-graph-view'
 import type { ControllerNotation, InputScheme } from '@/features/training/types'
+import { getEarlyPresses } from '../attempt-cause'
 import { getAttemptInputs } from '../attempt-inputs'
-import { getAttemptFeedback, getEarlyPresses, type FeedbackContext } from '../drill-feedback'
+import { getAttemptReview, type FeedbackContext } from '../drill-feedback'
 import { DRILL_SIDES, type DrillSide } from '../drill-options'
 import type { DrillAttempt } from '../drill-session'
 import { getRawInputTimeline } from '../raw-inputs'
@@ -58,8 +59,13 @@ function AttemptDetails({ gameId, scheme, side, attempt: { result, runs, times, 
   const { groups, items } = getAttemptInputs({ runs, facing, goal, ignoredTicks, ignoredLabel: i18n.t('inputTrainer.inspector.stageIgnored') })
   const view = { gameId, scheme, side: player }
 
+  const { badge, details } = getAttemptReview(result, context)
+
   return <>
-    <DrillFeedbackBadge feedback={getAttemptFeedback(result, context)} />
+    <DrillFeedbackBadge feedback={badge} />
+    {details.length > 0 && <ul className="attempt-feedback-details" aria-label={i18n.t('inputTrainer.inspector.details')}>
+      {details.map((detail, index) => <li key={index}>{detail}</li>)}
+    </ul>}
     {groups.length > 0 && <div className="attempt-trace">
       <h3><Trans id="inputTrainer.inspector.enteredInput" /></h3>
       <CompactInputView {...view} result={{ groups }} ariaLabel={i18n.t('inputTrainer.inspector.enteredInput')} />

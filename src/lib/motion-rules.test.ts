@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { DIRECTION_STEP } from '@/engine/implementations/2d/directions'
 import { BUTTON_TRIGGER_KIND, SEQUENCE_COMMAND_KIND, type SequenceCommand } from '@/engine/implementations/2d/sequence/command'
 import { SEQUENCE_CHECK } from '@/engine/implementations/2d/sequence/checks'
 import { LENIENCY } from '@/engine/implementations/2d/sequence/leniency'
@@ -9,6 +10,7 @@ const TURN_DIRECTIONS = ['2 4 6 789', '1 3 7 9']
 const TURN_FRAMES = 20
 const DOUBLE_TURN_FRAMES = 23
 const TAP_FRAMES = 8
+const OVER_TAP_LIMIT_FRAMES = TAP_FRAMES + 1
 const CHARGE_TO_BUTTON_FRAMES = 10
 const CONFIG = { directionStepGapFrames: 11, lateButtonFrames: 9 }
 
@@ -74,16 +76,23 @@ describe('turns in one direction', () => {
 describe('double taps', () => {
   it('limits the first tap and the neutral after it', () => {
     expect(read('66', `6*${TAP_FRAMES} 5*${TAP_FRAMES} 6`).completed).toBe(true)
-    expect(read('66', `6*${TAP_FRAMES + 1} 5 6`)).toMatchObject({
-      completed: false, missed: [{ check: SEQUENCE_CHECK.DOUBLE_TAP, actual: TAP_FRAMES + 1, allowed: TAP_FRAMES }],
+    expect(read('66', `6*${OVER_TAP_LIMIT_FRAMES} 5 6`)).toMatchObject({
+      completed: false, missed: [{ check: SEQUENCE_CHECK.DOUBLE_TAP_HOLD, actual: OVER_TAP_LIMIT_FRAMES, allowed: TAP_FRAMES, direction: DIRECTION_STEP.FORWARD }],
     })
-    expect(read('66', `6 5*${TAP_FRAMES + 1} 6`).completed).toBe(false)
+    expect(read('66', `6 5*${OVER_TAP_LIMIT_FRAMES} 6`)).toMatchObject({
+      completed: false, missed: [{ check: SEQUENCE_CHECK.DOUBLE_TAP_NEUTRAL, actual: OVER_TAP_LIMIT_FRAMES, allowed: TAP_FRAMES, direction: DIRECTION_STEP.FORWARD }],
+    })
   })
 
   it('applies to a double tap that needs a button', () => {
     const motions = { 22: { stepGapFrames: TAP_FRAMES * 2, doubleTapFrames: TAP_FRAMES } }
     expect(read('22P', `2 5*${TAP_FRAMES} 2+P`, { motions }).completed).toBe(true)
-    expect(read('22P', `2 5*${TAP_FRAMES + 1} 2+P`, { motions }).completed).toBe(false)
+    expect(read('22P', `2*${OVER_TAP_LIMIT_FRAMES} 5 2+P`, { motions })).toMatchObject({
+      completed: false, missed: [{ check: SEQUENCE_CHECK.DOUBLE_TAP_HOLD, actual: OVER_TAP_LIMIT_FRAMES, allowed: TAP_FRAMES, direction: DIRECTION_STEP.DOWN }],
+    })
+    expect(read('22P', `2 5*${OVER_TAP_LIMIT_FRAMES} 2+P`, { motions })).toMatchObject({
+      completed: false, missed: [{ check: SEQUENCE_CHECK.DOUBLE_TAP_NEUTRAL, actual: OVER_TAP_LIMIT_FRAMES, allowed: TAP_FRAMES, direction: DIRECTION_STEP.DOWN }],
+    })
     expect(read('22P', '2 3 5 2+P', { motions }).completed).toBe(false)
   })
 
@@ -96,9 +105,9 @@ describe('double taps', () => {
 
 describe('earlier tries', () => {
   it('counts a double tap whose second tap opened the one that worked', () => {
-    expect(getEarlierTries('66', `6 5*${TAP_FRAMES + 1} 6 5 6`)).toEqual({ completed: true, earlierTries: [[SEQUENCE_CHECK.DOUBLE_TAP]] })
+    expect(getEarlierTries('66', `6 5*${OVER_TAP_LIMIT_FRAMES} 6 5 6`)).toEqual({ completed: true, earlierTries: [[SEQUENCE_CHECK.DOUBLE_TAP_NEUTRAL]] })
     expect(getEarlierTries('66', '6 5*40 6 5 6'), 'a tap that late is movement').toEqual({ completed: true, earlierTries: undefined })
-    expect(getEarlierTries('66', `6*${TAP_FRAMES + 1} 5 6 5 6`), 'a held direction is movement').toEqual({ completed: true, earlierTries: undefined })
+    expect(getEarlierTries('66', `6*${OVER_TAP_LIMIT_FRAMES} 5 6 5 6`), 'a held direction is movement').toEqual({ completed: true, earlierTries: undefined })
   })
 
   it('finds a try from long before the one that worked, as far as the history goes', () => {

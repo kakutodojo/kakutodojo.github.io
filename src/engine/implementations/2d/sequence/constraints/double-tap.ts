@@ -5,6 +5,8 @@ import { getDirections } from '../matched-inputs'
 import { findPreviousSample, findSampleIndex, getDirectionStep } from '../samples'
 import type { CandidateMatch, ConstraintResult, MatchConstraint, MatchContext } from '../types'
 
+const DOUBLE_TAP_CONSTRAINT_ID = 'double-tap'
+
 type DoubleTap = { firstTick: number; secondTick: number; maxFrames: number }
 
 function findDoubleTaps({ command, stages }: CandidateMatch): DoubleTap[] {
@@ -38,12 +40,18 @@ function checkDoubleTap({ firstTick, secondTick, maxFrames }: DoubleTap, { playe
   if ((before && !isNeutralDirection(before.direction)) || !isDirect) {
     return { ok: false, check: SEQUENCE_CHECK.DOUBLE_TAP_DIRECTION, ...DISALLOWED_INPUT_COUNTS }
   }
-  const longest = Math.max(neutralIndex, samples.length - neutralIndex)
-  return longest <= maxFrames ? { ok: true } : { ok: false, actual: longest, allowed: maxFrames }
+  const neutralFrames = samples.length - neutralIndex
+  if (neutralIndex > maxFrames) {
+    return { ok: false, check: SEQUENCE_CHECK.DOUBLE_TAP_HOLD, actual: neutralIndex, allowed: maxFrames, direction: tapStep }
+  }
+  if (neutralFrames > maxFrames) {
+    return { ok: false, check: SEQUENCE_CHECK.DOUBLE_TAP_NEUTRAL, actual: neutralFrames, allowed: maxFrames, direction: tapStep }
+  }
+  return { ok: true }
 }
 
 export const doubleTapConstraint: MatchConstraint = {
-  id: SEQUENCE_CHECK.DOUBLE_TAP,
+  id: DOUBLE_TAP_CONSTRAINT_ID,
   appliesTo(command) {
     return command.stages.some(({ doubleTapFrames }) => doubleTapFrames !== undefined)
   },

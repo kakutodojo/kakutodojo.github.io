@@ -73,6 +73,12 @@ export function isDiagonalStep(step: DirectionStep): boolean {
   return x !== AXIS_NEUTRAL && y !== AXIS_NEUTRAL
 }
 
+export function isStepInRegion(step: DirectionStep, region: DirectionRegion): boolean {
+  const { axis, sign } = REGION_VECTOR[region]
+  const { x, y } = DIRECTION_STEP_VECTOR[step]
+  return (axis === HORIZONTAL ? x : y) === sign
+}
+
 export function matchesStepAcceptance(
   direction: Direction,
   facing: SignFacing,

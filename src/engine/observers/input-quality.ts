@@ -48,6 +48,19 @@ const RETRY_PENALTY = 15
 const RETRIES_BEFORE_EXTRA_DOWNGRADE = 1
 const HELD_INPUT_LOOKBACK_FRAMES = 1
 
+export const GRADE_DRIVER = {
+  PART: 'part',
+  LENIENCY: 'leniency',
+  EARLY_INPUT: 'early-input',
+  RETRY: 'retry',
+} as const
+
+export type GradeDriver =
+  | { kind: typeof GRADE_DRIVER.PART; stage: number; part: InputPart }
+  | { kind: typeof GRADE_DRIVER.LENIENCY; leniency: string; stage?: number }
+  | { kind: typeof GRADE_DRIVER.EARLY_INPUT }
+  | { kind: typeof GRADE_DRIVER.RETRY }
+
 type StrayDirection = { step: string; tick: number; frames: number }
 
 type StageQuality = {
@@ -61,12 +74,14 @@ type StageQuality = {
   gapFromPrevious?: number
   gapMarginFrames?: number
   strayDirections: StrayDirection[]
+  leniencyUsed?: readonly string[]
 }
 
 export type InputQualityReport = {
   completed: boolean
   analysis: TargetAnalysis
   grade?: InputGrade
+  gradeDriver?: GradeDriver
   score?: number
   failedTries: number
   stages: StageQuality[]
@@ -100,21 +115,48 @@ function getOffsetGrade(largestOffset: number, { nearPerfectOffsetFrames, goodOf
   return largestOffset <= goodOffsetFrames ? INPUT_GRADE.GOOD : INPUT_GRADE.FAIR
 }
 
-function gradeInput(
-  parts: readonly InputPart[],
+function pickGradeDriver(
+  offsetRank: number,
+  flawRank: number,
+  worstPart: { stage: number; part: InputPart } | undefined,
+  stages: readonly StageQuality[],
   { leniencyUsed = [], earlyInputs = [], earlierTries = [] }: TargetAnalysis,
+): GradeDriver | undefined {
+  if (worstPart && offsetRank > flawRank) return { kind: GRADE_DRIVER.PART, ...worstPart }
+  if (earlyInputs.length > 0) return { kind: GRADE_DRIVER.EARLY_INPUT }
+  if (earlierTries.length > 0) return { kind: GRADE_DRIVER.RETRY }
+  const [leniency] = leniencyUsed
+  if (leniency === undefined) return undefined
+  return { kind: GRADE_DRIVER.LENIENCY, leniency, stage: stages.find(({ leniencyUsed: used }) => used?.includes(leniency))?.stage }
+}
+
+function gradeInput(
+  stages: readonly StageQuality[],
+  analysis: TargetAnalysis,
   thresholds: GradeThresholds,
-): { grade: InputGrade; score: number } {
-  const offsets = parts.map(({ offsetFrames }) => Math.abs(offsetFrames))
+): { grade: InputGrade; gradeDriver?: GradeDriver; score: number } {
+  const { leniencyUsed = [], earlyInputs = [], earlierTries = [] } = analysis
+  const stageParts = stages.flatMap(({ stage, parts }) => parts.map((part) => ({ stage, part })))
+  const offsets = stageParts.map(({ part }) => Math.abs(part.offsetFrames))
+  const worstPart = stageParts.reduce<{ stage: number; part: InputPart } | undefined>((worst, candidate) => {
+    const offset = Math.abs(candidate.part.offsetFrames)
+    if (offset === 0) return worst
+    return !worst || offset > Math.abs(worst.part.offsetFrames) ? candidate : worst
+  }, undefined)
   const retries = earlyInputs.length + earlierTries.length
   const hasFlaw = leniencyUsed.length > 0 || retries > 0
   const extraDowngrades = Math.max(0, retries - RETRIES_BEFORE_EXTRA_DOWNGRADE)
   const flawRank = hasFlaw ? GRADES_BEST_FIRST.indexOf(INPUT_GRADE.GOOD) + extraDowngrades : 0
-  const rank = Math.max(flawRank, GRADES_BEST_FIRST.indexOf(getOffsetGrade(Math.max(0, ...offsets), thresholds)))
+  const offsetRank = GRADES_BEST_FIRST.indexOf(getOffsetGrade(Math.max(0, ...offsets), thresholds))
+  const rank = Math.max(flawRank, offsetRank)
   const penalty = offsets.reduce((total, offset) => total + offset, 0) * OFFSET_FRAME_PENALTY
     + leniencyUsed.length * LENIENCY_PENALTY
     + retries * RETRY_PENALTY
-  return { grade: GRADES_BEST_FIRST[rank] ?? INPUT_GRADE.FAIR, score: Math.max(0, MAX_SCORE - penalty) }
+  return {
+    grade: GRADES_BEST_FIRST[rank] ?? INPUT_GRADE.FAIR,
+    gradeDriver: pickGradeDriver(offsetRank, flawRank, worstPart, stages, analysis),
+    score: Math.max(0, MAX_SCORE - penalty),
+  }
 }
 
 function findStrayDirections<TFacing>(
@@ -182,6 +224,7 @@ export function createInputQualityAnalyzer<TPlayer extends PlayerState<unknown>>
       firstHold: getFirstHold(inputs),
       ...getGapMetrics(stage, timing ?? {}),
       strayDirections: findStrayDirections(history, inputs, ({ direction, facing }) => describeDirection(direction, facing)),
+      leniencyUsed: timing?.leniencyUsed,
     }
   }
 
@@ -204,7 +247,7 @@ export function createInputQualityAnalyzer<TPlayer extends PlayerState<unknown>>
       completed: analysis.completed,
       analysis,
       failedTries: analysis.earlierTries?.length ?? 0,
-      ...(analysis.completed ? gradeInput(stages.flatMap(({ parts }) => parts), analysis, thresholds) : {}),
+      ...(analysis.completed ? gradeInput(stages, analysis, thresholds) : {}),
       stages,
       leadInFrames: firstTiming && analysis.startTick !== undefined ? firstTiming.startTick - analysis.startTick : 0,
       extraButtons: findExtraButtons(history.filter(({ tick }) => tick >= firstTick), analysis),

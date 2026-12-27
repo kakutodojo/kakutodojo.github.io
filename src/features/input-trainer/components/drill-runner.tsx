@@ -7,6 +7,7 @@ import { LiveVirtualController } from '@/features/controller/components/live-vir
 import { SESSION_STATUS, useInputSession, type SessionStatus } from '@/features/controller/use-input-session'
 import { useStartControl } from '@/features/controller/use-start-control'
 import { PLAYER_SIDE_LABELS } from '@/features/training/option-labels'
+import { DETAIL_SEPARATOR } from '@/i18n/format'
 import { getAttemptFeedback, getLiveFeedback, type DrillFeedback, type FeedbackContext } from '../drill-feedback'
 import { DRILL_SIDES, type DrillOptions } from '../drill-options'
 import type { Drill, DrillSnapshot } from '../drill-session'
@@ -20,12 +21,11 @@ import { DrillSummary } from './drill-summary'
 import { useInputTrainer } from './input-trainer-context'
 import { StageInput } from './stage-input'
 
-function getShownFeedback({ attempts, phase, report }: DrillSnapshot, status: SessionStatus, context: FeedbackContext): DrillFeedback | undefined {
+function getShownFeedback({ phase, report }: DrillSnapshot, status: SessionStatus, latestFeedback: DrillFeedback | undefined, context: FeedbackContext): DrillFeedback | undefined {
   if (status === SESSION_STATUS.IDLE) return undefined
   const isReading = phase === INPUT_EXERCISE_PHASE.LISTENING || phase === INPUT_EXERCISE_PHASE.READING
   if (status === SESSION_STATUS.RUNNING && isReading) return getLiveFeedback(report, context)
-  const latest = attempts.at(-1)
-  return latest && getAttemptFeedback(latest.result, context)
+  return latestFeedback
 }
 
 type DrillRunnerProps = {
@@ -43,6 +43,8 @@ export function DrillRunner({ drill, options }: DrillRunnerProps) {
   const { snapshot, liveInput, status, start, stop } = useInputSession({ recorder, pollDevices, createSession: drill.createSession })
   useStartControl({ gamepadIndex, bindings, onStart: start })
   const context = useMemo(() => ({ i18n, notation, drill, directionNotation: scheme.directionNotation }), [drill, i18n, notation, scheme.directionNotation])
+  const latest = snapshot.attempts.at(-1)
+  const latestFeedback = useMemo(() => latest && getAttemptFeedback(latest.result, context), [latest, context])
   const stages = useMemo(() => {
     const names = notation.formatStages(drill.goal)
     return getStageInputs(drill.goal, scheme, notation).map((stageOptions, index) => ({
@@ -54,7 +56,7 @@ export function DrillRunner({ drill, options }: DrillRunnerProps) {
   const showResults = status === SESSION_STATUS.FINISHED || status === SESSION_STATUS.STOPPED
   const { facing, player } = DRILL_SIDES[side]
   const display = { gameId: game.id, scheme, facing }
-  const configuration = [scheme.name, i18n.t(PLAYER_SIDE_LABELS[player]), i18n.t('inputTrainer.drill.inputDelay', { frameCount: options.inputDelayFrames }), ...(options.firstTryOnly ? [i18n.t('inputTrainer.options.firstTryOnly')] : [])].join(' · ')
+  const configuration = [scheme.name, i18n.t(PLAYER_SIDE_LABELS[player]), i18n.t('inputTrainer.drill.inputDelay', { frameCount: options.inputDelayFrames }), ...(options.firstTryOnly ? [i18n.t('inputTrainer.options.firstTryOnly')] : [])].join(DETAIL_SEPARATOR)
   const gamepad = gamepads.find(({ index }) => index === gamepadIndex)
   const gamepadShortcut = getGamepadStartLabel(bindings, gamepad?.buttonCount ?? 0, controllerNotation, i18n)
   const keyboardShortcut = getBindingLabel(bindings, CONTROLLER_DEVICE.KEYBOARD, START_CONTROL.id, i18n)
@@ -77,7 +79,7 @@ export function DrillRunner({ drill, options }: DrillRunnerProps) {
 
   return <>
     <div className="drill-workspace" data-review={showResults}>
-      <DrillStatus snapshot={snapshot} status={status} stages={stages} reps={options.reps} configuration={configuration} actions={actions} feedback={getShownFeedback(snapshot, status, context)} />
+      <DrillStatus snapshot={snapshot} status={status} stages={stages} reps={options.reps} configuration={configuration} actions={actions} feedback={getShownFeedback(snapshot, status, latestFeedback, context)} />
       {monitor}
     </div>
     {(showResults || inspector) && <div className="drill-review">

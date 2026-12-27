@@ -10,6 +10,8 @@ const INPUT_DELAY_LABEL = 'Input delay (frames)'
 const KEYBOARD_BINDINGS_LABEL = 'Keyboard bindings'
 const LIVE_CONTROLLER_LABEL = 'Live controller'
 const HELD_BUTTON_SELECTOR = '.live-button.is-held'
+const DRILL_CUE_SELECTOR = '.drill-feedback-cue'
+const START_WITH_DOWN_CUE = 'Start with down (2).'
 const TIME_LIMIT = 'Time for each move (seconds)'
 const TRAINER_SETTINGS_STORAGE_KEY = 'dojo-input-trainer-settings'
 const GAMEPAD_AXES = { NEUTRAL: [0, 0], DOWN: [0, 1], DOWN_RIGHT: [1, 1] } satisfies Record<string, readonly [number, number]>
@@ -80,6 +82,7 @@ test('runs a drill with the keyboard and explains both attempts', async ({ page 
   await page.keyboard.press('t', { delay: DRILL_KEY_HOLD_MS })
   await expect(badge).toContainText('1 of 2 successful')
   await expect(badge).toContainText('You got LP')
+  await expect(badge.locator(DRILL_CUE_SELECTOR)).toContainText(START_WITH_DOWN_CUE)
 
   const summary = page.getByRole('region', { name: DRILL_SUMMARY_LABEL })
   await expect(summary).toContainText('1 of 2')
@@ -89,7 +92,7 @@ test('runs a drill with the keyboard and explains both attempts', async ({ page 
   await expect(summary.getByRole('row', { name: /^Down S 1 \d+ ms/ })).toBeVisible()
   const inspector = page.getByRole('region', { name: ATTEMPT_INSPECTOR_LABEL })
   await expect(inspector).toContainText('You got LP')
-  await expect(inspector).toContainText('Start with down (2).')
+  await expect(inspector).toContainText(START_WITH_DOWN_CUE)
   await expect(inspector.getByRole('button', { name: 'Attempt 2: failed' })).toHaveAttribute('aria-pressed', 'true')
   await inspector.getByRole('button', { name: 'Attempt 1: success' }).click()
   await expect(inspector.getByLabel('Result of each part')).toContainText('Completed')

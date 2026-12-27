@@ -65,7 +65,7 @@ export {
 
 export { isIntegerAtLeast, isRecord } from './guards'
 
-export { getButtonInput, getPresses, includesPress } from './matched-input'
+export { getButtonInput, getMatchedInputName, getPresses, includesPress } from './matched-input'
 
 export {
   createExtensionRegistry,

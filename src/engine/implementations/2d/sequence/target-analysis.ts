@@ -4,7 +4,7 @@ import type { FailedTry, MissedCheck, StageTiming, TargetAnalysis } from '@/engi
 import { getFirstTick, getMatchedEntryTick, isPartOf, isPreferred, searchCommand, sortMatched, type MatchRun } from './matching'
 import { BUTTON_TRIGGER_KIND, type ButtonEvent } from './command'
 import { LENIENCY } from './leniency'
-import { getDirections } from './matched-inputs'
+import { getDirections, getLeniencies } from './matched-inputs'
 import { findPreviousSample, findSampleIndex, getDirectionStep } from './samples'
 import { DIRECTION_STEP, type SignFacing } from '../directions'
 import { getIdealGap, pickGapBounds } from './stage-metadata'
@@ -81,15 +81,15 @@ function getMissedInputs({ prefix, matched = [] }: StageMissCandidate): MatchedI
   return sortMatched([...(prefix?.matched ?? []), ...matched])
 }
 
-function toMissedCheck({ check, stage, tick, actual, allowed }: StageMissCandidate): MissedCheck {
-  return { check, stage, tick, actual, allowed }
+function toMissedCheck({ check, stage, tick, actual, allowed, direction, nextDirection }: StageMissCandidate): MissedCheck {
+  return { check, stage, tick, actual, allowed, direction, nextDirection }
 }
 
 function toStageTimings(candidate: CandidateMatch | undefined, extensions: SequenceEngineExtensions): StageTiming[] {
   if (!candidate) return []
   const { command, stages } = candidate
   const definitions = command.stages
-  return stages.map(({ matched, startTick, endTick, inputTick = endTick, gapFromPrevious, holdRules = [] }, index) => {
+  return stages.map(({ matched, startTick, endTick, inputTick = endTick, gapFromPrevious, holdRules = [], leniencies }, index) => {
     const definition = definitions[index]
     return {
       startTick,
@@ -99,6 +99,7 @@ function toStageTimings(candidate: CandidateMatch | undefined, extensions: Seque
       ...pickGapBounds(definition ?? {}),
       idealGapFromPrevious: definition?.minGapFromPrevious === undefined ? undefined : getIdealGap(definition, definitions[index - 1], extensions),
       holds: holdRules.map(({ input, minFrames, maxFrames, hold }) => ({ input, heldFrames: hold.heldFrames, minFrames, maxFrames })),
+      leniencyUsed: leniencies,
       ...extensions.features.reduce<Partial<StageTiming>>((timing, feature) => ({ ...timing, ...feature.measure?.(command, { matched }) }), {}),
     }
   })
@@ -113,7 +114,7 @@ function isTry(matched: readonly MatchedInput[]): boolean {
 
 // A tap this late is likely movement.
 const MAX_LATE_TAP_FRAMES = 30
-const TAP_GAP_CHECKS: readonly string[] = [SEQUENCE_CHECK.DOUBLE_TAP, SEQUENCE_CHECK.DIRECTION_STEP_GAP]
+const TAP_GAP_CHECKS: readonly string[] = [SEQUENCE_CHECK.DOUBLE_TAP_NEUTRAL, SEQUENCE_CHECK.DIRECTION_STEP_GAP]
 
 // A missed double tap’s second tap can start the next try.
 function findLateTap({ stages }: CompiledCommand, misses: readonly StageMissCandidate[], firstTick: number): FailedTry | undefined {
@@ -160,6 +161,7 @@ function analyzeLatestTry(command: CompiledCommand, run: MatchRun, getHistoryFra
   if (first) {
     const best = others.reduce((current, candidate) => isBetter(candidate, current) ? candidate : current, first)
     const firstTick = startTick ?? best.startTick
+    const leniencies = getLeniencies(best)
     const analysis = {
       commandId: command.id,
       completed: true,
@@ -169,7 +171,7 @@ function analyzeLatestTry(command: CompiledCommand, run: MatchRun, getHistoryFra
       stageTimings: toStageTimings(best, run.extensions),
       startTick: firstTick,
       totalFrames: best.endTick - firstTick + 1,
-      leniencyUsed: best.leniencies.length > 0 ? best.leniencies : undefined,
+      leniencyUsed: leniencies.length > 0 ? leniencies : undefined,
       earlyInputs: best.earlyInputs.length > 0 ? best.earlyInputs : undefined,
       readerData: best.readerData,
     }

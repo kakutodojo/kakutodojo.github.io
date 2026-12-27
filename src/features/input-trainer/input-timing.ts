@@ -60,9 +60,9 @@ function findButtonGap(presses: readonly Press[], buttonCount: number): (ButtonG
   return first && last && { gapMs: last.startMs - first.startMs, first: first.input, second: last.input, startMs: first.startMs }
 }
 
-type MotionSteps = NonNullable<DirectionDescription['steps']>
+export type MotionSteps = NonNullable<DirectionDescription['steps']>
 
-function getMotionOptions({ steps, alternatives = [] }: DirectionDescription): MotionSteps[] {
+export function getMotionOptions({ steps, alternatives = [] }: DirectionDescription): MotionSteps[] {
   return steps ? [steps] : alternatives.flatMap((alternative) => getMotionOptions(alternative))
 }
 

@@ -150,7 +150,11 @@
 .drill-feedback { display: grid; min-width: 0; align-content: center; gap: 0.2rem; border-left: 0.2rem solid transparent; overflow-wrap: anywhere; }
 .drill-feedback[data-tone] { padding: 0.55rem 0.75rem; border-radius: 0.45rem; background: var(--color-surface-raised); }
 .drill-live-feedback .drill-feedback[data-tone] { padding-block: 0.25rem; background: transparent; }
+.drill-feedback-header { display: flex; min-width: 0; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.5rem; }
+.drill-feedback-meta { color: var(--color-text-subtle); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.drill-feedback-cue { color: var(--color-text); font-weight: 600; }
 .drill-feedback strong { font-size: 1.05rem; }
+.attempt-feedback-details { display: grid; min-width: 0; gap: 0.2rem; margin: 0; padding: 0; color: var(--color-text-muted); font-size: 0.9rem; list-style: none; overflow-wrap: anywhere; }
 .drill-feedback[data-tone="success"] { border-color: var(--color-success); }
 .drill-feedback[data-tone="success"] strong { color: var(--color-success); }
 .drill-feedback[data-tone="warning"] { border-color: var(--color-accent); }

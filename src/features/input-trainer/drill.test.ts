@@ -8,7 +8,8 @@ import type { Game, InputExercise } from '@/features/training/types'
 import { createCommandNotation } from '@/lib/notation-format'
 import { isNotationProfileId, NOTATION_PROFILES, type NotationProfileId } from '@/lib/notation-profiles'
 import { getAttemptInputs } from './attempt-inputs'
-import { getAttemptFeedback, getEarlyPresses, getLiveFeedback } from './drill-feedback'
+import { getEarlyPresses } from './attempt-cause'
+import { getAttemptFeedback, getAttemptReview, getLiveFeedback } from './drill-feedback'
 import { DRILL_SIDES, resolveDrillOptions, type DrillSearch } from './drill-options'
 import { createDrill, describeExercise } from './drill-session'
 import { isExerciseAvailable } from './exercises'
@@ -45,6 +46,9 @@ function startDrill(input: string, search: DrillSearch = {}, exercise: Partial<I
     },
     getFeedback() {
       return getAttemptFeedback(session.getSnapshot().attempts.at(-1)!.result, context)
+    },
+    getReview() {
+      return getAttemptReview(session.getSnapshot().attempts.at(-1)!.result, context)
     },
   }
 }
@@ -109,7 +113,7 @@ describe('createDrill', () => {
     expect(run(`${COUNTDOWN}4*45 6+LP+MP 5*3`).attempts[0]?.result).toMatchObject({
       success: false, reason: 'input-not-completed', usedInputId: 'MP',
     })
-    expect(getFeedback().details).toEqual(['The move came out with MP. This drill counts only LP.'])
+    expect(getFeedback()).toMatchObject({ reason: 'The move came out with MP. This drill counts only LP.', cue: 'Use LP.' })
   })
 
   it('counts down the time to start the input', () => {
@@ -134,13 +138,23 @@ describe('createDrill', () => {
 
   it('fails a move that needed a second try when only the first one counts', () => {
     const start = (search: DrillSearch) => {
-      const { run, getFeedback } = startDrill('236P', { reps: 2, ...search })
+      const { run, getReview } = startDrill('236P', { reps: 2, ...search })
       const { successes, streak } = run(`${COUNTDOWN}2 3 5*20 2 3 6+LP 5*8`)
-      return { successes, streak, ...getFeedback() }
+      return { successes, streak, ...getReview() }
     }
-    const tries = ['Try 1: The motion was missing 6.', 'Try 2 worked: 3 frames']
-    expect(start({ firstTry: true })).toEqual({ successes: 0, streak: 0, tone: 'failure', title: 'Not on the first try', details: tries })
-    expect(start({})).toMatchObject({ successes: 1, streak: 1, title: 'Good', details: tries })
+    const tries = ['Try 1: The motion was missing 6. Include 6.', 'Try 2 worked: 3 frames']
+    expect(start({ firstTry: true })).toMatchObject({
+      successes: 0,
+      streak: 0,
+      badge: { tone: 'failure', title: 'Not on the first try', reason: '236P came out on try 2.' },
+      details: tries,
+    })
+    expect(start({})).toMatchObject({
+      successes: 1,
+      streak: 1,
+      badge: { tone: 'success', title: 'Good', reason: 'It took 2 tries.' },
+      details: tries,
+    })
   })
 
   it('counts only inputs made from “Go!” on, whatever the input delay', () => {
@@ -162,7 +176,7 @@ describe('createDrill', () => {
 
   it('sees a 4 ms diagonal only when the game reads it', () => {
     const enter = (rightMs: number) => {
-      const { session, run, getFeedback } = startDrill('236P', {}, { skippedDiagonals: false })
+      const { session, run, getReview } = startDrill('236P', {}, { skippedDiagonals: false })
       run(COUNTDOWN)
       const recorder = createInputRecorder()
       const press = (key: string, inputKind: typeof INPUT_EDGE_KIND.CONTROL | typeof INPUT_EDGE_KIND.BUTTON, timeMs: number) => (
@@ -176,16 +190,19 @@ describe('createDrill', () => {
       release('LP', 100)
       release('right', 100)
       for (let frame = 1; frame <= 30 && !session.isFinished(); frame += 1) session.step(recorder.sample(frame * 16))
-      return { result: session.getSnapshot().attempts[0]!.result, details: getFeedback().details }
+      return { result: session.getSnapshot().attempts[0]!.result, review: getReview() }
     }
     expect(enter(46).result).toMatchObject({ success: true, report: { unseenInputs: [] } })
     const missed = enter(38)
     expect(missed.result.success).toBe(false)
-    expect(missed.details).toContain('You held 3 for only 4 ms, so the game missed it.')
+    expect(missed.review).toMatchObject({
+      badge: { reason: 'You held 3 for only 4 ms, so the game missed it.', cue: 'Hold 3 longer.' },
+      details: [],
+    })
   })
 
   it('explains a button tap that the game missed', () => {
-    const { drill, session, run, getFeedback } = startDrill('LP', { timeout: 1 })
+    const { drill, session, run, getReview } = startDrill('LP', { timeout: 1 })
     run(COUNTDOWN)
     const recorder = createInputRecorder()
     recorder.press('KeyT', [{ input: 'LP', inputKind: INPUT_EDGE_KIND.BUTTON }], 4, INPUT_EDGE_SOURCE.EVENT)
@@ -193,9 +210,9 @@ describe('createDrill', () => {
     session.step(recorder.sample(16))
     const missed = 'You pressed LP for only 5 ms, so the game missed it.'
     const getHint = () => getLiveFeedback(session.getSnapshot().report, { i18n: DEFAULT_I18N, drill, notation: NOTATION })
-    expect(getHint()).toEqual({ tone: 'warning', title: 'Too short', details: [`${missed} Press it again.`] })
+    expect(getHint()).toEqual({ tone: 'warning', title: 'Too short', reason: missed, cue: 'Press it again.' })
     for (let frame = 2; !session.isFinished(); frame += 1) session.step(recorder.sample(frame * 16))
-    expect(getFeedback()).toEqual({ tone: 'failure', title: 'Time ran out', details: ['Press LP next.', missed] })
+    expect(getReview()).toMatchObject({ badge: { tone: 'failure', title: 'Time ran out', reason: missed, cue: 'Hold LP longer.' }, details: [] })
   })
 
   it('measures a press that ends after the last attempt', () => {
@@ -268,27 +285,27 @@ describe('attempt feedback', () => {
   it('grades a success and shows its length', () => {
     const { run, getFeedback } = startDrill('236P')
     run(`${COUNTDOWN}2 3 6+LP 5*8`)
-    expect(getFeedback()).toEqual({ tone: 'success', title: 'Perfect', details: ['3 frames'] })
+    expect(getFeedback()).toEqual({ tone: 'success', title: 'Perfect', meta: '3 frames' })
   })
 
   it('says which move came out and why', () => {
     const { run, getFeedback } = startDrill('236P', {}, {}, { inputReader: { lateButtonFrames: 2 } })
     run(`${COUNTDOWN}2 3 6 5*4 5+LP 5*10`)
-    expect(getFeedback()).toEqual({ tone: 'failure', title: 'You got LP', details: ['It came 3 frames too late for 236P.'] })
+    expect(getFeedback()).toMatchObject({ tone: 'failure', title: 'You got LP', reason: 'It came 3 frames too late for 236P.', cue: 'Press LP as you reach 6.' })
   })
 
   it('names the direction a motion was missing', () => {
     const { run, getFeedback } = startDrill('236P')
     run(`${COUNTDOWN}2 2+LP 5*10`)
-    expect(getFeedback()).toMatchObject({ title: 'You got LP', details: ['The motion was missing 3.'] })
+    expect(getFeedback()).toMatchObject({ title: 'You got LP', reason: 'The motion was missing 3.', cue: 'Include 3.' })
   })
 
   it('warns about an ignored early press, first while the attempt runs', () => {
     const started = startDrill('MP > K', {}, { stageGaps: [undefined, { min: 10, max: 20 }] as never })
     const { run, getFeedback, drill, session } = started
-    expect(started.getLiveHint(`${COUNTDOWN}5+MP 5-MP 5*6 5+LK 5-LK`)).toEqual({ tone: 'warning', title: 'Too early', details: ['LK came 2 frames too early. Press it again.'] })
+    expect(started.getLiveHint(`${COUNTDOWN}5+MP 5-MP 5*6 5+LK 5-LK`)).toEqual({ tone: 'warning', title: 'Too early', reason: 'LK came 2 frames too early.', cue: 'Press it again.' })
     run('5*2 5+LK 5*10')
-    expect(getFeedback()).toMatchObject({ tone: 'warning', details: ['The second LK worked. The first came 2 frames too early and was ignored.', expect.any(String)] })
+    expect(getFeedback()).toMatchObject({ tone: 'warning', reason: 'The second LK worked. The first came 2 frames too early and was ignored.', cue: 'Wait slightly before pressing LK.' })
     const [attempt] = session.getSnapshot().attempts
     const ignoredTicks = getEarlyPresses(attempt!.result.report!).map(({ tick }) => tick)
     const { items } = getAttemptInputs({ ignoredLabel: IGNORED_INPUT_LABEL, runs: attempt!.runs, facing: 1, goal: drill.goal, ignoredTicks })
@@ -307,14 +324,14 @@ describe('attempt feedback', () => {
 
   it('names every button of an early chord', () => {
     const chord = startDrill('MP > LK+MK', {}, { stageGaps: [undefined, { min: 10, max: 20 }] as never })
-    expect(chord.getLiveHint(`${COUNTDOWN}5+MP 5-MP 5*6 5+LK+MK 5-LK-MK`)?.details).toEqual(['LK+MK came 2 frames too early. Press it again.'])
+    expect(chord.getLiveHint(`${COUNTDOWN}5+MP 5-MP 5*6 5+LK+MK 5-LK-MK`)).toMatchObject({ reason: 'LK+MK came 2 frames too early.', cue: 'Press it again.' })
     chord.run('5*2 5+LK+MK 5*10')
-    expect(chord.getFeedback().details[0]).toBe('The second LK+MK worked. The first came 2 frames too early and was ignored.')
+    expect(chord.getFeedback().reason).toBe('The second LK+MK worked. The first came 2 frames too early and was ignored.')
   })
 
   it('goes by the strongest button when several are pressed together', () => {
     const early = startDrill('MP > K', {}, { stageGaps: [undefined, { min: 10, max: 20 }] as never })
-    expect(early.getLiveHint(`${COUNTDOWN}5+MP 5-MP 5*6 5+LK+MK 5-LK-MK`)?.details).toEqual(['MK came 2 frames too early. Press it again.'])
+    expect(early.getLiveHint(`${COUNTDOWN}5+MP 5-MP 5*6 5+LK+MK 5-LK-MK`)).toMatchObject({ reason: 'MK came 2 frames too early.', cue: 'Press it again.' })
     const light = startDrill('LK')
     light.run(`${COUNTDOWN}5+LK+MK 5*10`)
     expect(light.getFeedback()).toMatchObject({ title: 'You got MK' })
@@ -334,13 +351,13 @@ describe('attempt feedback', () => {
   it('says that a motion was too slow', () => {
     const { run, getFeedback } = startDrill('236P')
     run(`${COUNTDOWN}2 3*12 6+LP 5*10`)
-    expect(getFeedback()).toMatchObject({ title: 'You got LP', details: ['The motion took 12 frames between two directions. The game allows 8.'] })
+    expect(getFeedback()).toMatchObject({ title: 'You got LP', reason: 'Moving from 3 to 6 took 12 frames. The game allows 8.', cue: 'Move from 3 to 6 sooner.' })
   })
 
   it('explains a failed dash while there is time for another', () => {
     const dash = startDrill('66')
     expect(dash.getLiveHint(`${COUNTDOWN}6*2 5*16`)).toBeUndefined()
-    expect(dash.getLiveHint('6')).toEqual({ tone: 'warning', title: 'Try again', details: ['The taps were 18 frames apart. The game allows 14.'] })
+    expect(dash.getLiveHint('6')).toEqual({ tone: 'warning', title: 'Try again', reason: 'The taps were 18 frames apart. The game allows 14.', cue: 'Press the second tap sooner.' })
     dash.run('5 6 5*5')
     expect(dash.getFeedback()).toMatchObject({ tone: 'success', title: 'Perfect' })
     const button = startDrill('236P')
@@ -350,20 +367,20 @@ describe('attempt feedback', () => {
   it('explains an attempt that was not finished or never began', () => {
     const unfinished = startDrill('236P')
     unfinished.run(`${COUNTDOWN}2 3 5*300`)
-    expect(unfinished.getFeedback()).toMatchObject({ title: 'Time ran out', details: ['The motion was missing 6.'] })
+    expect(unfinished.getFeedback()).toMatchObject({ title: 'Time ran out', reason: 'The motion was missing 6.', cue: 'Include 6.' })
     const idle = startDrill('236P')
     const { runs, ignoredTicks } = idle.run(`${COUNTDOWN}5*301`).attempts[0]!
     expect(getAttemptInputs({ ignoredLabel: IGNORED_INPUT_LABEL, runs, ignoredTicks, facing: 1, goal: idle.drill.goal })).toEqual({ groups: [], items: [] })
-    expect(idle.getFeedback()).toEqual({ tone: 'failure', title: 'No input', details: [] })
+    expect(idle.getFeedback()).toEqual({ tone: 'failure', title: 'No input' })
   })
 
   it.each([
     ['5+LP 5-LP 5+LK', 'You got LK', 'Press MP next.'],
     ['5+LP 5-LP 5+MP', 'Time ran out', 'Press LK next.'],
-  ])('names the next required button in a chain after %s', (frames, title, detail) => {
+  ])('names the next required button in a chain after %s', (frames, title, cue) => {
     const chain = startDrill('LP > MP > LK')
     chain.run(`${COUNTDOWN}${frames} 5*310`)
-    expect(chain.getFeedback()).toMatchObject({ title, details: [detail] })
+    expect(chain.getFeedback()).toMatchObject({ title, cue })
   })
 })
 
@@ -403,32 +420,36 @@ describe('feedback for each result', () => {
   const getFeedback = (frames: string, exercise: Partial<InputExercise> = {}) => {
     const { run, drill } = startDrill('236P', {}, exercise)
     const result = run(`${COUNTDOWN}${frames}`).attempts[0]!.result
-    return { result, describe: (shown = result) => getAttemptFeedback(shown, { i18n: DEFAULT_I18N, drill, notation: NOTATION, directionNotation }) }
+    return {
+      result,
+      describe: (shown = result) => getAttemptFeedback(shown, { i18n: DEFAULT_I18N, drill, notation: NOTATION, directionNotation }),
+      review: (shown = result) => getAttemptReview(shown, { i18n: DEFAULT_I18N, drill, notation: NOTATION, directionNotation }),
+    }
   }
 
   it('names a missing direction in words', () => {
-    expect(getFeedback('2 3 5+LP 5*20').describe().details.join(' ')).toContain('forward (6)')
+    expect(getFeedback('2 3 5+LP 5*20').describe().reason).toContain('forward (6)')
   })
 
   it('explains a move that is not clean enough', () => {
     const { result, describe: show } = getFeedback('2*4 3*4 6+LP 5*8', { conditions: { minGrade: 'perfect' } })
     expect(result.reason).toBe('grade-too-low')
-    expect(show()).toMatchObject({ title: 'Not clean enough', details: [expect.stringContaining('The move came out with the grade')] })
+    expect(show()).toMatchObject({ title: 'Not clean enough', reason: expect.stringContaining('236P came out as'), cue: 'Move from 3 to 6 sooner.' })
   })
 
   it('explains a press that came too early', () => {
     const { result, describe: show } = getFeedback('5+MP 5-MP 5+LK 5-LK 5*20', { input: 'MP > LK', stageGaps: { min: 6 }, conditions: { earlyInputs: 'fail' } })
     expect(result.reason).toBe('early-input')
-    expect(show().title).toBe('Too early')
+    expect(show()).toMatchObject({ title: 'Too early', cue: 'Wait slightly before pressing LK.' })
   })
 
   it('names inputs that were too short for a frame', () => {
-    const { result, describe: show } = getFeedback('2 3 5+LP 5*20')
+    const { result, review } = getFeedback('2 3 5+LP 5*20')
     const unseenInputs = [
       { input: 'LP', inputKind: INPUT_EDGE_KIND.BUTTON, change: BUTTON_EDGE.RELEASE, durationMs: 4, tick: 1 },
       { input: 'df', inputKind: INPUT_EDGE_KIND.CONTROL, durationMs: 6, tick: 1 },
     ]
-    const { details } = show({ ...result, report: { ...result.report!, unseenInputs } })
+    const { details } = review({ ...result, report: { ...result.report!, unseenInputs } })
     expect(details).toContain('You let go of LP for only 4 ms, so the game saw one long press.')
     expect(details.at(-1)).toMatch(/^You held .+ for only 6 ms, so the game missed it\.$/)
   })
@@ -458,10 +479,10 @@ describe('game exercises', () => {
       const { result } = run(`${COUNTDOWN}${frames} 5-LP*20`).attempts[0]!
       return result.success ? input : getFeedback()
     }
-    const dragonPunch = { tone: 'failure', title: 'You got 623P', details: ['Your input also contained 236P, but 623P has priority.'] }
-    expect(getMove('236P', '6*5 3*2 2*4 3 6*3 6+LP')).toEqual(dragonPunch)
-    expect(getMove('236P', '6*10 2 3 6+LP')).toEqual(dragonPunch)
-    expect(getMove('236P', '3 2 3 6+LP'), 'the shortcut counts too').toEqual(dragonPunch)
+    const dragonPunch = { tone: 'failure', title: 'You got 623P', reason: 'Your input also contained 236P, but 623P has priority.' }
+    expect(getMove('236P', '6*5 3*2 2*4 3 6*3 6+LP')).toMatchObject(dragonPunch)
+    expect(getMove('236P', '6*10 2 3 6+LP')).toMatchObject(dragonPunch)
+    expect(getMove('236P', '3 2 3 6+LP'), 'the shortcut counts too').toMatchObject(dragonPunch)
     expect(getMove('236P', '2 3 6+LP')).toBe('236P')
     expect(getMove('236P', '6 5*10 2 3 6+LP'), 'the forward is too old').toBe('236P')
     expect(getMove('236P', '6 2 3 6*9 6+LP'), 'too late for 623P only').toBe('236P')
@@ -477,7 +498,7 @@ describe('game exercises', () => {
       run(`${COUNTDOWN}${frames} 5*20`)
       return getFeedback()
     }
-    expect(getResult('236P', '6 5 6')).toEqual({ tone: 'failure', title: 'You got 66', details: ['The motion was missing 2.'] })
+    expect(getResult('236P', '6 5 6')).toMatchObject({ tone: 'failure', title: 'You got 66', reason: 'The motion was missing 2.', cue: 'Include 2.' })
     expect(getResult('214P', '4 5 4')).toMatchObject({ title: 'You got 44' })
     for (const [input, frames] of [['236236P', '2 3 6 2 3 6*3 6+LP'], ['214P', '4 2 1 4 4+LP'], ['236P', '6*30 5*12 2 3 6 6+LP']] as const) {
       expect(getResult(input, frames), input).toMatchObject({ tone: 'success' })
@@ -537,38 +558,38 @@ describe('game exercises', () => {
     const succeeds = (exerciseId: string, frames: string, inputs?: string[]) => (
       expect(enter(exerciseId, frames, inputs), `${frames} with ${String(inputs)}`).toMatchObject({ tone: 'success' })
     )
-    const fails = (exerciseId: string, frames: string, inputs: string[], details: string[]) => (
-      expect(enter(exerciseId, frames, inputs), `${frames} with ${String(inputs)}`).toEqual({ tone: 'failure', title: 'Not the required input', details })
+    const fails = (exerciseId: string, frames: string, inputs: string[], reason: string) => (
+      expect(enter(exerciseId, frames, inputs), `${frames} with ${String(inputs)}`).toMatchObject({ tone: 'failure', title: 'Not the required input', reason })
     )
 
     succeeds('dp-p', '3 2 3+LP')
     succeeds('dp-p', '6 2 3+LP', ['623'])
     succeeds('dp-p', '3 2 3+LP', ['623', '323'])
-    fails('dp-p', '3 2 3+LP', ['623'], ['The move came out with 323. This drill counts only 623.'])
-    fails('dp-p', '6 3 6+LP', ['323', '623'], ['The move came out with 636. This drill counts only 623 or 323.'])
-    fails('hcb-p', '6 3 2 1 4+LP', ['6214'], ['The move came out with 63214. This drill counts only 6214.'])
+    fails('dp-p', '3 2 3+LP', ['623'], 'The move came out with 323. This drill counts only 623.')
+    fails('dp-p', '6 3 6+LP', ['323', '623'], 'The move came out with 636. This drill counts only 623 or 323.')
+    fails('hcb-p', '6 3 2 1 4+LP', ['6214'], 'The move came out with 63214. This drill counts only 6214.')
     succeeds('hcb-p', '6 2 1 4+LP', ['6214'])
     succeeds('qcf-p', '4 1 3 6+LP', ['4136'])
-    fails('qcf-p', '4 1 3 6+LP', ['236'], ['The move came out with 4136. This drill counts only 236.'])
-    fails('qcf-p', '2 3 6+LP', ['4136'], ['The move came out with 236. This drill counts only 4136.'])
+    fails('qcf-p', '4 1 3 6+LP', ['236'], 'The move came out with 4136. This drill counts only 236.')
+    fails('qcf-p', '2 3 6+LP', ['4136'], 'The move came out with 236. This drill counts only 4136.')
 
     for (const direction of ['1', '4', '7']) succeeds('charge-back-p', `${direction}*45 6+LP`)
     succeeds('charge-back-p', '4*45 6+LP', ['[4]6'])
-    fails('charge-back-p', '1*45 6+LP', ['[4]6'], ['The move came out with [1]6. This drill counts only [4]6.'])
+    fails('charge-back-p', '1*45 6+LP', ['[4]6'], 'The move came out with [1]6. This drill counts only [4]6.')
     succeeds('charge-back-p', '1*20 4*25 6+LP', ['[4]6', '[1]6'])
     succeeds('charge-down-k', '1*45 9+LK', ['[2]8', '[1]9'])
-    fails('charge-down-k', '2*45 9+LK', ['[2]8', '[1]9'], ['The move came out with [2]9. This drill counts only [2]8 or [1]9.'])
+    fails('charge-down-k', '2*45 9+LK', ['[2]8', '[1]9'], 'The move came out with [2]9. This drill counts only [2]8 or [1]9.')
 
     succeeds('rotation-p', '6 3 2 1 4 7+LP', ['6248'])
-    fails('rotation-p', '4 1 2 3 6 9+LP', ['6248'], ['The move came out with 4268. This drill counts only 6248.'])
+    fails('rotation-p', '4 1 2 3 6 9+LP', ['6248'], 'The move came out with 4268. This drill counts only 6248.')
     succeeds('double-rotation-p', '6 2 4 8 6 2 4+LP', ['6248624'])
     succeeds('double-qcf-p', '2 3 6 3 2 3 6+LP', ['236236'])
     succeeds('double-qcf-p', '2 6 2 3 6+LP', ['26236'])
     succeeds('double-qcf-p', '2 3 6*12 2 3 6+LP', ['236236'])
     succeeds('double-qcb-p', '2*18 5*2 4*7 5*3 2*3 3 1*2 4+LP', ['24214'])
-    fails('double-qcb-p', '2 1 4 2 1 4+LP', ['24214'], ['The move came out with 214214. This drill counts only 24214.'])
-    fails('hcb-p', '6 3 2 1 4+LP', ['3214'], ['The move came out with 63214. This drill counts only 3214.'])
-    fails('dp-p', '6 2 3 6+LP', ['626'], ['The move came out with 623. This drill counts only 626.'])
+    fails('double-qcb-p', '2 1 4 2 1 4+LP', ['24214'], 'The move came out with 214214. This drill counts only 24214.')
+    fails('hcb-p', '6 3 2 1 4+LP', ['3214'], 'The move came out with 63214. This drill counts only 3214.')
+    fails('dp-p', '6 2 3 6+LP', ['626'], 'The move came out with 623. This drill counts only 626.')
 
     const getShownInput = (exerciseId: string, inputs?: string[]) => NOTATION.formatStages(start(exerciseId, inputs).drill.goal)
     expect(getShownInput('dp-p'), 'shows only the default').toEqual(['623P'])
@@ -587,13 +608,13 @@ describe('game exercises', () => {
     }
     const shortest = 'Parry lasted 3 frames. That is the shortest possible.'
     for (const frames of ['6 5 6+MP+MK', '6*4 5*6 6+MP+MK', '6 5+MP+MK 6', '6+MP+MK 5 6', '6 5+MP+MK 5-MP-MK 6']) {
-      expect(rush(frames), frames).toMatchObject({ title: 'Perfect', details: [shortest, expect.any(String)] })
+      expect(rush(frames), frames).toMatchObject({ title: 'Perfect', reason: shortest, meta: expect.any(String) })
     }
-    expect(rush('5+MP+MK 6 5 6')).toMatchObject({ title: 'Near-perfect', details: ['Parry lasted 4 frames. The shortest possible is 3.', expect.any(String)] })
+    expect(rush('5+MP+MK 6 5 6')).toMatchObject({ title: 'Near-perfect', reason: 'Parry lasted 4 frames. The shortest possible is 3.', cue: 'Cancel sooner.' })
     expect(rush('5+MP+MK*3 6 5 6').grade).toBe('good')
-    expect(rush('5+MP+MK*15 6 5 6'), 'a held parry').toMatchObject({ grade: 'fair', details: ['Parry lasted 18 frames. The shortest possible is 3.', expect.any(String)] })
+    expect(rush('5+MP+MK*15 6 5 6'), 'a held parry').toMatchObject({ grade: 'fair', reason: 'Parry lasted 18 frames. The shortest possible is 3.', cue: 'Cancel sooner.' })
     expect(rush('5+MP+MK 5-MP-MK*12 6 5 6'), 'the parry is over').toMatchObject({ title: 'You got MP+MK' })
-    expect(rush('6 5 6 6+MP+MK'), 'the dash came out first').toMatchObject({ title: 'You got MP+MK', details: ['It came 1 frame too late for 66MP+MK.'] })
+    expect(rush('6 5 6 6+MP+MK'), 'the dash came out first').toMatchObject({ title: 'You got MP+MK', reason: 'It came 1 frame too late for 66MP+MK.' })
     expect(rush('5+MP+MK*3')).toMatchObject({ title: 'You got MP+MK' })
     expect(rush('5+MP 5+MK 6 5 6').grade, 'the parry starts with the second button').toBe('near-perfect')
   })
@@ -601,13 +622,13 @@ describe('game exercises', () => {
   it('explains a drive rush whose dash was late or had one tap', () => {
     const sf6 = getGame('sf6')
     const exercise = sf6.inputExercises!.find(({ id }) => id === 'drive-rush')!
-    const getDetails = (frames: string) => {
-      const { run, getFeedback } = startDrill(exercise.input, {}, exercise, sf6)
+    const getFeedback = (frames: string) => {
+      const { run, getFeedback: read } = startDrill(exercise.input, {}, exercise, sf6)
       run(`${COUNTDOWN}${frames}`)
-      return getFeedback().details
+      return read()
     }
-    expect(getDetails('5+MP+MK 5-MP-MK*12 6 5 6 5*40')).toEqual(['The last direction came 15 frames after the button. The game allows 11.'])
-    expect(getDetails('5+MP+MK 6 5-MP-MK*45')).toEqual(['Tap 6 again.'])
+    expect(getFeedback('5+MP+MK 5-MP-MK*12 6 5 6 5*40')).toMatchObject({ reason: 'The last direction came 15 frames after the button. The game allows 11.', cue: 'Cancel sooner.' })
+    expect(getFeedback('5+MP+MK 6 5-MP-MK*45')).toMatchObject({ cue: 'Tap 6 again.' })
   })
 
   it('shows the result of a drive rush without waiting for its parry', () => {
@@ -644,15 +665,15 @@ describe('game exercises', () => {
   it('says how short a charge was, however the drill asks for it', () => {
     const sf6 = getGame('sf6')
     const exercise = sf6.inputExercises!.find(({ id }) => id === 'charge-back-p')!
-    const getDetails = (frames: string, inputs?: string[]) => {
-      const { run, getFeedback } = startDrill(exercise.input, { inputs, timeout: 1 }, exercise, sf6)
+    const getFeedback = (frames: string, inputs?: string[]) => {
+      const { run, getFeedback: read } = startDrill(exercise.input, { inputs, timeout: 1 }, exercise, sf6)
       run(`${COUNTDOWN}${frames} 5*70`)
-      return getFeedback().details
+      return read()
     }
-    const tooShort = 'You held 4 for 20 frames. Hold it for at least 45 frames.'
-    expect(getDetails('4*20', ['[4]6'])).toEqual([tooShort])
-    expect(getDetails('4*20', ['[4]6', '[1]6'])).toEqual([tooShort])
-    expect(getDetails('5*39 4*21'), 'still held when the time ran out').toEqual(['You held 4 for 21 frames. Hold it for at least 45 frames.'])
+    const tooShort = { reason: 'You held 4 for 20 frames.', cue: 'Hold 4 for at least 45 frames.' }
+    expect(getFeedback('4*20', ['[4]6'])).toMatchObject(tooShort)
+    expect(getFeedback('4*20', ['[4]6', '[1]6'])).toMatchObject(tooShort)
+    expect(getFeedback('5*39 4*21'), 'still held when the time ran out').toMatchObject({ reason: 'You held 4 for 21 frames.', cue: 'Hold 4 for at least 45 frames.' })
   })
 
   it('times the charge of a later stage by its own limit', () => {

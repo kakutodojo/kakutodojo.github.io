@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_I18N } from '@/i18n/messages'
+import { NEUTRAL_NUMPAD_DIRECTION } from '@/engine/implementations/2d/directions'
 import { createFrameInputSource, parseFrames } from '@/engine/implementations/2d/sequence/test-harness'
+import { DEFAULT_COUNTDOWN_FRAMES, DEFAULT_TIMEOUT_FRAMES } from '@/engine/implementations/game-modes/input-exercise-goal'
 import { getInputChoices } from '@/lib/chosen-inputs'
 import { createCommandNotation } from '@/lib/notation-format'
 import { NOTATION_PROFILES } from '@/lib/notation-profiles'
-import { getAttemptFeedback } from './drill-feedback'
+import { getAttemptReview } from './drill-feedback'
 import { DRILL_SIDES, resolveDrillOptions } from './drill-options'
 import { createDrill } from './drill-session'
 import { resolveTrainerSettings } from './trainer-settings'
@@ -14,6 +16,11 @@ const SF6 = getGame('sf6')
 const SCHEME = SF6.inputSchemes!.find(({ id }) => id === 'classic')!
 const NOTATION = createCommandNotation(NOTATION_PROFILES.numpad, SCHEME)
 const SUCCESS = 'success'
+const COUNTDOWN = `${NEUTRAL_NUMPAD_DIRECTION}*${DEFAULT_COUNTDOWN_FRAMES}`
+const WAIT_FOR_TIMEOUT = `${NEUTRAL_NUMPAD_DIRECTION}*${DEFAULT_TIMEOUT_FRAMES + 1}`
+const SKIPPED_DIAGONAL_REASON = 'The motion skipped a diagonal, and this input needs it.'
+const INCLUDE_DIAGONAL_CUE = 'Include the diagonal.'
+const MISSING_BUTTON_AFTER_MOTION = { reason: 'No button came after the motion.', cue: 'Press P after the motion.' }
 
 function play(exerciseId: string, frames: string, side: keyof typeof DRILL_SIDES = 'p1', inputs?: string[]) {
   const exercise = SF6.inputExercises!.find(({ id }) => id === exerciseId)!
@@ -21,10 +28,10 @@ function play(exerciseId: string, frames: string, side: keyof typeof DRILL_SIDES
   const drill = createDrill({ exercise, scheme: SCHEME, game: SF6, options })
   const session = drill.createSession()
   const toInput = createFrameInputSource()
-  for (const frame of parseFrames(`5*60 ${frames} 5*301`)) session.step(toInput(frame, DRILL_SIDES[side].facing))
+  for (const frame of parseFrames(`${COUNTDOWN} ${frames} ${WAIT_FOR_TIMEOUT}`)) session.step(toInput(frame, DRILL_SIDES[side].facing))
   const { result } = session.getSnapshot().attempts[0]!
-  const { title, details } = getAttemptFeedback(result, { i18n: DEFAULT_I18N, drill, notation: NOTATION })
-  return { move: result.success ? SUCCESS : title.replace('You got ', ''), details }
+  const { badge: { title, reason, cue, meta }, details } = getAttemptReview(result, { i18n: DEFAULT_I18N, drill, notation: NOTATION })
+  return { move: result.success ? SUCCESS : title.replace('You got ', ''), reason, cue, meta, details }
 }
 
 function enter(exerciseId: string, digits: string, button = 'LP', side?: keyof typeof DRILL_SIDES) {
@@ -71,7 +78,7 @@ describe('SF6 motions', () => {
     expect(isCounted('dp-p', '6 3 1 6+LP', '316')).toBe(true)
     expect(isCounted('dp-p', '3 2 3 6+LP', '326'), 'is 323 with one more direction').toBe(false)
     expect(isCounted('double-rotation-p', '6 2 4 8 6 2 4+LP', '6248624')).toBe(true)
-    expect(play('double-rotation-p', '6 2 4 8 6 2 4 8+LP', 'p1', ['6248624']).details).toEqual(['The move came out with 62486248. This drill counts only 6248624.'])
+    expect(play('double-rotation-p', '6 2 4 8 6 2 4 8+LP', 'p1', ['6248624']).reason).toBe('The move came out with 62486248. This drill counts only 6248624.')
     expect(isCounted('double-rotation-p', '6 2 4 8 6 2 4 8+LP', '62486248')).toBe(true)
   })
 
@@ -191,64 +198,67 @@ describe('SF6 motions', () => {
   })
 
   it('needs the button after the motion, and the second OD button within a frame', () => {
-    expect(play('qcf-p', '2 3+LP 6')).toEqual({ move: 'LP', details: ['LP came before 6. Press it as you reach that direction.'] })
+    expect(play('qcf-p', '2 3+LP 6')).toMatchObject({ move: 'LP', reason: 'LP came before 6.', cue: 'Press LP as you reach 6.' })
     expect(play('qcf-pp', '2 3 6+LP 6+MP').move).toBe(SUCCESS)
-    const missed = { move: '236P', details: ['Press the required buttons together (PP).'] }
-    expect(play('qcf-pp', '2 3 6+LP 6 6+MP')).toEqual(missed)
-    expect(play('qcf-pp', '2 3 6+LP')).toEqual(missed)
+    const missed = { move: '236P', cue: 'Press the required buttons together (PP).' }
+    expect(play('qcf-pp', '2 3 6+LP 6 6+MP')).toMatchObject(missed)
+    expect(play('qcf-pp', '2 3 6+LP')).toMatchObject(missed)
   })
 
   it.each([
-    ['rotation-p', '6 2 4+LP', 'Complete the 6248 motion before pressing LP.'],
-    ['double-rotation-p', '6 2 4 8 6 2+LP', 'Complete the 62486248 motion before pressing LP.'],
-    ['dp-p', '3+LP', 'Complete the 623 motion before pressing LP.'],
-    ['dash', '6', 'Tap 6 again.'],
-    ['charge-back-p', '4*20 6', 'You held 4 for 20 frames. Hold it for at least 45 frames.'],
-    ['charge-back-p', '4*45 6', 'No button came after the motion.'],
-  ])('coaches an incomplete %s after %s', (exerciseId, frames, detail) => {
-    expect(play(exerciseId, frames).details).toEqual([detail])
+    ['rotation-p', '6 2 4+LP', { cue: 'Complete the 6248 motion before pressing LP.' }],
+    ['double-rotation-p', '6 2 4 8 6 2+LP', { cue: 'Complete the 62486248 motion before pressing LP.' }],
+    ['dp-p', '3+LP', { cue: 'Complete the 623 motion before pressing LP.' }],
+    ['dash', '6', { cue: 'Tap 6 again.' }],
+    ['charge-back-p', '4*20 6', { reason: 'You held 4 for 20 frames.', cue: 'Hold 4 for at least 45 frames.' }],
+    ['charge-back-p', '4*45 6', MISSING_BUTTON_AFTER_MOTION],
+  ])('coaches an incomplete %s after %s', (exerciseId, frames, expected) => {
+    expect(play(exerciseId, frames)).toMatchObject(expected)
   })
 
   it('explains every try of an attempt', () => {
-    const skipped = 'The motion skipped a diagonal, and this input needs it.'
+    const skipped = `${SKIPPED_DIAGONAL_REASON} ${INCLUDE_DIAGONAL_CUE}`
+    const noButton = `${MISSING_BUTTON_AFTER_MOTION.reason} ${MISSING_BUTTON_AFTER_MOTION.cue}`
+    const missingForward = 'The motion was missing 6. Include 6.'
+    const slowDownToDiagonal = 'Moving from 2 to 3 took 13 frames. The game allows 7. Move from 2 to 3 sooner.'
     const cases: [exerciseId: string, frames: string, details: string[]][] = [
-      ['qcf-p', '2 6 5*20 2 3 6*11 6+LP', [skipped, 'The button came 2 frames too late for 236P.']],
+      ['qcf-p', '2 6 5*20 2 3 6*11 6+LP', [skipped, 'The button came 2 frames too late for 236P. Press LP as you reach 6.']],
       ['qcf-p', '2 6 5*20 2 6+LP', [skipped, skipped]],
-      ['qcf-p', '2 3 6 5*60 2 6+LP', ['No button came after the motion.', skipped]],
-      ['qcf-p', '2 6 5*20 2 3 5*20 2 6*12 6+LP', [skipped, 'The motion was missing 6.', skipped]],
-      ['hcb-p', '6 2 4 5*20 6 2 1 5*12 4+LP', [skipped, 'The motion took 13 frames between two directions. The game allows 12.']],
-      ['qcf-p', '2 6 5*30 2 3 6 5*30 2 6+LP', [skipped, 'No button came after the motion.', skipped]],
-      ['qcf-p', '2 3 6 5*20 2 3+LP', ['No button came after the motion.', 'The motion was missing 6.']],
-      ['dp-p', '6 2 3 5*20 6 2 5*12 3+LP', ['No button came after the motion.', 'The motion took 13 frames between two directions. The game allows 7.']],
-      ['dp-p', '6 2 5*20 6 2 5*12 3+LP', ['The motion was missing 3.', 'The motion took 13 frames between two directions. The game allows 7.']],
+      ['qcf-p', '2 3 6 5*60 2 6+LP', [noButton, skipped]],
+      ['qcf-p', '2 6 5*20 2 3 5*20 2 6*12 6+LP', [skipped, missingForward, skipped]],
+      ['hcb-p', '6 2 4 5*20 6 2 1 5*12 4+LP', [skipped, 'Moving from 1 to 4 took 13 frames. The game allows 12. Move from 1 to 4 sooner.']],
+      ['qcf-p', '2 6 5*30 2 3 6 5*30 2 6+LP', [skipped, noButton, skipped]],
+      ['qcf-p', '2 3 6 5*20 2 3+LP', [noButton, missingForward]],
+      ['dp-p', '6 2 3 5*20 6 2 5*12 3+LP', [noButton, slowDownToDiagonal]],
+      ['dp-p', '6 2 5*20 6 2 5*12 3+LP', ['The motion was missing 3. Include 3.', slowDownToDiagonal]],
     ]
     for (const [exerciseId, frames, details] of cases) {
       expect(play(exerciseId, frames).details, frames).toEqual(details.map((text, index) => `Try ${index + 1}: ${text}`))
     }
-    expect(play('qcf-p', '2 6 5*20 2 3 6+LP')).toEqual({ move: SUCCESS, details: [`Try 1: ${skipped}`, 'Try 2 worked: 3 frames'] })
+    expect(play('qcf-p', '2 6 5*20 2 3 6+LP')).toMatchObject({ move: SUCCESS, reason: 'It took 2 tries.', details: [`Try 1: ${skipped}`, 'Try 2 worked: 3 frames'] })
     expect(play('rotation-p', '2 4 8 5*30 6 2 4 8+LP').details).toEqual(['Try 1: Complete the 6248 motion.', 'Try 2 worked: 4 frames'])
     for (const frames of ['6 3 2 1 4 7 8 9 6 2 4 8+LP', '6*20 2 4 8+LP']) expect(play('rotation-p', frames).details.join(), frames).not.toContain('Try')
-    for (const frames of ['4*10 2 6+LP', '2*10 5*20 2 6+LP']) expect(play('qcf-p', frames).details, 'one direction is not a try').toEqual([skipped])
+    for (const frames of ['4*10 2 6+LP', '2*10 5*20 2 6+LP']) expect(play('qcf-p', frames), 'one direction is not a try').toMatchObject({ details: [], reason: SKIPPED_DIAGONAL_REASON })
   })
 
   it('names the limit of the motion that was missed', () => {
-    expect(play('dp-p', '6 2*8 3+LP').details).toEqual(['The motion took 8 frames between two directions. The game allows 7.'])
-    expect(play('rotation-p', '6 2 4*19 8+LP').details).toEqual(['After its first direction, the motion took 21 frames. The game allows 20.'])
-    expect(play('double-rotation-p', '6 2 4 8 6 2*19 4+LP')).toEqual({ move: '6248P', details: ['After its first direction, the motion took 24 frames. The game allows 23.'] })
-    expect(play('rotation-p', '6*30 2 4 8 5*20 5+LP').details, 'the turn itself was in time').toEqual(['It came 1 frame too late for 6248P.'])
-    expect(play('hcb-p', '6 2 4+LP').details).toEqual(['The motion skipped a diagonal, and this input needs it.'])
+    expect(play('dp-p', '6 2*8 3+LP')).toMatchObject({ reason: 'Moving from 2 to 3 took 8 frames. The game allows 7.', cue: 'Move from 2 to 3 sooner.' })
+    expect(play('rotation-p', '6 2 4*19 8+LP')).toMatchObject({ reason: 'After its first direction, the motion took 21 frames. The game allows 20.', cue: 'Complete the motion faster.' })
+    expect(play('double-rotation-p', '6 2 4 8 6 2*19 4+LP')).toMatchObject({ move: '6248P', reason: 'After its first direction, the motion took 24 frames. The game allows 23.' })
+    expect(play('rotation-p', '6*30 2 4 8 5*20 5+LP'), 'the turn itself was in time').toMatchObject({ reason: 'It came 1 frame too late for 6248P.' })
+    expect(play('hcb-p', '6 2 4+LP')).toMatchObject({ reason: SKIPPED_DIAGONAL_REASON, cue: INCLUDE_DIAGONAL_CUE })
     for (const frames of ['2 6+LP', '2 6*15 6+LP', '2*15 6*10 6+LP', '2 6 5*12 5+LP', '2 5*12 6+LP', '2 5*12 6*12 6+LP']) {
-      expect(play('qcf-p', frames).details, frames).toEqual(['The motion skipped a diagonal, and this input needs it.'])
+      expect(play('qcf-p', frames), frames).toMatchObject({ reason: SKIPPED_DIAGONAL_REASON, cue: INCLUDE_DIAGONAL_CUE })
     }
-    expect(play('hcb-p', '6 3 2 4*10 4+LP').details, 'a valid form with a late button').toEqual(['It came 1 frame too late for 63214P.'])
-    expect(play('hcb-p', '6 5*12 2 4+LP').details).toEqual(['The motion skipped a diagonal, and this input needs it.'])
-    expect(play('double-qcf-p', '2 6 5*12 2 6+LP').details).toEqual(['The motion skipped a diagonal, and this input needs it.'])
+    expect(play('hcb-p', '6 3 2 4*10 4+LP'), 'a valid form with a late button').toMatchObject({ reason: 'It came 1 frame too late for 63214P.' })
+    expect(play('hcb-p', '6 5*12 2 4+LP')).toMatchObject({ reason: SKIPPED_DIAGONAL_REASON })
+    expect(play('double-qcf-p', '2 6 5*12 2 6+LP')).toMatchObject({ reason: SKIPPED_DIAGONAL_REASON })
     for (const [exerciseId, frames] of [['qcf-p', '2 3 5*12 6+LP'], ['hcb-p', '6 5*12 2 1 4+LP'], ['hcb-p', '6 2 1 5*12 4+LP'], ['double-qcf-p', '2 3 6 2 5*12 6+LP'], ['double-qcf-p', '2 6 2 3 5*12 6+LP']] as const) {
-      expect(play(exerciseId, frames).details[0], frames).toMatch(/^The motion took 1\d frames between two directions/)
+      expect(play(exerciseId, frames).reason, frames).toMatch(/^Moving from \d to \d took 1\d frames/)
     }
-    for (const frames of ['2 6 2 3 6*13 6+LP', '2 3 6 2 6*13 6+LP']) expect(play('double-qcf-p', frames).details, frames).toEqual(['It came 4 frames too late for 236236P.'])
-    expect(play('qcf-p', '2 3 6*10 6+LP').details, 'only the button is wrong').toEqual(['It came 1 frame too late for 236P.'])
-    expect(play('hcb-p', '3 2 1+LP').details).toEqual(['LP came before 4. Press it as you reach that direction.'])
-    expect(play('qcf-p', '4 5+LP').details).toEqual(['The motion was missing 2.'])
+    for (const frames of ['2 6 2 3 6*13 6+LP', '2 3 6 2 6*13 6+LP']) expect(play('double-qcf-p', frames), frames).toMatchObject({ reason: 'It came 4 frames too late for 236236P.' })
+    expect(play('qcf-p', '2 3 6*10 6+LP'), 'only the button is wrong').toMatchObject({ reason: 'It came 1 frame too late for 236P.' })
+    expect(play('hcb-p', '3 2 1+LP')).toMatchObject({ reason: 'LP came before 4.', cue: 'Press LP as you reach 4.' })
+    expect(play('qcf-p', '4 5+LP')).toMatchObject({ reason: 'The motion was missing 2.', cue: 'Include 2.' })
   })
 })

@@ -1,14 +1,16 @@
 import type { RecognizedCommand } from '@/engine'
+import { getLeniencies } from './matched-inputs'
 import { searchCommand, type MatchRun } from './matching'
 import type { CandidateMatch, CompiledCommand } from './types'
 import { trackUsedInputs } from './used-inputs'
 
 function toRecognized(candidate: CandidateMatch, replaced: RecognizedCommand | undefined): RecognizedCommand {
+  const leniencies = getLeniencies(candidate)
   return {
     commandId: candidate.command.id,
     tick: candidate.endTick,
     matched: candidate.matched,
-    leniencyUsed: candidate.leniencies.length > 0 ? candidate.leniencies : undefined,
+    leniencyUsed: leniencies.length > 0 ? leniencies : undefined,
     replaces: replaced && { commandId: replaced.commandId, tick: replaced.tick },
   }
 }

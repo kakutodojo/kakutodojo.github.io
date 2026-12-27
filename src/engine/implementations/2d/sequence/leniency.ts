@@ -4,4 +4,7 @@ export const LENIENCY = {
   NEGATIVE_EDGE: 'negative-edge',
 } as const
 
-export type Leniency = typeof LENIENCY[keyof typeof LENIENCY]
+type Leniency = typeof LENIENCY[keyof typeof LENIENCY]
+
+// The button window handles early presses.
+export type RequestedLeniency = Exclude<Leniency, typeof LENIENCY.EARLY_BUTTON>

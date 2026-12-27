@@ -29,48 +29,84 @@ interface MessageValues {
   'inputTrainer.exercise.missingButtons': { exercise: string | number; scheme: string | number }
   'inputTrainer.exercise.notFound': { game: string | number; scheme: string | number }
   'inputTrainer.feedback.buttonAfterCharge': { duration: string | number; allowed: string | number }
-  'inputTrainer.feedback.buttonBeforeDirection': { button: string | number; direction: string | number }
+  'inputTrainer.feedback.buttonCameBeforeDirection': { button: string | number; direction: string | number }
   'inputTrainer.feedback.buttonTooEarly': { button: string | number; duration: string | number }
   'inputTrainer.feedback.buttonTooEarlyForGoal': { duration: string | number; goal: string | number }
   'inputTrainer.feedback.buttonTooLateForGoal': { duration: string | number; goal: string | number }
   'inputTrainer.feedback.buttonsApart': { duration: string | number; allowed: string | number }
-  'inputTrainer.feedback.chargeTooShort': { direction: string | number; duration: string | number; required: string | number }
+  'inputTrainer.feedback.cameOutAfterRetries': { goal: string | number; number: string | number }
+  'inputTrainer.feedback.chargeHeldShort': { direction: string | number; duration: string | number }
+  'inputTrainer.feedback.chordSpread': { buttons: string | number; duration: string | number }
   'inputTrainer.feedback.completeMotion': { motion: string | number }
   'inputTrainer.feedback.completeMotionBeforeButton': { motion: string | number; button: string | number }
   'inputTrainer.feedback.continueWithDirection': { direction: string | number }
+  'inputTrainer.feedback.cueEnterCleanly': { goal: string | number }
+  'inputTrainer.feedback.cueFollowGoal': { goal: string | number }
+  'inputTrainer.feedback.cueForFirstTry': { cue: string | number }
+  'inputTrainer.feedback.cueHoldAtLeast': { direction: string | number; required: string | number }
+  'inputTrainer.feedback.cueHoldLonger': { input: string | number }
+  'inputTrainer.feedback.cueIncludeDirection': { direction: string | number }
+  'inputTrainer.feedback.cueMoveLater': { from: string | number; to: string | number }
+  'inputTrainer.feedback.cueMoveSooner': { from: string | number; to: string | number }
+  'inputTrainer.feedback.cuePressOnlyGoal': { goal: string | number }
+  'inputTrainer.feedback.cuePressTogether': { buttons: string | number }
+  'inputTrainer.feedback.cuePressWithDirection': { button: string | number; direction: string | number }
+  'inputTrainer.feedback.cueReleaseLonger': { input: string | number }
+  'inputTrainer.feedback.cueReleaseSooner': { input: string | number }
+  'inputTrainer.feedback.cueReleaseWithDirection': { button: string | number; direction: string | number }
+  'inputTrainer.feedback.cueTapAgainLater': { direction: string | number }
+  'inputTrainer.feedback.cueTapAgainSooner': { direction: string | number }
+  'inputTrainer.feedback.cueUseCounted': { counted: string | number }
+  'inputTrainer.feedback.cueWaitBeforeButton': { button: string | number }
+  'inputTrainer.feedback.cueWaitForDirection': { direction: string | number }
   'inputTrainer.feedback.directionAfterButton': { duration: string | number; allowed: string | number }
   'inputTrainer.feedback.directionWithNotation': { label: string | number; notation: string | number }
+  'inputTrainer.feedback.earlyPressFrames': { frames: string | number }
   'inputTrainer.feedback.failedTry': { number: string | number; text: string | number }
-  'inputTrainer.feedback.firstTapTooLong': { duration: string | number; allowed: string | number }
+  'inputTrainer.feedback.firstTapHeldTooLong': { duration: string | number; allowed: string | number }
   'inputTrainer.feedback.followUpTooEarly': { duration: string | number }
   'inputTrainer.feedback.followUpTooLate': { duration: string | number }
   'inputTrainer.feedback.gotNamedMove': { move: string | number }
   'inputTrainer.feedback.gradeTooLow': { grade: string | number }
+  'inputTrainer.feedback.gradeTooLowWithReason': { goal: string | number; grade: string | number; reason: string | number }
   'inputTrainer.feedback.holdMissed': { input: string | number; duration: string | number }
   'inputTrainer.feedback.holdTooLong': { duration: string | number; difference: string | number }
   'inputTrainer.feedback.holdTooShort': { duration: string | number; difference: string | number }
   'inputTrainer.feedback.inputTooEarlyForGoal': { duration: string | number; goal: string | number }
   'inputTrainer.feedback.inputTooLateForGoal': { duration: string | number; goal: string | number }
-  'inputTrainer.feedback.lastPressWorked': { button: string | number; count: number; frames: string | number }
+  'inputTrainer.feedback.lastPressCountWorked': { button: string | number; count: number; duration: string | number }
   'inputTrainer.feedback.lengthAboveShortest': { move: string | number; duration: string | number; minFrames: string | number }
   'inputTrainer.feedback.missingDirection': { direction: string | number }
-  'inputTrainer.feedback.motionStepTooSlow': { duration: string | number; allowed: string | number }
+  'inputTrainer.feedback.motionSlowAfterDirection': { duration: string | number; direction: string | number }
   'inputTrainer.feedback.motionTooSlow': { duration: string | number; allowed: string | number }
+  'inputTrainer.feedback.motionTransitionTooSlow': { from: string | number; to: string | number; duration: string | number; allowed: string | number }
   'inputTrainer.feedback.namedMoveHasPriority': { goal: string | number; move: string | number }
-  'inputTrainer.feedback.neededGoal': { goal: string | number }
+  'inputTrainer.feedback.neededTries': { number: string | number }
+  'inputTrainer.feedback.neutralBetweenTapsTooLong': { duration: string | number; allowed: string | number }
   'inputTrainer.feedback.nextInput': { buttons: string | number }
   'inputTrainer.feedback.otherMoveHasPriority': { goal: string | number }
+  'inputTrainer.feedback.partButtonEarly': { button: string | number; duration: string | number }
+  'inputTrainer.feedback.partButtonLate': { button: string | number; duration: string | number }
+  'inputTrainer.feedback.partHoldLong': { input: string | number; duration: string | number }
+  'inputTrainer.feedback.partHoldShort': { input: string | number; duration: string | number }
+  'inputTrainer.feedback.partReleaseEarly': { button: string | number; duration: string | number }
+  'inputTrainer.feedback.partReleaseLate': { button: string | number; duration: string | number }
   'inputTrainer.feedback.pressButtonsAfterMotion': { buttons: string | number }
   'inputTrainer.feedback.pressButtonsNext': { buttons: string | number }
   'inputTrainer.feedback.pressButtonsTogether': { buttons: string | number }
   'inputTrainer.feedback.pressMissed': { input: string | number; duration: string | number }
   'inputTrainer.feedback.releaseMissed': { input: string | number; duration: string | number }
   'inputTrainer.feedback.secondPressWorked': { button: string | number; duration: string | number }
+  'inputTrainer.feedback.secondTapEarly': { direction: string | number; duration: string | number }
+  'inputTrainer.feedback.secondTapLate': { direction: string | number; duration: string | number }
   'inputTrainer.feedback.shortestLength': { move: string | number; duration: string | number }
   'inputTrainer.feedback.startWithDirection': { direction: string | number }
   'inputTrainer.feedback.successfulTry': { number: string | number; text: string | number }
   'inputTrainer.feedback.tapAgain': { direction: string | number }
   'inputTrainer.feedback.tapsApart': { duration: string | number; allowed: string | number }
+  'inputTrainer.feedback.transitionEarly': { from: string | number; to: string | number; duration: string | number }
+  'inputTrainer.feedback.transitionSlow': { from: string | number; to: string | number; duration: string | number }
+  'inputTrainer.feedback.tryNumber': { number: string | number }
   'inputTrainer.feedback.wrongInput': { used: string | number; counted: string | number }
   'inputTrainer.inspector.attemptFailed': { number: string | number }
   'inputTrainer.inspector.attemptSucceeded': { number: string | number }
@@ -80,8 +116,6 @@ interface MessageValues {
   'inputTrainer.stage.buttonEarly': { input: string | number; duration: string | number }
   'inputTrainer.stage.buttonLate': { input: string | number; duration: string | number }
   'inputTrainer.stage.buttonsApart': { input: string | number; duration: string | number }
-  'inputTrainer.stage.directionTooLong': { input: string | number; duration: string | number }
-  'inputTrainer.stage.directionTooShort': { input: string | number; duration: string | number }
   'inputTrainer.stage.firstHold': { input: string | number; duration: string | number }
   'inputTrainer.stage.followUpEarly': { duration: string | number }
   'inputTrainer.stage.followUpLate': { duration: string | number }
@@ -90,9 +124,14 @@ interface MessageValues {
   'inputTrainer.stage.holdTooLong': { input: string | number; duration: string | number }
   'inputTrainer.stage.holdTooShort': { input: string | number; duration: string | number }
   'inputTrainer.stage.motionLength': { duration: string | number }
+  'inputTrainer.stage.motionSlowAfterDirection': { duration: string | number; direction: string | number }
   'inputTrainer.stage.moveCanceledEarly': { input: string | number; duration: string | number }
   'inputTrainer.stage.moveCanceledLate': { input: string | number; duration: string | number }
+  'inputTrainer.stage.secondTapEarly': { input: string | number; duration: string | number }
+  'inputTrainer.stage.secondTapLate': { input: string | number; duration: string | number }
   'inputTrainer.stage.strayDirection': { input: string | number; duration: string | number }
+  'inputTrainer.stage.transitionEarly': { from: string | number; to: string | number; duration: string | number }
+  'inputTrainer.stage.transitionSlow': { from: string | number; to: string | number; duration: string | number }
   'inputTrainer.status.successCount': { successes: string | number; attempts: string | number }
   'inputTrainer.summary.successCount': { successes: string | number; attempts: string | number }
   'inputTrainer.timeline.addInputDelay': { delay: string | number }
@@ -225,14 +264,37 @@ declare module '@lingui/core' {
       | 'inputTrainer.drill.stop'
       | 'inputTrainer.exercise.instructions'
       | 'inputTrainer.exercise.unavailable'
-      | 'inputTrainer.feedback.buttonBeforeLastDirection'
       | 'inputTrainer.feedback.buttonReleasedTooEarly'
+      | 'inputTrainer.feedback.cueCancelSooner'
+      | 'inputTrainer.feedback.cueCompleteMotionFaster'
+      | 'inputTrainer.feedback.cueFirstTry'
+      | 'inputTrainer.feedback.cueFollowUpLater'
+      | 'inputTrainer.feedback.cueFollowUpSooner'
+      | 'inputTrainer.feedback.cueHoldLongerGeneric'
+      | 'inputTrainer.feedback.cueIncludeDiagonal'
+      | 'inputTrainer.feedback.cueKeepButtonHeld'
+      | 'inputTrainer.feedback.cuePressAfterChargeSooner'
+      | 'inputTrainer.feedback.cuePressButtonLater'
+      | 'inputTrainer.feedback.cuePressButtonSooner'
+      | 'inputTrainer.feedback.cuePressButtonsCloser'
+      | 'inputTrainer.feedback.cuePressNotRelease'
+      | 'inputTrainer.feedback.cuePressWithLastDirection'
+      | 'inputTrainer.feedback.cueReleaseButtonLater'
+      | 'inputTrainer.feedback.cueReleaseButtonSooner'
+      | 'inputTrainer.feedback.cueReleaseEarlier'
+      | 'inputTrainer.feedback.cueReturnToNeutral'
+      | 'inputTrainer.feedback.cueSecondTapSooner'
+      | 'inputTrainer.feedback.cueWaitForGo'
       | 'inputTrainer.feedback.gotOtherMove'
       | 'inputTrainer.feedback.grade.fair'
       | 'inputTrainer.feedback.grade.good'
       | 'inputTrainer.feedback.grade.nearPerfect'
       | 'inputTrainer.feedback.grade.perfect'
       | 'inputTrainer.feedback.inputNotCompleted'
+      | 'inputTrainer.feedback.leniencyEarlyButton'
+      | 'inputTrainer.feedback.leniencyGeneric'
+      | 'inputTrainer.feedback.leniencyNegativeEdge'
+      | 'inputTrainer.feedback.leniencySkippedDiagonal'
       | 'inputTrainer.feedback.noButtonAfterMotion'
       | 'inputTrainer.feedback.noInput'
       | 'inputTrainer.feedback.notCleanEnough'
@@ -249,6 +311,7 @@ declare module '@lingui/core' {
       | 'inputTrainer.feedback.tooShort'
       | 'inputTrainer.feedback.tryAgain'
       | 'inputTrainer.inspector.attempts'
+      | 'inputTrainer.inspector.details'
       | 'inputTrainer.inspector.empty'
       | 'inputTrainer.inspector.enteredInput'
       | 'inputTrainer.inspector.frameByFrame'
@@ -306,6 +369,10 @@ declare module '@lingui/core' {
       | 'inputTrainer.share.selectLink'
       | 'inputTrainer.stage.idealCancel'
       | 'inputTrainer.stage.idealInputs'
+      | 'inputTrainer.stage.leniencyEarlyButton'
+      | 'inputTrainer.stage.leniencyGeneric'
+      | 'inputTrainer.stage.leniencyNegativeEdge'
+      | 'inputTrainer.stage.leniencySkippedDiagonal'
       | 'inputTrainer.stats.average'
       | 'inputTrainer.stats.longest'
       | 'inputTrainer.stats.shortest'

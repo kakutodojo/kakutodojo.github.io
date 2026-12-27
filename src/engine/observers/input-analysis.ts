@@ -12,6 +12,8 @@ export type MissedCheck = {
   // Early timing uses negative offsets.
   actual: number
   allowed: number
+  direction?: string
+  nextDirection?: string
 }
 
 type StageHold = {
@@ -32,6 +34,7 @@ export type StageTiming = {
   idealGapFromPrevious?: number
   cancelledMove?: { frames: number; minFrames: number }
   holds: StageHold[]
+  leniencyUsed?: string[]
 }
 
 export type FailedTry = Pick<TargetAnalysis, 'stage' | 'matched' | 'missed' | 'directionsComplete'>

@@ -15,6 +15,11 @@ function isRelease(entry: MatchedInput): boolean {
   return entry.kind === MATCHED_INPUT_KIND.BUTTON && entry.trigger === BUTTON_EDGE.RELEASE
 }
 
+export function getMatchedInputName(entry: MatchedInput): string {
+  if (entry.kind === MATCHED_INPUT_KIND.BUTTON) return entry.button
+  return entry.kind === MATCHED_INPUT_KIND.DIRECTION ? entry.step : entry.input
+}
+
 export function getPresses(entries: readonly MatchedInput[]): ButtonInput[] {
   return entries.flatMap((entry) => isRelease(entry) ? [] : getButtonInput(entry) ?? [])
 }

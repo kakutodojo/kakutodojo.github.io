@@ -1,6 +1,6 @@
 import type { I18n } from '@lingui/core'
 
-export const DURATION_UNIT_SEPARATOR = ' · '
+export const DETAIL_SEPARATOR = ' · '
 const MILLISECOND_DECIMAL_PLACES = 0
 const decimalFormats = new Map<string, Intl.NumberFormat>()
 
@@ -29,5 +29,5 @@ export function formatMilliseconds(i18n: I18n, milliseconds: number): string {
 }
 
 export function formatDuration(i18n: I18n, frames: number, milliseconds: number | undefined): string {
-  return milliseconds === undefined ? formatFrames(i18n, frames) : `${formatFrames(i18n, frames)}${DURATION_UNIT_SEPARATOR}${formatMilliseconds(i18n, milliseconds)}`
+  return milliseconds === undefined ? formatFrames(i18n, frames) : `${formatFrames(i18n, frames)}${DETAIL_SEPARATOR}${formatMilliseconds(i18n, milliseconds)}`
 }

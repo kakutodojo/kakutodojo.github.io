@@ -1,4 +1,4 @@
-import { isRecord, MATCHED_INPUT_KIND, type InputHistorySample, type MatchedInput } from '@/engine'
+import { getMatchedInputName, isRecord, MATCHED_INPUT_KIND, type InputHistorySample, type MatchedInput } from '@/engine'
 import { DISALLOWED_INPUT_COUNTS, SEQUENCE_CHECK } from '../checks'
 import { DEFAULT_PRIORITY, DIRECTION_PATTERN_KIND, INPUT_EDGE_FRAMES, MIN_HOLD_FRAMES, REPEAT_INPUT_RELEASE_FRAMES, type DirectionPatternMap, type DirectionRegion, type DirectionStepMatch } from '../command'
 import { getCommandConfig } from '../features/reader-overrides'
@@ -257,6 +257,7 @@ function walkPlainStep(run: SequenceRun, step: DirectionStepMatch, walk: Walk, a
   }
   const staleTick = getStaleTick(run, walk)
   if (sample.tick >= staleTick) {
+    const previousEntry = walk.matched.at(-1)
     attempt.misses.push({
       ...(failsWithoutDiagonal(run, walk)
         ? { check: LENIENCY.SKIPPED_DIAGONAL, ...DISALLOWED_INPUT_COUNTS }
@@ -264,6 +265,8 @@ function walkPlainStep(run: SequenceRun, step: DirectionStepMatch, walk: Walk, a
           check: SEQUENCE_CHECK.DIRECTION_STEP_GAP,
           actual: sample.tick - (walk.stepGapOriginTick ?? sample.tick),
           allowed: getStepGapFrames(run, walk),
+          direction: previousEntry && getMatchedInputName(previousEntry),
+          nextDirection: getMatchedDirectionStep(sample, step),
         }),
       tick: sample.tick,
       matched: walk.matched,

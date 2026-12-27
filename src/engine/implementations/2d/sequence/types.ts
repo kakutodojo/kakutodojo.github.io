@@ -45,6 +45,7 @@ export type StageMatch = {
   startTick: number
   endTick: number
   leniencyRequests?: string[]
+  leniencies?: string[]
   lacksDiagonal?: boolean
   readerData?: Record<string, unknown>
   holdRules?: HoldRule[]
@@ -71,6 +72,8 @@ export type StageMiss = {
   tick: number
   actual: number
   allowed: number
+  direction?: string
+  nextDirection?: string
   matched?: MatchedInput[]
   readerData?: Record<string, unknown>
 }
@@ -103,7 +106,6 @@ export type CandidateMatch = {
   matched: MatchedInput[]
   startTick: number
   endTick: number
-  leniencies: string[]
   earlyInputs: EarlyInput[]
   readerData?: Record<string, unknown>
 }
@@ -150,7 +152,7 @@ export type ButtonEventMatcher<TTrigger extends ButtonTrigger = ButtonTrigger> =
 
 export type ConstraintResult =
   | { ok: true; leniencies?: readonly string[] }
-  | { ok: false; actual: number; allowed: number; check?: string }
+  | { ok: false; actual: number; allowed: number; check?: string; direction?: string }
   | { ok: false; framesEarly: number }
 
 export type MatchConstraint = {

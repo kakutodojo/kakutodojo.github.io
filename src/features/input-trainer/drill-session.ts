@@ -7,7 +7,8 @@ import type { SessionDefinition } from '@/engine/loading/game-definition'
 import { createSession, stepSessionDraft } from '@/engine/loading/session'
 import type { InputQualityReport } from '@/engine/observers/input-quality'
 import { GAME_MODES_SYSTEM_ID, getGameModeState } from '@/engine/systems/game-modes/dispatch'
-import type { SignFacing } from '@/engine/implementations/2d/directions'
+import { DIRECTION_STEP, type DirectionStep, type SignFacing } from '@/engine/implementations/2d/directions'
+import { getDirectionStep } from '@/engine/implementations/2d/sequence/samples'
 import type { InputRuns } from '@/features/controller/input-recorder'
 import type { LiveSession } from '@/features/controller/use-input-session'
 import { DEFAULT_FRAMES_PER_SECOND } from '@/features/training/constants'
@@ -26,7 +27,12 @@ const SESSION_SEED = 1
 const LARGEST_COUNTDOWN_SHARE = 0.5
 const DISPLAYED_RUNS = 12
 
-export type DrillResult = InputExerciseResult<InputQualityReport> & { beganBeforeGo?: true }
+export type InputBeforeGo = {
+  directions: readonly DirectionStep[]
+  buttons: readonly string[]
+  heldUntilTick?: number
+}
+export type DrillResult = InputExerciseResult<InputQualityReport> & { beforeGo?: InputBeforeGo }
 export type DrillAttempt = {
   result: DrillResult
   runs: InputRuns
@@ -80,6 +86,17 @@ function clipRuns(runs: InputRuns, fromTick: number, toTick: number): InputRuns 
 
 function hasInput({ direction, held }: InputRuns[number]): boolean {
   return held.length > 0 || !isNeutralDirection(direction)
+}
+
+function getInputBeforeGo(runs: InputRuns, attemptStartTick: number, facing: SignFacing): InputBeforeGo | undefined {
+  const last = runs.at(-1)
+  if (!runs.some((run) => hasInput(run))) return undefined
+  const steps = runs.map(({ direction }) => getDirectionStep(direction, facing))
+  return {
+    directions: [...new Set(steps)].filter((step) => step !== DIRECTION_STEP.NEUTRAL),
+    buttons: [...new Set(runs.flatMap(({ held }) => held))],
+    heldUntilTick: last && hasInput(last) ? attemptStartTick : undefined,
+  }
 }
 
 // Input delay leaves unread frames after “Go!”.
@@ -259,15 +276,18 @@ function startSession(definition: SessionDefinition<SignFacing> & { goal: Comman
       const { attemptStartedAtTick } = current.progress
       const oldRuns = getRuns().filter(({ startTick }) => startTick < attemptStartedAtTick)
       const countdownStart = attemptStartedAtTick - countdownFrames
-      const beganBeforeGo = !result.success && oldRuns.some((run) => hasInput(run) && run.startTick + run.frames > countdownStart)
+      const { facing } = DRILL_SIDES[options.side]
+      const inputBeforeGo = result.success
+        ? undefined
+        : getInputBeforeGo(clipRuns(getRuns(), countdownStart, attemptStartedAtTick - 1), attemptStartedAtTick, facing)
       const times = rawInputLog.takeAttempt(getGoTick(current), result.tick)
-      const timing = getAttemptTiming({ goal: definition.goal, attempt: times, holds: rawInputLog.getHolds(), facing: DRILL_SIDES[options.side].facing, hasCancelledMove, analysis: result.report?.analysis })
+      const timing = getAttemptTiming({ goal: definition.goal, attempt: times, holds: rawInputLog.getHolds(), facing, hasCancelledMove, analysis: result.report?.analysis })
       const runs = getRunsSinceGo(current, result.tick)
       const beforeGo = oldRuns.at(-1)
       const firstRead = runs.find(({ startTick }) => startTick === attemptStartedAtTick)
       const heldBeforeGo = firstRead?.held.some((button) => beforeGo?.held.includes(button)) === true
       attempts = [...attempts, {
-        result: beganBeforeGo ? { ...result, beganBeforeGo } : result,
+        result: inputBeforeGo ? { ...result, beforeGo: inputBeforeGo } : result,
         runs,
         times,
         timing,

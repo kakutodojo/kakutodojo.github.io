@@ -3,7 +3,7 @@ import type { EarlyInput } from '@/engine/observers/input-analysis'
 import type { SignFacing } from '../directions'
 import { compareButtonPriority } from './button-priority'
 import { DEFAULT_PRIORITY } from './command'
-import { getDirections } from './matched-inputs'
+import { getDirections, getLeniencies } from './matched-inputs'
 import { getEarliestTick } from './partials'
 import type { SequenceReaderConfig } from './presets'
 import { mergeReaderData } from './reader-data'
@@ -266,7 +266,6 @@ function buildCandidate(
     matched: sortMatched([...(prefix?.matched ?? []), ...stageMatch.matched]),
     startTick: prefix?.startTick ?? stageMatch.startTick,
     endTick: stageMatch.endTick,
-    leniencies: uniqueStrings(prefix?.leniencies ?? []),
     earlyInputs: prefix?.earlyInputs ?? [],
     readerData: mergeReaderData(prefix?.readerData, stageMatch.readerData),
   }
@@ -274,15 +273,14 @@ function buildCandidate(
 
 function runConstraints(
   candidate: CandidateMatch,
+  stageMatch: StageMatch,
   context: MatchContext,
   constraints: readonly MatchConstraint[],
 ): { check: string; result: Extract<ConstraintResult, { ok: false }> } | undefined {
   for (const constraint of constraints) {
     const result = constraint.check(candidate, context)
     if (!result.ok) return { check: constraint.id, result }
-    for (const leniency of result.leniencies ?? []) {
-      if (!candidate.leniencies.includes(leniency)) candidate.leniencies.push(leniency)
-    }
+    if (result.leniencies?.length) stageMatch.leniencies = uniqueStrings([...(stageMatch.leniencies ?? []), ...result.leniencies])
   }
   return undefined
 }
@@ -304,10 +302,25 @@ function getFinalDirectionTick({ stages }: CandidateMatch): number {
   return getDirections(stages.at(-1)?.matched ?? []).at(-1)?.startTick ?? 0
 }
 
+function countRepeatedNonFreshDirections({ stages }: CandidateMatch): number {
+  const entries = (stages.at(-1)?.matched ?? []).filter((entry) => entry.kind === MATCHED_INPUT_KIND.DIRECTION)
+  let repeats = 0
+  for (let index = 1; index < entries.length; index += 1) {
+    const previous = entries[index - 1]
+    const entry = entries[index]
+    if (previous && entry && entry.step === previous.step && !entry.fresh) repeats += 1
+  }
+  return repeats
+}
+
 export function isPreferred(candidate: CandidateMatch, current: CandidateMatch): boolean {
-  if (candidate.leniencies.length !== current.leniencies.length) return candidate.leniencies.length < current.leniencies.length
+  const leniencyDifference = getLeniencies(candidate).length - getLeniencies(current).length
+  if (leniencyDifference !== 0) return leniencyDifference < 0
   const startDifference = (candidate.stages.at(-1)?.startTick ?? 0) - (current.stages.at(-1)?.startTick ?? 0)
-  return startDifference === 0 ? getFinalDirectionTick(candidate) > getFinalDirectionTick(current) : startDifference > 0
+  if (startDifference !== 0) return startDifference > 0
+  const finalDifference = getFinalDirectionTick(candidate) - getFinalDirectionTick(current)
+  if (finalDifference !== 0) return finalDifference > 0
+  return countRepeatedNonFreshDirections(candidate) < countRepeatedNonFreshDirections(current)
 }
 
 function sharesDirection(first: StageMatch, second: StageMatch): boolean {
@@ -344,9 +357,9 @@ export function searchCommand(
       let earlyInputs = prefix?.earlyInputs ?? []
       for (const rawStageMatch of stageCandidates.matches) {
         if (rawStageMatch.optional && passedRequired.some((match) => sharesDirection(match, rawStageMatch))) continue
-        const stageMatch = { ...rawStageMatch, gapFromPrevious: getInputTick(rawStageMatch) - originTick }
+        const stageMatch: StageMatch = { ...rawStageMatch, gapFromPrevious: getInputTick(rawStageMatch) - originTick }
         const candidate = { ...buildCandidate(command, prefix, stageMatch, stageIndex), earlyInputs }
-        const failure = runConstraints(candidate, context, constraints)
+        const failure = runConstraints(candidate, stageMatch, context, constraints)
         if (failure) {
           if (stageMatch.optional) continue
           const { check, result } = failure
@@ -356,6 +369,7 @@ export function searchCommand(
             tick: candidate.endTick,
             actual: result.actual,
             allowed: result.allowed,
+            direction: result.direction,
             matched: stageMatch.matched,
             readerData: stageMatch.readerData,
           })

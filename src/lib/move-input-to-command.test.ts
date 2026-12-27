@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { DIRECTION_STEP } from '@/engine/implementations/2d/directions'
 import { SEQUENCE_CHECK } from '@/engine/implementations/2d/sequence/checks'
 import { LENIENCY } from '@/engine/implementations/2d/sequence/leniency'
 import {
@@ -222,7 +223,7 @@ describe('target analysis per-frame behavior', () => {
   it('does not complete a motion once its opening direction is too old and no newer one follows', () => {
     const h = harness('623P')
     const results = h.run([{ direction: '6' }, ...holdFrames({ direction: '5' }, 10), { direction: '2' }])
-    expect(results.at(-1)?.analysis.missed).toEqual([{ check: SEQUENCE_CHECK.DIRECTION_STEP_GAP, stage: 0, tick: 12, actual: 11, allowed: 8 }])
+    expect(results.at(-1)?.analysis.missed).toEqual([{ check: SEQUENCE_CHECK.DIRECTION_STEP_GAP, stage: 0, tick: 12, actual: 11, allowed: 8, direction: DIRECTION_STEP.FORWARD, nextDirection: DIRECTION_STEP.DOWN }])
   })
 
   it('accepts a rotation once all four cardinals are covered, however far it turns', () => {

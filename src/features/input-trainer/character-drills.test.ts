@@ -3,11 +3,13 @@ import { DEFAULT_I18N } from '@/i18n/messages'
 import { parse } from 'yaml'
 import { getReadableMoves } from './character-moves'
 import { DRILL_SIDES, resolveDrillOptions, type DrillSearch } from './drill-options'
-import { getAttemptFeedback, getLiveFeedback } from './drill-feedback'
+import { getAttemptFeedback, getAttemptReview, getLiveFeedback } from './drill-feedback'
 import { createDrill } from './drill-session'
 import { findExercise, getCharacterChoices, getDrillMessage, getExerciseDescription, getPracticeSchemes, getTrainerExercises, isExerciseAvailable } from './exercises'
 import { resolveTrainerSettings } from './trainer-settings'
 import { createFrameInputSource, parseFrames } from '@/engine/implementations/2d/sequence/test-harness'
+import { NEUTRAL_NUMPAD_DIRECTION } from '@/engine/implementations/2d/directions'
+import { DEFAULT_COUNTDOWN_FRAMES, DEFAULT_TIMEOUT_FRAMES } from '@/engine/implementations/game-modes/input-exercise-goal'
 import { toSchemeId, type Character, type CharacterMove, type InputScheme } from '@/features/training/types'
 import { createCommandNotation } from '@/lib/notation-format'
 import { NOTATION_PROFILES } from '@/lib/notation-profiles'
@@ -21,7 +23,7 @@ const [CLASSIC] = SF6.inputSchemes as [InputScheme]
 const OTHER: InputScheme = { ...CLASSIC, id: toSchemeId('other'), name: 'Other', actions: ['A', 'B'], buttonAliases: { P: ['A', 'B'] } }
 const EXERCISES = getTrainerExercises(SF6, CHARACTERS, CLASSIC)
 const NOTATION = createCommandNotation(NOTATION_PROFILES.numpad, CLASSIC)
-const COUNTDOWN = '5*60 '
+const COUNTDOWN = `${NEUTRAL_NUMPAD_DIRECTION}*${DEFAULT_COUNTDOWN_FRAMES} `
 
 function toMoves(...inputs: string[]): CharacterMove[] {
   return inputs.map((numpad) => ({ id: numpad, name: numpad, inputs: { numpad } }))
@@ -41,6 +43,7 @@ function startDrill(exerciseId: string, search: DrillSearch = {}, exercises = EX
       return session.getSnapshot()
     },
     getFeedback: () => getAttemptFeedback(session.getSnapshot().attempts.at(-1)!.result, context),
+    getReview: () => getAttemptReview(session.getSnapshot().attempts.at(-1)!.result, context),
     getLiveHint: () => getLiveFeedback(session.getSnapshot().report, context),
   }
 }
@@ -262,18 +265,47 @@ describe('two buttons in a drill that asks for one', () => {
 })
 
 describe('the countdown', () => {
+  const WAIT_FOR_GO_CUE = 'Wait for “Go!” before starting.'
+  const PRESS_LP_WITH_FORWARD_CUE = 'Press LP as you reach 6.'
+  const ONE_FRAME_BEFORE_GO = `${NEUTRAL_NUMPAD_DIRECTION}*${DEFAULT_COUNTDOWN_FRAMES - 1}`
+  const WAIT_THROUGH_COUNTDOWN_AND_TIMEOUT = DEFAULT_COUNTDOWN_FRAMES + DEFAULT_TIMEOUT_FRAMES
+
   it('says when a failed attempt began before “Go!”', () => {
     const early = expect.stringMatching(/^You started before “Go!”/)
-    const getDetails = (exerciseId: string, frames: string) => {
+    const getReview = (exerciseId: string, frames: string) => {
       const drill = startDrill(exerciseId)
       drill.run(frames)
-      return drill.getFeedback().details
+      return drill.getReview()
     }
-    expect(getDetails('dp-p', '5*59 6 2 3+LP 5-LP*8')).toEqual([early, 'Complete the 623 motion before pressing LP.'])
-    expect(getDetails('dp-p', '5*50 6 2 3+LP 5-LP*400')).toEqual([early])
-    expect(getDetails('charge-back-p', '5*30 4*45 6+LP 5-LP*8')).toEqual([early, expect.stringContaining('30 frames too short')])
-    expect(getDetails('charge-back-p', '5*30 4*75 6+LP 5-LP*8'), 'a success needs no hint').not.toContainEqual(early)
-    expect(getDetails('dp-p', `${COUNTDOWN}5+LP 5-LP*8`)).not.toContainEqual(early)
+    expect(getReview('dp-p', `${ONE_FRAME_BEFORE_GO} 6 2 3+LP 5-LP*8`)).toMatchObject({ badge: { reason: early, cue: WAIT_FOR_GO_CUE }, details: ['Complete the 623 motion before pressing LP.'] })
+    expect(getReview('dp-p', `5*50 6 2 3+LP 5-LP*${WAIT_THROUGH_COUNTDOWN_AND_TIMEOUT}`)).toMatchObject({ badge: { reason: early }, details: [] })
+    expect(getReview('charge-back-p', '5*30 4*45 6+LP 5-LP*8')).toMatchObject({ badge: { reason: early }, details: ['The hold lasted 15 frames, which is 30 frames too short. Hold 4 longer.'] })
+    expect(getReview('charge-back-p', '5*30 4*75 6+LP 5-LP*8').details, 'a success needs no hint').not.toContainEqual(early)
+    expect(getReview('dp-p', `${COUNTDOWN}5+LP 5-LP*8`).details).not.toContainEqual(early)
+  })
+
+  it.each([
+    ['a motion whose first direction came early', 'qcf-p', `${ONE_FRAME_BEFORE_GO} 2 3 6+LP 5-LP*8`],
+    ['a charge released before “Go!”', 'charge-back-p', '5*10 4*50 6+LP 5-LP*8'],
+    ['the first tap of a dash', 'dash', `5*58 6 5 6 ${NEUTRAL_NUMPAD_DIRECTION}*${WAIT_THROUGH_COUNTDOWN_AND_TIMEOUT}`],
+  ])('blames the early start for %s', (_, exerciseId, frames) => {
+    const drill = startDrill(exerciseId)
+    drill.run(frames)
+    expect(drill.getReview().badge.cue).toBe(WAIT_FOR_GO_CUE)
+  })
+
+  it.each([
+    ['an unrelated button', 'qcf-p', '5*40 5+LK 5-LK*19 2 3 6*14 6+LP 5-LP*8', PRESS_LP_WITH_FORWARD_CUE],
+    ['an unrelated direction', 'qcf-p', '5*40 6*3 5*17 2 3 6*14 6+LP 5-LP*8', PRESS_LP_WITH_FORWARD_CUE],
+    ['the first direction, held into a complete motion', 'qcf-p', '5*40 2*22 3 6*14 6+LP 5-LP*8', PRESS_LP_WITH_FORWARD_CUE],
+    ['a direction that is not the missing one', 'qcf-p', '5*40 6*3 5*17 3 6+LP 5-LP*8', 'Include 2.'],
+    ['an unrelated button before a short charge', 'charge-back-p', '5*40 5+LK 5-LK*19 4*15 6+LP 5-LP*8', 'Hold 4 longer.'],
+  ])('keeps the real cause after %s before “Go!”', (_, exerciseId, frames, cue) => {
+    const drill = startDrill(exerciseId)
+    drill.run(frames)
+    const { badge, details } = drill.getReview()
+    expect(badge.cue).toBe(cue)
+    expect(details).toContain('You started before “Go!”, and only what comes after it counts.')
   })
 })
 
@@ -281,21 +313,21 @@ describe('chosen buttons', () => {
   const play = (search: DrillSearch, frames: string) => {
     const drill = startDrill('ryu-dp-p', { reps: 1, ...search })
     const { successes } = drill.run(`${COUNTDOWN}${frames} 5*8`)
-    return { successes, details: drill.getFeedback().details }
+    return { successes, reason: drill.getFeedback().reason }
   }
 
   it('count alone or together, and name another one that worked', () => {
     expect(play({ buttons: ['LP'] }, '6 2 3+LP').successes).toBe(1)
     expect(play({ buttons: ['LP', 'HP'] }, '6 2 3+HP').successes).toBe(1)
-    expect(play({ buttons: ['LP', 'HP'] }, '6 2 3+MP')).toEqual({ successes: 0, details: ['The move came out with MP. This drill counts only LP or HP.'] })
+    expect(play({ buttons: ['LP', 'HP'] }, '6 2 3+MP')).toEqual({ successes: 0, reason: 'The move came out with MP. This drill counts only LP or HP.' })
     expect(play({ buttons: ['LK'] }, '6 2 3+MP').successes, 'ignores a button that the input does not have').toBe(1)
   })
 
   it('combine with chosen inputs', () => {
     const search = { inputs: ['623'], buttons: ['LP'] }
     expect(play(search, '6 2 3+LP').successes).toBe(1)
-    expect(play(search, '6 2 3+MP').details).toEqual(['The move came out with MP. This drill counts only LP.'])
-    expect(play(search, '3 2 3+LP').details).toEqual(['The move came out with 323. This drill counts only 623.'])
+    expect(play(search, '6 2 3+MP').reason).toBe('The move came out with MP. This drill counts only LP.')
+    expect(play(search, '3 2 3+LP').reason).toBe('The move came out with 323. This drill counts only 623.')
     expect(NOTATION.formatStages(startDrill('ryu-dp-p', search).drill.goal)).toEqual(['623LP'])
     expect(getDrillMessage({}, DEFAULT_I18N, '623', 'LP')).toMatch(/^Only 623 with LP counts\./)
   })

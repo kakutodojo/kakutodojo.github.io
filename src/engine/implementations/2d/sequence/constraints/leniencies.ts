@@ -1,10 +1,8 @@
 import { getCommandConfig } from '../features/reader-overrides'
 import { DISALLOWED_INPUT_COUNTS } from '../checks'
-import { LENIENCY, type Leniency } from '../leniency'
+import { LENIENCY, type RequestedLeniency } from '../leniency'
 import { getDirections } from '../matched-inputs'
 import type { ConstraintResult, MatchConstraint, MatchContext, StageMatch } from '../types'
-
-type RequestedLeniency = Exclude<Leniency, typeof LENIENCY.EARLY_BUTTON>
 
 function hasMotion(stage: StageMatch): boolean {
   return getDirections(stage.matched).length > 1
@@ -26,11 +24,11 @@ export const lenienciesConstraint: MatchConstraint = {
   },
   check(candidate, context): ConstraintResult {
     const leniencies: string[] = []
-    for (const stage of candidate.stages) {
-      for (const request of stage.leniencyRequests ?? []) {
-        if (!isRequestedLeniency(request) || !LENIENCY_ALLOWED[request](context, stage)) return { ok: false, check: request, ...DISALLOWED_INPUT_COUNTS }
-        leniencies.push(request)
-      }
+    const stage = candidate.stages[candidate.currentStage]
+    if (!stage) return { ok: true, leniencies }
+    for (const request of stage.leniencyRequests ?? []) {
+      if (!isRequestedLeniency(request) || !LENIENCY_ALLOWED[request](context, stage)) return { ok: false, check: request, ...DISALLOWED_INPUT_COUNTS }
+      leniencies.push(request)
     }
     return { ok: true, leniencies }
   },

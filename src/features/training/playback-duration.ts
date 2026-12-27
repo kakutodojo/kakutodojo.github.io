@@ -1,7 +1,7 @@
 import type { I18n } from '@lingui/core'
 import { DEFAULT_FRAMES_PER_SECOND, PLAYBACK_BLOCK_KIND } from './constants'
 import { parseSchemeEddieinput } from './input-actions'
-import { DURATION_UNIT_SEPARATOR, formatDecimal } from '@/i18n/format'
+import { DETAIL_SEPARATOR, formatDecimal } from '@/i18n/format'
 import type { InputScheme, InputSection, InputSequence, MixupBlock } from './types'
 
 export type FrameRange = { min: number; max: number }
@@ -95,6 +95,6 @@ export function getPlaybackDurationRange(sections: InputSection[], scheme: Input
 export function formatDurationRange({ min, max }: FrameRange, i18n: I18n, fps = DEFAULT_FRAMES_PER_SECOND) {
   const [shortest, longest] = [min, max].map((frames) => i18n.t('training.playback.seconds', { value: formatDecimal(i18n, frames / fps, SECONDS_DECIMAL_PLACES) }))
   return min === max
-    ? `${min}F${DURATION_UNIT_SEPARATOR}${shortest}`
-    : `${min}${DURATION_RANGE_SEPARATOR}${max}F${DURATION_UNIT_SEPARATOR}${shortest}${DURATION_RANGE_SEPARATOR}${longest}`
+    ? `${min}F${DETAIL_SEPARATOR}${shortest}`
+    : `${min}${DURATION_RANGE_SEPARATOR}${max}F${DETAIL_SEPARATOR}${shortest}${DURATION_RANGE_SEPARATOR}${longest}`
 }

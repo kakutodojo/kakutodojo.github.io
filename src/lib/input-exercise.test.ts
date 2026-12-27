@@ -8,14 +8,17 @@ import {
   type EngineEvent,
   type InputEdge,
 } from '@/engine'
+import { DIRECTION_STEP } from '@/engine/implementations/2d/directions'
 import { createInputGame } from '@/engine/implementations/2d/input-game'
 import { SEQUENCE_INPUT_READER_ID } from '@/engine/implementations/2d/sequence/composition'
+import { LENIENCY } from '@/engine/implementations/2d/sequence/leniency'
 import type { SequenceReaderConfig } from '@/engine/implementations/2d/sequence/presets'
 import { createFrameInputSource, parseFrames } from '@/engine/implementations/2d/sequence/test-harness'
 import { INPUT_EXERCISE_PHASE } from '@/engine/implementations/game-modes/input-exercise'
 import { EARLY_INPUTS, INPUT_EXERCISE_GAME_MODE_KIND, type InputExerciseGameModeDefinition, type InputExerciseGoal } from '@/engine/implementations/game-modes/input-exercise-goal'
 import { createSession, stepSessionDraft } from '@/engine/loading/session'
-import { summarizeExerciseAttempts } from '@/engine/observers/input-quality'
+import { GRADE_DRIVER, INPUT_GRADE, summarizeExerciseAttempts } from '@/engine/observers/input-quality'
+import { INPUT_PART } from '@/engine/observers/input-quality-parts'
 import { GAME_MODES_SYSTEM_ID, getGameModeState } from '@/engine/systems/game-modes/dispatch'
 import { moveInputToCommand, type MoveInputCommandOptions } from './move-input-to-command'
 
@@ -494,7 +497,7 @@ describe('grading', () => {
     const { report } = createExercise(['[4]6P', { chargeDurations: 45 }]).run('4*38 6+P 5*3')!
     expect(report).toMatchObject({ completed: false, analysis: { missed: [{ check: 'hold-durations', actual: 38, allowed: 45 }] } })
     expect(report).not.toHaveProperty('grade')
-    expect(createExercise('236P').run('2 3 5*300')?.report?.stages[0]?.parts).toMatchObject([{ inputs: ['down'], offsetFrames: 0 }])
+    expect(createExercise('236P').run('2 3 5*300')?.report?.stages[0]?.parts).toMatchObject([{ inputs: [DIRECTION_STEP.DOWN, DIRECTION_STEP.DOWN_FORWARD], offsetFrames: 0 }])
     const late = createExercise(['236P > K', { stageGaps: { max: 6 } }]).run('4*5 2 3 6+P 5-P 5*300')?.report
     expect(late).toMatchObject({ completed: false, leadInFrames: 5, stages: [{ completed: true }] })
   })
@@ -506,6 +509,41 @@ describe('grading', () => {
     expect(report?.completed).toBe(false)
     expect(first).toMatchObject({ stage: 0, tick: report?.analysis.stageTimings[0]?.startTick })
     expect(report?.stages[0]?.motionFrames).toBe(1)
+  })
+
+  it('records the grade driver and per-stage leniency', () => {
+    expect(createExercise('236P').run('2 3 6+P 5*3')?.report?.gradeDriver).toBeUndefined()
+    expect(createExercise('236P').run('2 3*2 6+P 5*3')?.report).toMatchObject({
+      grade: INPUT_GRADE.NEAR_PERFECT,
+      gradeDriver: { kind: GRADE_DRIVER.PART, stage: 0, part: { part: INPUT_PART.DIRECTION, inputs: [DIRECTION_STEP.DOWN_FORWARD, DIRECTION_STEP.FORWARD], offsetFrames: 1 } },
+    })
+    expect(createExercise('236P').run('2 6+P 5*3')?.report).toMatchObject({
+      grade: INPUT_GRADE.GOOD,
+      gradeDriver: { kind: GRADE_DRIVER.LENIENCY, leniency: LENIENCY.SKIPPED_DIAGONAL, stage: 0 },
+      stages: [{ leniencyUsed: [LENIENCY.SKIPPED_DIAGONAL] }],
+    })
+    expect(createExercise('236P').run('2 3*6 6+P 5*3')?.report, 'larger timing offset beats leniency').toMatchObject({
+      grade: INPUT_GRADE.FAIR,
+      gradeDriver: { kind: GRADE_DRIVER.PART, stage: 0, part: { part: INPUT_PART.DIRECTION, inputs: [DIRECTION_STEP.DOWN_FORWARD, DIRECTION_STEP.FORWARD], offsetFrames: 5 } },
+    })
+    expect(createExercise('236P > 236K').run('2 3 6+P 5-P 2 6+K 5*3')?.report).toMatchObject({
+      grade: INPUT_GRADE.GOOD,
+      gradeDriver: { kind: GRADE_DRIVER.LENIENCY, leniency: LENIENCY.SKIPPED_DIAGONAL, stage: 1 },
+      stages: [{}, { leniencyUsed: [LENIENCY.SKIPPED_DIAGONAL] }],
+    })
+    expect(createExercise(['MP > K', { stageGaps: { min: 10, max: 20 } }], { buttons: ['MP', 'K'] }).run('5+MP 5-MP 5*6 5+K 5-K 5*2 5+K 5*3')?.report).toMatchObject({
+      grade: INPUT_GRADE.GOOD,
+      gradeDriver: { kind: GRADE_DRIVER.EARLY_INPUT },
+    })
+    expect(createExercise('236P').run('2 3 5*20 2 3 6+P 5*3')?.report).toMatchObject({
+      grade: INPUT_GRADE.GOOD,
+      gradeDriver: { kind: GRADE_DRIVER.RETRY },
+      failedTries: 1,
+    })
+    expect(createExercise('66', { gradeFirstHold: true }).run('6*6 5 6 5*3')?.report).toMatchObject({
+      grade: INPUT_GRADE.FAIR,
+      gradeDriver: { kind: GRADE_DRIVER.PART, stage: 1, part: { part: INPUT_PART.HOLD, inputs: [DIRECTION_STEP.FORWARD], offsetFrames: 5 } },
+    })
   })
 })
 

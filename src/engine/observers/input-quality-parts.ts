@@ -2,11 +2,15 @@ import { BUTTON_EDGE, INPUT_EDGE_KIND, MATCHED_INPUT_KIND, type ButtonEdge, type
 import type { StageTiming } from './input-analysis'
 import type { InputMoment } from './input-real-time'
 
+const MIN_DIRECTION_STEP_FRAMES = 1
 const FRESH_DIRECTION_BREAK_FRAMES = 1
-const REPEATED_TAP_FRAMES = FRESH_DIRECTION_BREAK_FRAMES + 1
+const REPEATED_TAP_FRAMES = FRESH_DIRECTION_BREAK_FRAMES + MIN_DIRECTION_STEP_FRAMES
+
+export const MIN_CHORD_BUTTONS = 2
 
 export const INPUT_PART = {
   DIRECTION: 'direction',
+  REPEATED_TAP: 'repeated-tap',
   BUTTON: 'button',
   CHORD: 'chord',
   HOLD: 'hold',
@@ -87,7 +91,7 @@ function getButtonOffset(tick: number, { directions }: StageInputs): number | un
 }
 
 function getChordSpread({ buttons }: StageInputs): number | undefined {
-  if (buttons.length <= 1) return undefined
+  if (buttons.length < MIN_CHORD_BUTTONS) return undefined
   const ticks = buttons.map(({ tick }) => tick)
   return Math.max(...ticks) - Math.min(...ticks)
 }
@@ -100,17 +104,30 @@ function measureRepeatedTap(inputs: StageInputs, previous: StageInputs, gradeFir
   const [first, second] = [getLoneDirection(previous), getLoneDirection(inputs)]
   if (!first || !second || first.step !== second.step || second.startTick <= first.endTick) return undefined
   const fromTick = gradeFirstHold ? first.startTick : first.endTick
-  return { part: INPUT_PART.DIRECTION, inputs: [first.step], offsetFrames: second.startTick - fromTick - REPEATED_TAP_FRAMES }
+  const offsetFrames = second.startTick - fromTick - REPEATED_TAP_FRAMES
+  const holdExtra = gradeFirstHold ? first.endTick - first.startTick : 0
+  const gapExtra = second.startTick - first.endTick - REPEATED_TAP_FRAMES
+  const part = offsetFrames > 0 && holdExtra > gapExtra ? INPUT_PART.HOLD : INPUT_PART.REPEATED_TAP
+  return { part, inputs: [first.step], offsetFrames }
 }
 
 function measureMotion(inputs: StageInputs, previous: StageInputs | undefined, gradeFirstHold: boolean): InputPart[] {
   const { directions, buttons } = inputs
-  const parts: InputPart[] = directions.slice(0, -1).map((direction, index) => {
-    const next = directions[index + 1]
-    const nextTick = next?.startTick ?? direction.endTick + 1
+  const parts: InputPart[] = directions.slice(1).map((next, index) => {
+    const direction = directions[index]!
+    const nextTick = next.startTick
     const ignoresHold = direction.isHold || (index === 0 && !gradeFirstHold)
-    const idealTick = (ignoresHold ? Math.min(direction.endTick, nextTick - 1) : direction.startTick) + 1 + getBreakFrames(next)
-    return { part: INPUT_PART.DIRECTION, inputs: [direction.step], offsetFrames: nextTick - idealTick }
+    const holdEnd = Math.min(direction.endTick, nextTick - 1)
+    const transitionFrames = MIN_DIRECTION_STEP_FRAMES + getBreakFrames(next)
+    const idealTick = (ignoresHold ? holdEnd : direction.startTick) + transitionFrames
+    const offsetFrames = nextTick - idealTick
+    if (next.step === direction.step && next.isFresh) {
+      const holdExtra = ignoresHold ? 0 : holdEnd - direction.startTick
+      const gapExtra = nextTick - (holdEnd + transitionFrames)
+      const part = offsetFrames > 0 && holdExtra > gapExtra ? INPUT_PART.HOLD : INPUT_PART.REPEATED_TAP
+      return { part, inputs: [direction.step], offsetFrames }
+    }
+    return { part: INPUT_PART.DIRECTION, inputs: [direction.step, next.step], offsetFrames }
   })
   const repeatedTap = previous && measureRepeatedTap(inputs, previous, gradeFirstHold)
   if (repeatedTap) parts.push(repeatedTap)

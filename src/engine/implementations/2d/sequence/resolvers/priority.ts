@@ -2,7 +2,7 @@ import { includesPress } from '@/engine'
 import { compareButtonPriority, type ButtonPriority } from '../button-priority'
 import { DEFAULT_PRIORITY } from '../command'
 import { getPriority } from '../features/priority'
-import { coversDirections, getButtonInputs, getDirections, getFinalStage } from '../matched-inputs'
+import { coversDirections, getButtonInputs, getDirections, getFinalStage, getLeniencies } from '../matched-inputs'
 import type { CandidateMatch, CandidateResolver } from '../types'
 
 function countDirections(candidate: CandidateMatch): number {
@@ -38,7 +38,7 @@ const RANKINGS: readonly ((candidate: CandidateMatch, completed: readonly Candid
   (candidate) => isChain(candidate) ? 1 : 0,
   countDirections,
   countButtons,
-  (candidate) => -candidate.leniencies.length,
+  (candidate) => -getLeniencies(candidate).length,
   (candidate) => candidate.stages.at(-1)?.startTick ?? 0,
 ]
 

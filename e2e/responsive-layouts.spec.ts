@@ -39,6 +39,7 @@ const MENU_WIDTH_TOLERANCE_PX = 1
 const INTRINSIC_MENU_WIDTH_STYLE = 'width: max-content; max-width: none'
 const INPUT_BUILDER_TOGGLE = '.open-input-builder'
 const VISIBLE_ACTION_MENUS = '.input-action-button select:visible'
+const DRILL_FEEDBACK_SELECTOR = '.drill-feedback'
 const ACTION_MENU_VIEWPORTS = RESPONSIVE_VIEWPORTS.filter(({ width }) => width >= VIEWPORTS.mobile.width)
 const SCHEME_BUTTON_LABELS = { Classic: /Classic|Классическая/, Modern: /Modern|Современная/ } as const
 const DESKTOP_VIEWPORTS = [VIEWPORTS.desktop, VIEWPORTS.largeDesktop] as const
@@ -239,6 +240,7 @@ for (const viewport of TRAINER_VIEWPORTS) {
     await expect(result).toContainText('1 of 1 successful')
     await expect(result).toContainText(/(Perfect|Near-perfect|Good|Fair)/)
     await expectNoElementOverflow(result, 'completed drill feedback')
+    await expectNoElementOverflow(result.locator(DRILL_FEEDBACK_SELECTOR), 'completed drill badge')
     if (viewport.width >= VIEWPORTS.desktop.width) {
       await expect(summary).toBeInViewport()
       await expect(page.getByRole('region', { name: 'Attempt inspector' })).toBeInViewport()

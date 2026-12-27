@@ -399,12 +399,8 @@ msgid "inputTrainer.feedback.buttonAfterCharge"
 msgstr "The button came {duration} after the charge ended. The game allows {allowed}."
 
 #: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.buttonBeforeDirection"
-msgstr "{button} came before {direction}. Press it as you reach that direction."
-
-#: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.buttonBeforeLastDirection"
-msgstr "The button came before the last direction, and the game does not allow that."
+msgid "inputTrainer.feedback.buttonCameBeforeDirection"
+msgstr "{button} came before {direction}."
 
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.buttonReleasedTooEarly"
@@ -427,8 +423,16 @@ msgid "inputTrainer.feedback.buttonTooLateForGoal"
 msgstr "The button came {duration} too late for {goal}."
 
 #: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.chargeTooShort"
-msgstr "You held {direction} for {duration}. Hold it for at least {required}."
+msgid "inputTrainer.feedback.cameOutAfterRetries"
+msgstr "{goal} came out on try {number}."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.chargeHeldShort"
+msgstr "You held {direction} for {duration}."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.chordSpread"
+msgstr "{buttons} were {duration} apart."
 
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.completeMotion"
@@ -443,6 +447,162 @@ msgid "inputTrainer.feedback.continueWithDirection"
 msgstr "Continue with {direction}."
 
 #: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cueCancelSooner"
+msgstr "Cancel sooner."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cueCompleteMotionFaster"
+msgstr "Complete the motion faster."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cueEnterCleanly"
+msgstr "Enter {goal} cleanly."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cueFirstTry"
+msgstr "Aim to land it on the first try."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cueFollowGoal"
+msgstr "Enter {goal}."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cueFollowUpLater"
+msgstr "Press the follow-up slightly later."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cueFollowUpSooner"
+msgstr "Press the follow-up sooner."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cueForFirstTry"
+msgstr "On try 1: {cue}"
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cueHoldAtLeast"
+msgstr "Hold {direction} for at least {required}."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cueHoldLonger"
+msgstr "Hold {input} longer."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cueHoldLongerGeneric"
+msgstr "Hold it longer."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cueIncludeDiagonal"
+msgstr "Include the diagonal."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cueIncludeDirection"
+msgstr "Include {direction}."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cueKeepButtonHeld"
+msgstr "Keep the button held until the next part."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cueMoveLater"
+msgstr "Move from {from} to {to} slightly later."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cueMoveSooner"
+msgstr "Move from {from} to {to} sooner."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cuePressAfterChargeSooner"
+msgstr "Press the button sooner after the charge."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cuePressButtonLater"
+msgstr "Press the button slightly later."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cuePressButtonsCloser"
+msgstr "Press the buttons closer together."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cuePressButtonSooner"
+msgstr "Press the button sooner."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cuePressNotRelease"
+msgstr "Press the button instead of releasing it."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cuePressOnlyGoal"
+msgstr "Press only the buttons for {goal}."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cuePressTogether"
+msgstr "Press {buttons} together."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cuePressWithDirection"
+msgstr "Press {button} as you reach {direction}."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cuePressWithLastDirection"
+msgstr "Press the button with the last direction."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cueReleaseButtonLater"
+msgstr "Release the button slightly later."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cueReleaseButtonSooner"
+msgstr "Release the button sooner."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cueReleaseEarlier"
+msgstr "Release it earlier."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cueReleaseLonger"
+msgstr "Release {input} slightly longer."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cueReleaseSooner"
+msgstr "Release {input} sooner."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cueReleaseWithDirection"
+msgstr "Release {button} as you reach {direction}."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cueReturnToNeutral"
+msgstr "Start from neutral and return to neutral between the taps."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cueSecondTapSooner"
+msgstr "Press the second tap sooner."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cueTapAgainLater"
+msgstr "Tap {direction} again slightly later."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cueTapAgainSooner"
+msgstr "Tap {direction} again sooner."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cueUseCounted"
+msgstr "Use {counted}."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cueWaitBeforeButton"
+msgstr "Wait slightly before pressing {button}."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cueWaitForDirection"
+msgstr "Wait until {direction} before pressing the button."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cueWaitForGo"
+msgstr "Wait for “Go!” before starting."
+
+#: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.directionAfterButton"
 msgstr "The last direction came {duration} after the button. The game allows {allowed}."
 
@@ -451,12 +611,16 @@ msgid "inputTrainer.feedback.directionWithNotation"
 msgstr "{label} ({notation})"
 
 #: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.earlyPressFrames"
+msgstr "Ignored early presses (frames too early): {frames}."
+
+#: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.failedTry"
 msgstr "Try {number}: {text}"
 
 #: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.firstTapTooLong"
-msgstr "The first tap, or the neutral after it, lasted {duration}. The game allows {allowed}."
+msgid "inputTrainer.feedback.firstTapHeldTooLong"
+msgstr "The first tap lasted {duration}. The game allows {allowed}."
 
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.followUpTooEarly"
@@ -495,6 +659,10 @@ msgid "inputTrainer.feedback.gradeTooLow"
 msgstr "The move came out with the grade “{grade}”."
 
 #: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.gradeTooLowWithReason"
+msgstr "{goal} came out as “{grade}”. {reason}"
+
+#: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.holdMissed"
 msgstr "You held {input} for only {duration}, so the game missed it."
 
@@ -519,32 +687,56 @@ msgid "inputTrainer.feedback.inputTooLateForGoal"
 msgstr "It came {duration} too late for {goal}."
 
 #: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.lastPressWorked"
-msgstr "The last {button} worked. {count} earlier presses were ignored: {frames} frames too early."
+msgid "inputTrainer.feedback.lastPressCountWorked"
+msgstr "The last {button} worked after {count} ignored presses (last {duration} early)."
 
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.lengthAboveShortest"
 msgstr "{move} lasted {duration}. The shortest possible is {minFrames}."
 
 #: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.leniencyEarlyButton"
+msgstr "The button came before the last direction, which the game accepted."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.leniencyGeneric"
+msgstr "The game accepted the input using leniency."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.leniencyNegativeEdge"
+msgstr "The move came out on a button release instead of a press."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.leniencySkippedDiagonal"
+msgstr "The motion skipped a diagonal, which the game accepted."
+
+#: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.missingDirection"
 msgstr "The motion was missing {direction}."
 
 #: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.motionStepTooSlow"
-msgstr "The motion took {duration} between two directions. The game allows {allowed}."
+msgid "inputTrainer.feedback.motionSlowAfterDirection"
+msgstr "The motion was {duration} slow after {direction}."
 
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.motionTooSlow"
 msgstr "After its first direction, the motion took {duration}. The game allows {allowed}."
 
 #: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.motionTransitionTooSlow"
+msgstr "Moving from {from} to {to} took {duration}. The game allows {allowed}."
+
+#: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.namedMoveHasPriority"
 msgstr "Your input also contained {goal}, but {move} has priority."
 
 #: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.neededGoal"
-msgstr "The drill needed {goal}."
+msgid "inputTrainer.feedback.neededTries"
+msgstr "It took {number} tries."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.neutralBetweenTapsTooLong"
+msgstr "The neutral between taps lasted {duration}. The game allows {allowed}."
 
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.nextInput"
@@ -579,6 +771,30 @@ msgid "inputTrainer.feedback.otherMoveHasPriority"
 msgstr "Your input also contained {goal}, but another move has priority."
 
 #: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.partButtonEarly"
+msgstr "{button} was {duration} early."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.partButtonLate"
+msgstr "{button} was {duration} late."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.partHoldLong"
+msgstr "Hold of {input} was {duration} longer than needed."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.partHoldShort"
+msgstr "Hold of {input} was {duration} too short."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.partReleaseEarly"
+msgstr "{button} release was {duration} early."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.partReleaseLate"
+msgstr "{button} release was {duration} late."
+
+#: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.pressAgain"
 msgstr "Press it again."
 
@@ -609,6 +825,14 @@ msgstr "The game does not count letting go of a button as a press."
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.secondPressWorked"
 msgstr "The second {button} worked. The first came {duration} too early and was ignored."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.secondTapEarly"
+msgstr "The second {direction} came {duration} early."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.secondTapLate"
+msgstr "The second {direction} came {duration} late."
 
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.shortestLength"
@@ -655,8 +879,20 @@ msgid "inputTrainer.feedback.tooShort"
 msgstr "Too short"
 
 #: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.transitionEarly"
+msgstr "{from} to {to} was {duration} early."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.transitionSlow"
+msgstr "{from} to {to} was {duration} slow."
+
+#: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.tryAgain"
 msgstr "Try again"
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.tryNumber"
+msgstr "Try {number}"
 
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.wrongInput"
@@ -673,6 +909,10 @@ msgstr "Attempts"
 #: src/features/input-trainer/components/attempt-inspector.tsx
 msgid "inputTrainer.inspector.attemptSucceeded"
 msgstr "Attempt {number}: success"
+
+#: src/features/input-trainer/components/attempt-inspector.tsx
+msgid "inputTrainer.inspector.details"
+msgstr "Attempt details"
 
 #: src/features/input-trainer/components/attempt-inspector.tsx
 msgid "inputTrainer.inspector.empty"
@@ -924,14 +1164,6 @@ msgid "inputTrainer.stage.buttonsApart"
 msgstr "{input} {duration} apart"
 
 #: src/features/input-trainer/stage-details.ts
-msgid "inputTrainer.stage.directionTooLong"
-msgstr "{input} held {duration} too long"
-
-#: src/features/input-trainer/stage-details.ts
-msgid "inputTrainer.stage.directionTooShort"
-msgstr "{input} held {duration} too short"
-
-#: src/features/input-trainer/stage-details.ts
 msgid "inputTrainer.stage.firstHold"
 msgstr "{input} held {duration} first"
 
@@ -968,8 +1200,28 @@ msgid "inputTrainer.stage.idealInputs"
 msgstr "Every input on its ideal frame"
 
 #: src/features/input-trainer/stage-details.ts
+msgid "inputTrainer.stage.leniencyEarlyButton"
+msgstr "Button pressed before the last direction (accepted)"
+
+#: src/features/input-trainer/stage-details.ts
+msgid "inputTrainer.stage.leniencyGeneric"
+msgstr "Accepted with input leniency"
+
+#: src/features/input-trainer/stage-details.ts
+msgid "inputTrainer.stage.leniencyNegativeEdge"
+msgstr "Triggered by button release (accepted)"
+
+#: src/features/input-trainer/stage-details.ts
+msgid "inputTrainer.stage.leniencySkippedDiagonal"
+msgstr "Skipped a diagonal (accepted)"
+
+#: src/features/input-trainer/stage-details.ts
 msgid "inputTrainer.stage.motionLength"
 msgstr "Took {duration}"
+
+#: src/features/input-trainer/stage-details.ts
+msgid "inputTrainer.stage.motionSlowAfterDirection"
+msgstr "Motion {duration} slow after {direction}"
 
 #: src/features/input-trainer/stage-details.ts
 msgid "inputTrainer.stage.moveCanceledEarly"
@@ -980,8 +1232,24 @@ msgid "inputTrainer.stage.moveCanceledLate"
 msgstr "{input} active {duration} longer than needed"
 
 #: src/features/input-trainer/stage-details.ts
+msgid "inputTrainer.stage.secondTapEarly"
+msgstr "Second {input} {duration} early"
+
+#: src/features/input-trainer/stage-details.ts
+msgid "inputTrainer.stage.secondTapLate"
+msgstr "Second {input} {duration} late"
+
+#: src/features/input-trainer/stage-details.ts
 msgid "inputTrainer.stage.strayDirection"
 msgstr "Stray {input} for {duration}"
+
+#: src/features/input-trainer/stage-details.ts
+msgid "inputTrainer.stage.transitionEarly"
+msgstr "{from} to {to} {duration} early"
+
+#: src/features/input-trainer/stage-details.ts
+msgid "inputTrainer.stage.transitionSlow"
+msgstr "{from} to {to} {duration} slow"
 
 #: src/features/input-trainer/components/press-stats-table.tsx
 #: src/features/input-trainer/components/timing-stats-table.tsx

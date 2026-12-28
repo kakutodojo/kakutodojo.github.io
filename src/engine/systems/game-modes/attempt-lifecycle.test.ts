@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { createRandomState } from '@/engine/random'
 import { configureOutcomeReset, createAttemptProgress, isAttemptOpen, isAttemptResetDue, isOutcome, shouldStopGameMode } from './attempt-lifecycle'
-import type { GameModeProgress, GameModeSessionOptions } from './types'
+import { GAME_MODE_END_BEHAVIOR, GAME_MODE_STATUS, type GameModeProgress, type GameModeSessionOptions } from './types'
+
+const OUTCOME_TICK = 100
 
 function createProgress(overrides: Partial<GameModeProgress> = {}): GameModeProgress {
   return { ...createAttemptProgress('', 0), attempts: 0, successes: 0, streak: 0, status: 'active', ...overrides }
@@ -34,7 +37,7 @@ describe('attempt lifecycle', () => {
 
   it('schedules one reset per outcome', () => {
     const schedule = (progress: GameModeProgress, previousStatus: GameModeProgress['status'], options = withEndBehavior('repeat')) => {
-      configureOutcomeReset(progress, previousStatus, 100, options)
+      configureOutcomeReset(progress, previousStatus, { tick: OUTCOME_TICK, randomState: [] }, options)
       return progress.resetAtTick
     }
     expect(schedule(createProgress({ status: 'success' }), 'active')).toBe(220)
@@ -44,5 +47,34 @@ describe('attempt lifecycle', () => {
     expect(schedule(createProgress({ status: 'failure' }), 'active', withEndBehavior('stop-on-success'))).toBe(190)
     expect(schedule(createProgress({ status: 'failure' }), 'active', withEndBehavior('stop'))).toBeUndefined()
     expect(schedule(createProgress({ status: 'success', finished: true }), 'active')).toBeUndefined()
+  })
+
+  it('draws a ranged reset only when it schedules one', () => {
+    const resetFrames = { success: { min: 5, max: 20 }, failure: 30 }
+    const seed = 1
+    const initialRandomState = createRandomState(seed)
+    const schedule = (
+      overrides: Partial<GameModeProgress>,
+      previousStatus: GameModeProgress['status'] = GAME_MODE_STATUS.ACTIVE,
+      endBehavior: GameModeSessionOptions['endBehavior'] = GAME_MODE_END_BEHAVIOR.REPEAT,
+    ) => {
+      const progress = createProgress(overrides)
+      const state = { tick: OUTCOME_TICK, randomState: initialRandomState }
+      configureOutcomeReset(progress, previousStatus, state, withEndBehavior(endBehavior), resetFrames)
+      return { resetAtTick: progress.resetAtTick, randomState: state.randomState }
+    }
+
+    const drawn = schedule({ status: GAME_MODE_STATUS.SUCCESS })
+    expect(drawn.resetAtTick).toBeGreaterThanOrEqual(OUTCOME_TICK + resetFrames.success.min)
+    expect(drawn.resetAtTick).toBeLessThanOrEqual(OUTCOME_TICK + resetFrames.success.max)
+    expect(drawn.randomState).not.toEqual(initialRandomState)
+
+    expect(schedule({ status: GAME_MODE_STATUS.FAILURE })).toEqual({ resetAtTick: OUTCOME_TICK + resetFrames.failure, randomState: initialRandomState })
+    for (const undrawn of [
+      schedule({ status: GAME_MODE_STATUS.ACTIVE }),
+      schedule({ status: GAME_MODE_STATUS.SUCCESS }, GAME_MODE_STATUS.SUCCESS),
+      schedule({ status: GAME_MODE_STATUS.SUCCESS }, GAME_MODE_STATUS.ACTIVE, GAME_MODE_END_BEHAVIOR.STOP),
+      schedule({ status: GAME_MODE_STATUS.SUCCESS, finished: true }),
+    ]) expect(undrawn).toEqual({ resetAtTick: undefined, randomState: initialRandomState })
   })
 })

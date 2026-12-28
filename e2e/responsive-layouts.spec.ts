@@ -12,6 +12,7 @@ import {
   BROWSER_LOCALES,
   CONTROLLER_LAYOUT_BY_ID,
   DRILL_KEYS_LABEL,
+  DRILL_PAUSE_LABELS,
   DRILL_STATS_LABEL,
   DRILL_SUMMARY_LABEL,
   E2E_LABELS,
@@ -258,8 +259,10 @@ for (const viewport of TRAINER_VIEWPORTS) {
     await page.goto(INPUT_TRAINER_PATHS.settings)
     await page.getByRole('button', { name: 'Gated stick', exact: true }).click()
     await expectNoElementOverflow(page.getByRole('region', { name: 'Live controller' }), 'gated stick')
-    await page.goto(`${INPUT_TRAINER_PATHS.customize}?side=p2&timeout=30`)
+    await page.goto(`${INPUT_TRAINER_PATHS.customize}?side=p2&timeout=30&pause=1&pauseMax=4`)
     await expect(page.getByRole('group', { name: 'Inputs that count' })).toBeVisible()
+    await expect(page.getByLabel(DRILL_PAUSE_LABELS.min, { exact: true })).toBeVisible()
+    await expect(page.getByLabel(DRILL_PAUSE_LABELS.max, { exact: true })).toBeVisible()
     await expectNoHorizontalOverflow(page)
   })
 }

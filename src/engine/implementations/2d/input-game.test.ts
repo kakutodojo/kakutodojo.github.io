@@ -36,6 +36,7 @@ type InputPlayer = PlayerState<SignFacing>
 const PLAYER_ONE = 'p1'
 const PLAYER_TWO = 'p2'
 const SEED = 1
+const FIXED_RESET_FRAMES = 5
 const PRESS_P: PlayerInputFrame = { direction: {}, held: ['P'], pressed: ['P'], released: [] }
 const RELEASE_P: PlayerInputFrame = { direction: {}, held: [], pressed: [], released: ['P'] }
 
@@ -67,6 +68,13 @@ function createDefinition(
 
 function getCommands(events: readonly EngineEvent[]) {
   return events.flatMap((event) => event.type === ENGINE_EVENT_TYPE.COMMAND ? [[event.playerId, event.command.commandId, event.tick]] : [])
+}
+
+function getResetDelay(outcomeResetFrames: EngineGameDefinition['outcomeResetFrames'], seed = SEED) {
+  const { state, runtime } = createSession(createInputGame(), createDefinition({ outcomeResetFrames }, { gameModeId: EXERCISE.id }), seed)
+  for (const frame of [NEUTRAL_INPUT, NEUTRAL_INPUT, PRESS_P, RELEASE_P, NEUTRAL_INPUT]) stepSessionDraft(state, runtime, { [PLAYER_ONE]: frame })
+  const resetAtTick = getGameModeState(state)?.progress.resetAtTick
+  return resetAtTick === undefined ? undefined : resetAtTick - state.tick
 }
 
 describe('an input-only session', () => {
@@ -111,13 +119,31 @@ describe('an input-only session', () => {
   })
 
   it('fills in a missing outcome reset with the default', () => {
-    const getResetTick = (outcomeResetFrames: EngineGameDefinition['outcomeResetFrames']) => {
-      const { state, runtime } = createSession(createInputGame(), createDefinition({ outcomeResetFrames }, { gameModeId: EXERCISE.id }), SEED)
-      for (const frame of [NEUTRAL_INPUT, NEUTRAL_INPUT, PRESS_P, RELEASE_P, NEUTRAL_INPUT]) stepSessionDraft(state, runtime, { [PLAYER_ONE]: frame })
-      return getGameModeState(state)?.progress.resetAtTick
-    }
-    expect(getResetTick({ success: 5 })).toBe(10)
-    expect(getResetTick({ failure: 5 })).toBe(getResetTick(undefined))
+    expect(getResetDelay({ success: FIXED_RESET_FRAMES })).toBe(FIXED_RESET_FRAMES)
+    expect(getResetDelay({ failure: FIXED_RESET_FRAMES })).toBe(getResetDelay(undefined))
+  })
+
+  it('draws ranged outcome resets inclusively from the session seed and rejects invalid bounds', () => {
+    const sampleSize = 40
+    const inclusiveRange = { min: 5, max: 7 }
+    const seeds = Array.from({ length: sampleSize }, (_, index) => index + 1)
+    expect(new Set(seeds.map((seed) => getResetDelay({ success: inclusiveRange }, seed)))).toEqual(new Set([5, 6, 7]))
+
+    const repeatSeed = 17
+    const wideRange = { min: 5, max: 20 }
+    expect(getResetDelay({ success: wideRange }, repeatSeed)).toBe(getResetDelay({ success: wideRange }, repeatSeed))
+    expect(getResetDelay({ success: { min: FIXED_RESET_FRAMES, max: FIXED_RESET_FRAMES } }, repeatSeed)).toBe(FIXED_RESET_FRAMES)
+    expect(() => createSession(createInputGame(), createDefinition({ outcomeResetFrames: { success: { min: 0, max: 5 } } }), SEED)).toThrow()
+    expect(() => createSession(createInputGame(), createDefinition({ outcomeResetFrames: { success: { min: 8, max: 5 } } }), SEED)).toThrow()
+  })
+
+  it.each([
+    ['min', { max: FIXED_RESET_FRAMES }],
+    ['max', { min: FIXED_RESET_FRAMES }],
+    ['min', {}],
+  ])('rejects an outcome reset range without its %s', (missing, range) => {
+    const outcomeResetFrames = { success: range } as EngineGameDefinition['outcomeResetFrames']
+    expect(() => createSession(createInputGame(), createDefinition({ outcomeResetFrames }), SEED)).toThrow(`“engine.outcomeResetFrames.success.${missing}”`)
   })
 
   it('delays a frame the host reuses', () => {
@@ -215,7 +241,7 @@ describe('game mode contract', () => {
   it.each(definitions)('runs $kind on a bare input session', (gameMode, finalStatus) => {
     const implementation = gameModes.require(gameMode.kind)
     const player = createPlayerState<SignFacing>(PLAYER_ONE, AXIS_POSITIVE)
-    const state: SessionState<InputPlayer> = { tick: 0, seed: SEED, players: [player] }
+    const state: SessionState<InputPlayer> = { tick: 0, seed: SEED, randomState: [], players: [player] }
     const input = implementation.configureInput?.(inputReader, gameMode) ?? { inputReader }
     const runtime = { systems: withGameModeRuntime(new Map([[gameMode.kind, implementation]])) }
     let progress = setupGameMode({ gameMode, players: state.players, startTick: 1, inputReader: input.inputReader }, runtime)

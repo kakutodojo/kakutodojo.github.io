@@ -1,3 +1,5 @@
+import type { SessionState } from '@/engine'
+import { drawInteger } from '@/engine/random'
 import {
   GAME_MODE_END_BEHAVIOR,
   GAME_MODE_STATUS,
@@ -38,7 +40,7 @@ export function shouldStopGameMode(progress: GameModeProgress, options: GameMode
 export function configureOutcomeReset(
   progress: GameModeProgress,
   previousStatus: GameModeProgress['status'],
-  tick: number,
+  state: Pick<SessionState, 'tick' | 'randomState'>,
   options: GameModeSessionOptions,
   resetFrames: OutcomeResetFrames = {},
 ) {
@@ -48,5 +50,6 @@ export function configureOutcomeReset(
     return
   }
   const outcome = progress.status === GAME_MODE_STATUS.SUCCESS ? GAME_MODE_STATUS.SUCCESS : GAME_MODE_STATUS.FAILURE
-  progress.resetAtTick = tick + (resetFrames[outcome] ?? DEFAULT_OUTCOME_RESET_FRAMES[outcome])
+  const delay = resetFrames[outcome] ?? DEFAULT_OUTCOME_RESET_FRAMES[outcome]
+  progress.resetAtTick = state.tick + (typeof delay === 'number' ? delay : drawInteger(state, delay))
 }

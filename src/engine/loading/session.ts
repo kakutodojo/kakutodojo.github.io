@@ -16,6 +16,7 @@ import {
   type PlayerState,
   type SessionState,
 } from '@/engine'
+import { createRandomState } from '@/engine/random'
 import {
   configureOutcomeReset,
   isAttemptOpen,
@@ -119,7 +120,7 @@ export function createSession<TPlayer extends PlayerState<unknown>, TLayout exte
   const systems = game.systems.resolve(engine.systems, players)
   const gameMode = selectGameMode(definition.gameModeId, engine.systems, systems)
   const input = gameMode ? configureGameModeInput(gameMode, engine.inputReader, { systems }) : { inputReader: engine.inputReader }
-  const state: SessionState<TPlayer> = { tick: 0, seed, players }
+  const state: SessionState<TPlayer> = { tick: 0, seed, randomState: createRandomState(seed), players }
   if (gameMode) {
     setGameModeState(state, gameMode, setupGameMode({ gameMode, players, startTick: state.tick + 1, inputReader: input.inputReader }, { systems }))
   }
@@ -157,7 +158,7 @@ function evaluateAttempt<TPlayer extends PlayerState<unknown>>(
   if (!gameModeState) return
   const previousStatus = gameModeState.progress.status
   const progress = evaluateGameMode(state, gameModeState, events, runtime)
-  configureOutcomeReset(progress, previousStatus, state.tick, options, runtime.outcomeResetFrames)
+  configureOutcomeReset(progress, previousStatus, state, options, runtime.outcomeResetFrames)
   setGameModeState(state, gameModeState.definition, progress)
 }
 

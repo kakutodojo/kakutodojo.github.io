@@ -931,9 +931,33 @@ msgstr "Любой"
 msgid "inputTrainer.options.anyInput"
 msgstr "Любой"
 
-#: src/features/input-trainer/components/drill-options-panel.tsx
+#: src/features/input-trainer/components/pause-field.tsx
 msgid "inputTrainer.options.attemptInterval"
 msgstr "Пауза между попытками (секунды)"
+
+#: src/features/input-trainer/components/pause-field.tsx
+msgid "inputTrainer.options.attemptIntervalFixed"
+msgstr "Фиксированная"
+
+#: src/features/input-trainer/components/pause-field.tsx
+msgid "inputTrainer.options.attemptIntervalMax"
+msgstr "Максимальная пауза (секунды)"
+
+#: src/features/input-trainer/components/pause-field.tsx
+msgid "inputTrainer.options.attemptIntervalMin"
+msgstr "Минимальная пауза (секунды)"
+
+#: src/features/input-trainer/components/pause-field.tsx
+msgid "inputTrainer.options.attemptIntervalMode"
+msgstr "Пауза между попытками"
+
+#: src/features/input-trainer/components/pause-field.tsx
+msgid "inputTrainer.options.attemptIntervalRandom"
+msgstr "Случайная"
+
+#: src/features/input-trainer/components/pause-field.tsx
+msgid "inputTrainer.options.attemptIntervalRangeError"
+msgstr "Минимальная пауза не может быть больше максимальной. В упражнении и ссылке на него пока остаётся пауза {min, number}–{max, number} с."
 
 #: src/features/input-trainer/components/drill-options-panel.tsx
 msgid "inputTrainer.options.countedButtons"

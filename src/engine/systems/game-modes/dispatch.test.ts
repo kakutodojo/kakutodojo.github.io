@@ -37,7 +37,7 @@ const runtime = {
 }
 
 function createState(definition: GameModeDefinition): SessionState {
-  const state: SessionState = { tick: 1, seed: 1, players: [] }
+  const state: SessionState = { tick: 1, seed: 1, randomState: [], players: [] }
   setGameModeState(state, definition, setupGameMode({ gameMode: definition, players: [], startTick: 1, inputReader }, runtime))
   return state
 }
@@ -64,7 +64,7 @@ describe('game mode dispatch', () => {
     expect(events).toEqual([])
     expect(evaluate(state, events).status).toBe('ready')
     expect(getGameModeCpuInput(state, CPU_PLAYER_ID, NEUTRAL_INPUT, runtime)).toBe(NEUTRAL_INPUT)
-    updateGameMode({ tick: 1, seed: 1, players: [] }, events, runtime)
+    updateGameMode({ tick: 1, seed: 1, randomState: [], players: [] }, events, runtime)
     expect(events).toEqual([])
   })
 

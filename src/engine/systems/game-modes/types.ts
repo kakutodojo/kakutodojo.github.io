@@ -85,7 +85,14 @@ export type GameModeSessionOptions = {
   lockControlsOnOutcome: boolean
 }
 
+type OutcomeResetFrameRange = {
+  min: number
+  max: number
+}
+
+export type OutcomeResetDelay = number | OutcomeResetFrameRange
+
 export type OutcomeResetFrames = {
-  failure?: number
-  success?: number
+  failure?: OutcomeResetDelay
+  success?: OutcomeResetDelay
 }

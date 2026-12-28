@@ -101,6 +101,7 @@ export type PlayerState<TFacing = unknown> = {
 export type SessionState<TPlayer extends PlayerState<unknown> = PlayerState> = {
   tick: number
   seed: number
+  randomState: readonly number[]
   players: TPlayer[]
   systems?: Record<string, unknown>
 }

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from 'playwright/test'
-import { BINDING_SELECTORS, CONTROLLER_LAYOUT_BY_ID, CONTROLLER_LAYOUTS, DRILL_GO_LABEL, DRILL_KEY_HOLD_MS, DRILL_KEYS_LABEL, DRILL_START_LABEL, DRILL_STATS_LABEL, DRILL_SUMMARY_LABEL, E2E_LABELS, GAME_CASES, INPUT_TRAINER_PATHS, RAW_INPUT_SELECTORS, SF6_SCHEME_CASES, enterFireball, selectControllerLayout, selectSf6Scheme, startDrill } from './support'
+import { BINDING_SELECTORS, CONTROLLER_LAYOUT_BY_ID, CONTROLLER_LAYOUTS, DRILL_GO_LABEL, DRILL_KEY_HOLD_MS, DRILL_KEYS_LABEL, DRILL_PAUSE_LABELS, DRILL_START_LABEL, DRILL_STATS_LABEL, DRILL_SUMMARY_LABEL, E2E_LABELS, GAME_CASES, INPUT_TRAINER_PATHS, RAW_INPUT_SELECTORS, SF6_SCHEME_CASES, enterFireball, selectControllerLayout, selectSf6Scheme, startDrill } from './support'
 
 const CUSTOMIZE_DRILL = 'Drill options'
 const BACK_TO_DRILL = 'Back to drill'
@@ -13,6 +13,9 @@ const HELD_BUTTON_SELECTOR = '.live-button.is-held'
 const DRILL_CUE_SELECTOR = '.drill-feedback-cue'
 const START_WITH_DOWN_CUE = 'Start with down (2).'
 const TIME_LIMIT = 'Time for each move (seconds)'
+const COPY_DRILL_LINK_LABEL = 'Copy shareable link'
+const COPIED_STATUS = 'Copied'
+const CLIPBOARD_PERMISSIONS = ['clipboard-read', 'clipboard-write']
 const TRAINER_SETTINGS_STORAGE_KEY = 'dojo-input-trainer-settings'
 const GAMEPAD_AXES = { NEUTRAL: [0, 0], DOWN: [0, 1], DOWN_RIGHT: [1, 1] } satisfies Record<string, readonly [number, number]>
 const STANDARD_GAMEPAD_BUTTON_COUNT = 16
@@ -32,6 +35,13 @@ async function waitForPoll(page: Page) {
     const { requestAnimationFrame: request } = globalThis as unknown as { requestAnimationFrame: (run: () => void) => void }
     request(() => request(() => resolve()))
   }))
+}
+
+function readClipboard(page: Page) {
+  return page.evaluate(() => {
+    const { clipboard } = navigator as unknown as { clipboard: { readText: () => Promise<string> } }
+    return clipboard.readText()
+  })
 }
 
 function getStages(page: Page) {
@@ -621,12 +631,87 @@ test('sets the times of a drill and resets them', async ({ page }) => {
   await expect(timeLimit).toHaveValue('5')
   await expect(page).not.toHaveURL(/timeout=/)
   await timeLimit.fill('0.5')
-  await page.getByLabel('Time between attempts (seconds)', { exact: true }).fill('0.8')
+  await page.getByLabel(DRILL_PAUSE_LABELS.fixed, { exact: true }).fill('0.8')
   await page.getByLabel('Reps', { exact: true }).fill('2')
   await page.getByRole('link', { name: BACK_TO_DRILL }).click()
   await expect(page.getByRole('button', { name: `${DRILL_START_LABEL} Enter` })).toBeVisible()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('region', { name: DRILL_SUMMARY_LABEL })).toContainText('0 of 2', { timeout: TWO_ATTEMPT_TIMEOUT_MS })
+})
+
+test('configures a random pause range, validates bounds, and carries it in exact drill links', async ({ page, context }) => {
+  const initialRange = { pause: '1', pauseMax: '4' }
+  const defaultFixedPause = '2'
+  const customFixedPause = '3'
+  const equalBoundsPause = '5'
+  const sharedRange = { pause: '0.5', pauseMax: '0.7' }
+  const reps = 2
+  const expectPauseSearch = (pause: string | null, pauseMax: string | null = null) => expect(page).toHaveURL(({ searchParams }) => (
+    searchParams.get('pause') === pause && searchParams.get('pauseMax') === pauseMax
+  ))
+
+  await page.goto(INPUT_TRAINER_PATHS.customize)
+  const pauseGroup = page.getByRole('group', { name: DRILL_PAUSE_LABELS.mode })
+  const fixedMode = pauseGroup.getByRole('button', { name: 'Fixed', exact: true })
+  const randomMode = pauseGroup.getByRole('button', { name: 'Random', exact: true })
+  await expect(fixedMode).toHaveAttribute('aria-pressed', 'true')
+  await randomMode.click()
+
+  const minPause = page.getByLabel(DRILL_PAUSE_LABELS.min, { exact: true })
+  const maxPause = page.getByLabel(DRILL_PAUSE_LABELS.max, { exact: true })
+  await expect(minPause).toHaveValue(initialRange.pause)
+  await expect(maxPause).toHaveValue(initialRange.pauseMax)
+  await expectPauseSearch(initialRange.pause, initialRange.pauseMax)
+
+  const fixedPause = page.getByLabel(DRILL_PAUSE_LABELS.fixed, { exact: true })
+  await fixedMode.click()
+  await expect(fixedPause).toHaveValue(defaultFixedPause)
+  await expectPauseSearch(null)
+  await fixedPause.fill(customFixedPause)
+  await randomMode.click()
+  await expectPauseSearch(customFixedPause, initialRange.pauseMax)
+  await fixedMode.click()
+  await expect(fixedPause).toHaveValue(customFixedPause)
+  await randomMode.click()
+  await minPause.fill(initialRange.pause)
+  await expectPauseSearch(initialRange.pause, initialRange.pauseMax)
+
+  await minPause.fill(equalBoundsPause)
+  await expect(page.getByRole('alert')).toHaveText(`Minimum pause must be at most the maximum pause. The drill and its link still use ${initialRange.pause}–${initialRange.pauseMax} seconds.`)
+  await expectPauseSearch(initialRange.pause, initialRange.pauseMax)
+
+  await maxPause.fill(equalBoundsPause)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expectPauseSearch(equalBoundsPause)
+  await fixedMode.click()
+  await expect(fixedPause, 'equal bounds are already a fixed pause').toHaveValue(equalBoundsPause)
+  await expectPauseSearch(equalBoundsPause)
+  await randomMode.click()
+
+  await minPause.fill(sharedRange.pause)
+  await maxPause.fill(sharedRange.pauseMax)
+  await expectPauseSearch(sharedRange.pause, sharedRange.pauseMax)
+
+  await context.grantPermissions(CLIPBOARD_PERMISSIONS)
+  await page.getByRole('button', { name: COPY_DRILL_LINK_LABEL }).click()
+  await expect(page.getByRole('status')).toHaveText(COPIED_STATUS)
+  const shareUrl = new URL(await readClipboard(page))
+  expect(Object.fromEntries(shareUrl.searchParams)).toMatchObject(sharedRange)
+
+  await page.getByRole('button', { name: `Reset ${DRILL_PAUSE_LABELS.mode}` }).click()
+  await expect(fixedMode).toHaveAttribute('aria-pressed', 'true')
+  await expect(fixedPause).toHaveValue(defaultFixedPause)
+  await expect(fixedPause).toBeFocused()
+  await expectPauseSearch(null)
+
+  shareUrl.searchParams.set('reps', String(reps))
+  await page.goto(shareUrl.href)
+  await startDrill(page)
+  await page.keyboard.press(LIGHT_PUNCH_KEY, { delay: DRILL_KEY_HOLD_MS })
+  await expect(page.getByRole('button', { name: 'Attempt 1: failed' })).toBeVisible()
+  await expect(page.getByText(DRILL_GO_LABEL, { exact: true })).toBeVisible({ timeout: TWO_ATTEMPT_TIMEOUT_MS })
+  await page.keyboard.press(LIGHT_PUNCH_KEY, { delay: DRILL_KEY_HOLD_MS })
+  await expect(page.getByRole('region', { name: DRILL_SUMMARY_LABEL })).toContainText(`0 of ${reps}`)
 })
 
 test('keeps completed attempts after stopping a drill early', async ({ page }) => {
@@ -724,7 +809,7 @@ test('keeps the caret while a number is typed', async ({ page }) => {
 test('shows the link when it cannot be copied', async ({ page }) => {
   await page.goto(INPUT_TRAINER_PATHS.customize)
   await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error('blocked')) } }))
-  await page.getByRole('button', { name: 'Copy shareable link' }).click()
+  await page.getByRole('button', { name: COPY_DRILL_LINK_LABEL }).click()
   await expect(page.getByRole('status')).toHaveText('Select the link to copy it.')
   const link = page.getByRole('textbox', { name: 'Shareable drill link' })
   await expect(link).toHaveValue(new RegExp(INPUT_TRAINER_PATHS.drill))
@@ -733,15 +818,12 @@ test('shows the link when it cannot be copied', async ({ page }) => {
 })
 
 test('copies the configured drill as a shareable link', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await context.grantPermissions(CLIPBOARD_PERMISSIONS)
   await page.goto(`${INPUT_TRAINER_PATHS.customize}?reps=7&side=p2`)
-  await page.getByRole('button', { name: 'Copy shareable link' }).click()
-  await expect(page.getByRole('status')).toHaveText('Copied')
+  await page.getByRole('button', { name: COPY_DRILL_LINK_LABEL }).click()
+  await expect(page.getByRole('status')).toHaveText(COPIED_STATUS)
   await expect(page.getByRole('status')).toBeEmpty()
-  const shareUrl = new URL(await page.evaluate(() => {
-    const { clipboard } = navigator as unknown as { clipboard: { readText: () => Promise<string> } }
-    return clipboard.readText()
-  }))
+  const shareUrl = new URL(await readClipboard(page))
   expect(shareUrl.pathname).toBe(INPUT_TRAINER_PATHS.drill)
   expect(Object.fromEntries(shareUrl.searchParams)).toMatchObject({
     reps: '7', side: 'p2', scheme: 'classic', delay: '2', timeout: '5',

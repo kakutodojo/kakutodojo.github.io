@@ -6,7 +6,7 @@ import { MIN_REPS } from '@/engine/implementations/game-modes/input-exercise-goa
 import { InputError } from '@/features/training/components/input-error'
 import { getInputChoices } from '@/lib/chosen-inputs'
 import { getReadableMotions } from '../character-moves'
-import { MAX_DELAY_FRAMES, MAX_REPS, MIN_DELAY_FRAMES, PAUSE_SECONDS, SECONDS_STEP, TIMEOUT_SECONDS, type DrillSearch } from '../drill-options'
+import { MAX_DELAY_FRAMES, MAX_REPS, MIN_DELAY_FRAMES, SECONDS_STEP, TIMEOUT_SECONDS, type DrillSearch } from '../drill-options'
 import { DRILL_VIEW, DRILL_VIEWS, type DrillView } from '../drill-views'
 import { getButtonChoices, getChosenButtons, getChosenInputs, type TrainerExercise } from '../exercises'
 import { useDefaultDrillOptions, useDrill } from '../use-drill'
@@ -15,6 +15,7 @@ import { CharacterSelect } from './character-select'
 import { DrillShareButton } from './drill-share-button'
 import { useInputTrainer } from './input-trainer-context'
 import { NumberField, OptionGroup } from './option-fields'
+import { PauseField } from './pause-field'
 import { SideSelector } from './side-selector'
 
 const VIEW_LABELS = {
@@ -35,7 +36,7 @@ export function DrillOptionsPanel({ exercise }: { exercise: TrainerExercise }) {
   const firstTryHelpId = useId()
   const { side, reps, inputDelayFrames, timeoutSeconds, pauseSeconds, firstTryOnly, views } = options
 
-  const getNumberProps = (key: keyof Pick<DrillSearch, 'reps' | 'delay' | 'timeout' | 'pause'>, value: number, defaultValue: number) => ({
+  const getNumberProps = (key: keyof Pick<DrillSearch, 'reps' | 'delay' | 'timeout'>, value: number, defaultValue: number) => ({
     value,
     isDefault: value === defaultValue,
     onChange: (next: number) => updateSearch({ [key]: next }),
@@ -82,8 +83,8 @@ export function DrillOptionsPanel({ exercise }: { exercise: TrainerExercise }) {
       <NumberField label={i18n.t('inputTrainer.options.reps')} {...getNumberProps('reps', reps, defaults.reps)} minimum={MIN_REPS} maximum={MAX_REPS} />
       <NumberField label={i18n.t('inputTrainer.options.inputDelay')} {...getNumberProps('delay', inputDelayFrames, defaults.inputDelayFrames)} minimum={MIN_DELAY_FRAMES} maximum={MAX_DELAY_FRAMES} />
       <NumberField label={i18n.t('inputTrainer.options.moveTime')} {...getNumberProps('timeout', timeoutSeconds, defaults.timeoutSeconds)} minimum={TIMEOUT_SECONDS.MIN} maximum={TIMEOUT_SECONDS.MAX} step={SECONDS_STEP} />
-      <NumberField label={i18n.t('inputTrainer.options.attemptInterval')} {...getNumberProps('pause', pauseSeconds, defaults.pauseSeconds)} minimum={PAUSE_SECONDS.MIN} maximum={PAUSE_SECONDS.MAX} step={SECONDS_STEP} />
     </div>
+    <PauseField value={pauseSeconds} defaultValue={defaults.pauseSeconds} onChange={updateSearch} />
     <label className="checkbox-setting">
       <input type="checkbox" checked={firstTryOnly} onChange={(event) => updateSearch({ firstTry: event.target.checked || undefined })} aria-describedby={firstTryHelpId} />
       <Trans id="inputTrainer.options.firstTryOnly" />

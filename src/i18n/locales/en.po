@@ -931,9 +931,33 @@ msgstr "Any"
 msgid "inputTrainer.options.anyInput"
 msgstr "Any"
 
-#: src/features/input-trainer/components/drill-options-panel.tsx
+#: src/features/input-trainer/components/pause-field.tsx
 msgid "inputTrainer.options.attemptInterval"
 msgstr "Time between attempts (seconds)"
+
+#: src/features/input-trainer/components/pause-field.tsx
+msgid "inputTrainer.options.attemptIntervalFixed"
+msgstr "Fixed"
+
+#: src/features/input-trainer/components/pause-field.tsx
+msgid "inputTrainer.options.attemptIntervalMax"
+msgstr "Maximum pause (seconds)"
+
+#: src/features/input-trainer/components/pause-field.tsx
+msgid "inputTrainer.options.attemptIntervalMin"
+msgstr "Minimum pause (seconds)"
+
+#: src/features/input-trainer/components/pause-field.tsx
+msgid "inputTrainer.options.attemptIntervalMode"
+msgstr "Time between attempts"
+
+#: src/features/input-trainer/components/pause-field.tsx
+msgid "inputTrainer.options.attemptIntervalRandom"
+msgstr "Random"
+
+#: src/features/input-trainer/components/pause-field.tsx
+msgid "inputTrainer.options.attemptIntervalRangeError"
+msgstr "Minimum pause must be at most the maximum pause. The drill and its link still use {min, number}–{max, number} seconds."
 
 #: src/features/input-trainer/components/drill-options-panel.tsx
 msgid "inputTrainer.options.countedButtons"

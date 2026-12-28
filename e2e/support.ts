@@ -87,6 +87,12 @@ export const DRILL_KEYS_LABEL = 'Keys and buttons'
 export const DRILL_START_LABEL = 'Start drill'
 export const DRILL_STATS_LABEL = 'Timing and press statistics'
 export const DRILL_SUMMARY_LABEL = 'Drill summary'
+export const DRILL_PAUSE_LABELS = {
+  mode: 'Time between attempts',
+  fixed: 'Time between attempts (seconds)',
+  min: 'Minimum pause (seconds)',
+  max: 'Maximum pause (seconds)',
+} as const
 
 export const RAW_INPUT_SELECTORS = {
   bar: '.raw-inputs-bar',

@@ -36,9 +36,9 @@ type NumberFieldProps = {
   onChange: (value: number) => void
 }
 
-export function NumberField({ label, value, minimum, maximum, step = WHOLE_NUMBER_STEP, onChange, onReset, isDefault }: NumberFieldProps & (
-  | { onReset: () => void; isDefault: boolean }
-  | { onReset?: undefined; isDefault?: undefined }
+export function NumberField({ label, value, minimum, maximum, step = WHOLE_NUMBER_STEP, onChange, onReset, isDefault, resetLabel = label }: NumberFieldProps & (
+  | { onReset: () => void; isDefault: boolean; resetLabel?: string }
+  | { onReset?: undefined; isDefault?: undefined; resetLabel?: undefined }
 )) {
   const { i18n } = useLingui()
   const id = useId()
@@ -74,10 +74,10 @@ export function NumberField({ label, value, minimum, maximum, step = WHOLE_NUMBE
         onBlur={() => setDraft(undefined)}
         onWheel={preventNumberInputScroll}
       />
-      {onReset && !isDefault && <button type="button" className="side-option number-reset" aria-label={i18n.t('inputTrainer.options.resetOption', { option: label })} title={i18n.t('inputTrainer.options.resetOption', { option: label })} onClick={() => {
+      {onReset && !isDefault && <button type="button" className="side-option number-reset" aria-label={i18n.t('inputTrainer.options.resetOption', { option: resetLabel })} title={i18n.t('inputTrainer.options.resetOption', { option: resetLabel })} onClick={() => {
         setDraft(undefined)
         onReset()
-        // Restore focus before the reset button disappears.
+        // Focus the input before the button unmounts.
         input.current?.focus()
       }}>↺</button>}
     </div>

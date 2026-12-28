@@ -5,6 +5,7 @@ import { INPUT_EXERCISE_PHASE } from '@/engine/implementations/game-modes/input-
 import { BUTTON_EDGE, INPUT_EDGE_KIND, INPUT_EDGE_SOURCE } from '@/engine'
 import { createInputRecorder } from '@/features/controller/input-recorder'
 import { FRAME_MILLISECONDS } from '@/features/controller/frame-clock'
+import { DEFAULT_FRAMES_PER_SECOND } from '@/features/training/constants'
 import type { InputExercise } from '@/features/training/types'
 import { createCommandNotation } from '@/lib/notation-format'
 import { isNotationProfileId, NOTATION_PROFILES, type NotationProfileId } from '@/lib/notation-profiles'
@@ -30,15 +31,18 @@ const RECORDED_KEY = 'KeyT'
 const RECORDED_BUTTON = 'LP'
 const PRESS_OFFSET_MS = 5
 const RELEASE_OFFSET_MS = 4
+const NEUTRAL_FRAME = '5'
+const PRESS_LP_FRAME = '5+LP'
+const RELEASE_LP_FRAME = '5-LP'
 
 function createExercise(input: string): InputExercise {
   return { id: 'test', name: 'Test', input }
 }
 
-function startDrill(input: string, search: DrillSearch = {}, exercise: Partial<InputExercise> = {}, game: Partial<DrillGame> = {}) {
+function startDrill(input: string, search: DrillSearch = {}, exercise: Partial<InputExercise> = {}, game: Partial<DrillGame> = {}, seed?: number) {
   const options = resolveDrillOptions({ reps: 1, ...search }, resolveTrainerSettings(undefined, {}), {})
   const drill = createDrill({ exercise: { ...createExercise(input), ...exercise }, scheme: SCHEME, game: { inputReader: TEST_INPUT_READER, ...game }, options })
-  const session = drill.createSession()
+  const session = drill.createSession(seed)
   const toInput = createFrameInputSource()
   const context = { i18n: DEFAULT_I18N, drill, notation: NOTATION }
   return {
@@ -132,6 +136,118 @@ describe('createDrill', () => {
     expect(feedback.phase).toBe(INPUT_EXERCISE_PHASE.FEEDBACK)
     expect(run('5')).toBe(feedback)
     expect(session.getSnapshot()).toBe(feedback)
+  })
+
+  it('draws random pauses inclusively across the range with a fixed countdown and no extra wait on the first or last rep', () => {
+    const measurePauses = (search: DrillSearch, seed?: number) => {
+      const { session, run } = startDrill('LP', { delay: 0, ...search }, {}, {}, seed)
+      const expectedCountdown = session.getSnapshot().timeLeft?.frames
+      const measureCountdown = () => {
+        let frames = 0
+        for (let current = session.getSnapshot(); current.phase !== INPUT_EXERCISE_PHASE.LISTENING; current = run(NEUTRAL_FRAME)) {
+          expect(current.phase).toBe(INPUT_EXERCISE_PHASE.COUNTDOWN)
+          expect(current.timeLeft?.frames).toBe(expectedCountdown)
+          frames += 1
+        }
+        return frames
+      }
+
+      run(NEUTRAL_FRAME)
+      const openingCountdown = measureCountdown()
+      const pauses: { feedback: number; countdown: number }[] = []
+      while (!session.isFinished()) {
+        const attemptCount = session.getSnapshot().attempts.length
+        run(`${PRESS_LP_FRAME} ${RELEASE_LP_FRAME}`)
+        while (session.getSnapshot().attempts.length === attemptCount) run(NEUTRAL_FRAME)
+        if (session.isFinished()) break
+        expect(session.getSnapshot().phase).toBe(INPUT_EXERCISE_PHASE.FEEDBACK)
+        let feedback = 0
+        for (let current = session.getSnapshot(); current.phase === INPUT_EXERCISE_PHASE.FEEDBACK; current = run(NEUTRAL_FRAME)) {
+          expect(current.timeLeft).toBeUndefined()
+          feedback += 1
+        }
+        pauses.push({ feedback, countdown: measureCountdown() })
+      }
+      expect(session.getSnapshot().phase).toBe(INPUT_EXERCISE_PHASE.COMPLETE)
+      return { openingCountdown, pauses }
+    }
+
+    const seedCount = 30
+    const shortRange = { reps: 4, pause: 0.5, pauseMax: 0.6 }
+    const shortCountdownFrames = 15
+    const feedbackFrames = new Set<number>()
+    for (let seed = 1; seed <= seedCount; seed += 1) {
+      const { openingCountdown, pauses } = measurePauses(shortRange, seed)
+      expect(openingCountdown).toBe(shortCountdownFrames)
+      expect(pauses.map(({ countdown }) => countdown)).toEqual(Array(shortRange.reps - 1).fill(shortCountdownFrames))
+      for (const { feedback } of pauses) feedbackFrames.add(feedback)
+    }
+    expect(Math.min(...feedbackFrames), 'minimum endpoint is reachable').toBe(15)
+    expect(Math.max(...feedbackFrames), 'maximum endpoint is reachable').toBe(21)
+
+    const fixedPause = { reps: 3, pause: 1 }
+    const fixedPauseSeed = 9
+    const fixedCountdownFrames = 30
+    const fixedAttemptPause = { feedback: 30, countdown: fixedCountdownFrames }
+    for (const fixed of [fixedPause, { ...fixedPause, pauseMax: fixedPause.pause }]) {
+      expect(measurePauses(fixed, fixedPauseSeed)).toEqual({
+        openingCountdown: fixedCountdownFrames,
+        pauses: Array(fixedPause.reps - 1).fill(fixedAttemptPause),
+      })
+    }
+
+    const wideRange = { reps: 6, pause: 1, pauseMax: 4 }
+    const repeatSeed = 42
+    const freshRunCount = 4
+    expect(measurePauses(wideRange, repeatSeed)).toEqual(measurePauses(wideRange, repeatSeed))
+    const freshRuns = Array.from({ length: freshRunCount }, () => JSON.stringify(measurePauses(wideRange)))
+    expect(new Set(freshRuns).size).toBeGreaterThan(1)
+  })
+
+  it('keeps “Go!” timing and input boundaries accurate across random pauses with input delay', () => {
+    const delay = 3
+    const randomPause = { pause: 1, pauseMax: 2 }
+    const seed = 7
+    const settleFrames = 4
+    const onGoOffset = 0
+    const beforeGoOffset = -1
+
+    const runWithRep2PressOffset = (offsetFromGo: number, search: DrillSearch) => {
+      const { session, run } = startDrill('LP', { reps: 2, ...search }, {}, {}, seed)
+      let tick = 0
+      const step = (frame = NEUTRAL_FRAME) => {
+        tick += 1
+        run(frame)
+      }
+      while (session.getSnapshot().phase !== INPUT_EXERCISE_PHASE.LISTENING) step()
+      step(PRESS_LP_FRAME)
+      step(RELEASE_LP_FRAME)
+      while (session.getSnapshot().attempts.length < 1) step()
+      const settledTick = tick
+
+      step(PRESS_LP_FRAME)
+      step(RELEASE_LP_FRAME)
+      const isPressDue = () => {
+        const { phase, timeLeft } = session.getSnapshot()
+        return phase === INPUT_EXERCISE_PHASE.COUNTDOWN && timeLeft?.remainingFrames === 1 - offsetFromGo
+      }
+      while (!isPressDue()) step()
+      step(PRESS_LP_FRAME)
+      const goTick = tick - offsetFromGo
+      step(RELEASE_LP_FRAME)
+      for (let extra = 0; extra < delay + settleFrames; extra += 1) step()
+      return { pauseFrames: goTick - settledTick, goTick, attempts: session.getSnapshot().attempts }
+    }
+
+    const fixedPause = randomPause.pause
+    expect(runWithRep2PressOffset(onGoOffset, { pause: fixedPause, delay }).pauseFrames).toBe(fixedPause * DEFAULT_FRAMES_PER_SECOND)
+    const onGo = runWithRep2PressOffset(onGoOffset, { ...randomPause, delay })
+    expect(onGo.pauseFrames).toBe(runWithRep2PressOffset(onGoOffset, { ...randomPause, delay: 0 }).pauseFrames)
+    expect(onGo.attempts).toHaveLength(2)
+    expect(onGo.attempts[1]?.result).toMatchObject({ success: true, tick: onGo.goTick + delay })
+
+    const beforeGo = runWithRep2PressOffset(beforeGoOffset, { ...randomPause, delay })
+    expect(beforeGo.attempts, 'an input on the last frame before “Go!” must not complete rep 2').toHaveLength(1)
   })
 
   it('records a release after stop within the limit and stops waiting at the limit if still held', () => {

@@ -1,9 +1,11 @@
 import { createMemoryHistory, createRootRoute, createRoute, createRouter } from '@tanstack/react-router'
 import { describe, expect, it } from 'vitest'
-import { getDrillLinkSearch, parseDrillSearch, resolveDrillOptions, type DrillSearch, type DrillSettings } from './drill-options'
+import { getDrillLinkSearch, getInitialRandomPause, parseDrillSearch, resolveDrillOptions, type DrillSearch, type DrillSettings } from './drill-options'
 import { resolveTrainerSettings } from './trainer-settings'
 
 const GAME = { inputDelayFrames: 2 }
+const RANGE_SEARCH = { pause: 1, pauseMax: 4 }
+const RANGE_SECONDS = { min: RANGE_SEARCH.pause, max: RANGE_SEARCH.pauseMax }
 
 function resolveOptions(search: DrillSearch, settings: DrillSettings, exercise: Parameters<typeof resolveDrillOptions>[2] = {}) {
   return resolveDrillOptions(search, resolveTrainerSettings(settings, GAME), exercise)
@@ -13,6 +15,19 @@ describe('parseDrillSearch', () => {
   it('reads the options of a link', () => {
     const search = { reps: 10, side: 'p2', delay: 0, scheme: 'modern', timeout: 1.5, pause: 3, firstTry: true, inputs: ['623'], views: ['history'] }
     expect(parseDrillSearch(search)).toEqual(search)
+    expect(parseDrillSearch(RANGE_SEARCH)).toEqual(RANGE_SEARCH)
+  })
+
+  it('treats equal pause bounds as a fixed interval and drops invalid ranges', () => {
+    expect(parseDrillSearch({ pause: 2, pauseMax: 2 })).toEqual({ pause: 2 })
+    const fractionalTimes = { pause: 1.01, pauseMax: 1.04, timeout: 1.26 }
+    expect(parseDrillSearch(fractionalTimes)).toEqual(fractionalTimes)
+    expect(parseDrillSearch({ pause: 4, pauseMax: 1 })).toEqual({})
+    expect(parseDrillSearch({ pause: 1.04, pauseMax: 1.01 })).toEqual({})
+    expect(parseDrillSearch({ pause: 0.4, pauseMax: 2 })).toEqual({})
+    expect(parseDrillSearch({ pause: 1, pauseMax: 31 })).toEqual({})
+    expect(parseDrillSearch({ pauseMax: 4 })).toEqual({})
+    expect(parseDrillSearch({ pause: 1, pauseMax: '4' })).toEqual({})
   })
 
   it('leaves out values it cannot use', () => {
@@ -36,16 +51,20 @@ describe('parseDrillSearch', () => {
     expect(readLink('side=9&reps=1e3&buttons=%7B%7D&firstTry=1')).toEqual({})
     expect(readLink('inputs=236&reps=3')).toEqual({ inputs: ['236'], reps: 3 })
     expect(readLink('inputs=236&inputs=323')).toEqual({ inputs: ['236', '323'] })
+    expect(readLink('pause=1&pauseMax=4')).toEqual(RANGE_SEARCH)
+    expect(readLink('pause=2&pauseMax=2')).toEqual({ pause: 2 })
+    expect(readLink('pause=4&pauseMax=1')).toEqual({})
   })
 })
 
 describe('resolveDrillOptions', () => {
   it('prefers the link, then the settings, then the exercise and game', () => {
-    expect(resolveOptions({}, {})).toEqual({ side: 'p1', reps: 10, inputDelayFrames: 2, timeoutSeconds: 5, pauseSeconds: 2, firstTryOnly: false, views: ['controller', 'history', 'inspector'] })
+    expect(resolveOptions({}, {})).toEqual({ side: 'p1', reps: 10, inputDelayFrames: 2, timeoutSeconds: 5, pauseSeconds: { min: 2, max: 2 }, firstTryOnly: false, views: ['controller', 'history', 'inspector'] })
     expect(resolveOptions({}, { side: 'p2', inputDelayFrames: 0 }, { reps: 5 }))
       .toMatchObject({ side: 'p2', reps: 5, inputDelayFrames: 0 })
-    expect(resolveOptions({ side: 'p1', reps: 3, delay: 4, timeout: 9 }, { side: 'p2', inputDelayFrames: 0 }, { reps: 5 }))
-      .toMatchObject({ side: 'p1', reps: 3, inputDelayFrames: 4, timeoutSeconds: 9 })
+    expect(resolveOptions({ side: 'p1', reps: 3, delay: 4, timeout: 9, ...RANGE_SEARCH }, { side: 'p2', inputDelayFrames: 0 }, { reps: 5 }))
+      .toMatchObject({ side: 'p1', reps: 3, inputDelayFrames: 4, timeoutSeconds: 9, pauseSeconds: RANGE_SECONDS })
+    expect(resolveOptions({ pause: 3, pauseMax: 3 }, {})).toMatchObject({ pauseSeconds: { min: 3, max: 3 } })
   })
 
   it('shows the views of the link, then those of the exercise', () => {
@@ -54,9 +73,22 @@ describe('resolveDrillOptions', () => {
   })
 
   it('writes links that reproduce the drill with any settings', () => {
-    const options = resolveOptions({ timeout: 3 }, { side: 'p2', inputDelayFrames: 0 }, { reps: 5, views: ['history'] })
-    const search = getDrillLinkSearch(options, 'classic')
-    expect(search).toEqual({ scheme: 'classic', side: 'p2', reps: 5, delay: 0, timeout: 3, pause: 2, firstTry: false, views: ['history'] })
-    expect(resolveOptions(parseDrillSearch(search), {})).toEqual(options)
+    const scheme = 'classic'
+    const fixedOptions = resolveOptions({ timeout: 3 }, { side: 'p2', inputDelayFrames: 0 }, { reps: 5, views: ['history'] })
+    const fixedSearch = getDrillLinkSearch(fixedOptions, scheme)
+    expect(fixedSearch).toEqual({ scheme, side: 'p2', reps: 5, delay: 0, timeout: 3, pause: 2, firstTry: false, views: ['history'] })
+    expect(resolveOptions(parseDrillSearch(fixedSearch), {})).toEqual(fixedOptions)
+
+    const rangeOptions = resolveOptions(RANGE_SEARCH, { side: 'p1', inputDelayFrames: 2 }, { reps: 5, views: ['inspector'] })
+    const rangeSearch = getDrillLinkSearch(rangeOptions, scheme)
+    expect(rangeSearch).toEqual({ scheme, side: 'p1', reps: 5, delay: 2, timeout: 5, ...RANGE_SEARCH, firstTry: false, views: ['inspector'] })
+    expect(resolveOptions(parseDrillSearch(rangeSearch), {})).toEqual(rangeOptions)
+  })
+
+  it('picks a valid starting range when switching from a fixed pause to random', () => {
+    expect(getInitialRandomPause(2)).toEqual(RANGE_SECONDS)
+    expect(getInitialRandomPause(5)).toEqual({ min: 5, max: 6 })
+    expect(getInitialRandomPause(29.5)).toEqual({ min: 29.5, max: 30 })
+    expect(getInitialRandomPause(30)).toEqual({ min: 29, max: 30 })
   })
 })

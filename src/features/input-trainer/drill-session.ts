@@ -23,7 +23,7 @@ import { createRawInputLog, type RecordedAttempt } from './raw-inputs'
 import { getAttemptTiming, type AttemptTiming } from './input-timing'
 
 const PLAYER_ID = 'p1'
-const SESSION_SEED = 1
+const VALIDATION_SEED = 1
 const LARGEST_COUNTDOWN_SHARE = 0.5
 const DISPLAYED_RUNS = 12
 
@@ -60,7 +60,7 @@ export type Drill = {
   chosenButtons: readonly string[]
   buttons: readonly string[]
   buttonWindowFrames: number
-  createSession: () => LiveSession<DrillSnapshot>
+  createSession: (seed?: number) => LiveSession<DrillSnapshot>
 }
 
 type DrillSessionOptions = Omit<DrillOptions, 'views'>
@@ -124,7 +124,11 @@ function toFrames(seconds: number): number {
 }
 
 function getCountdownFrames({ pauseSeconds }: DrillSessionOptions): number {
-  return Math.min(DEFAULT_COUNTDOWN_FRAMES, Math.floor(toFrames(pauseSeconds) * LARGEST_COUNTDOWN_SHARE))
+  return Math.min(DEFAULT_COUNTDOWN_FRAMES, Math.floor(toFrames(pauseSeconds.min) * LARGEST_COUNTDOWN_SHARE))
+}
+
+function createSessionSeed(): number {
+  return crypto.getRandomValues(new Uint32Array(1))[0]!
 }
 
 type Choice = ReturnType<typeof getChosenInputs>
@@ -170,7 +174,10 @@ function defineDrill(definition: DrillDefinition): SessionDefinition<SignFacing>
   const { buttonAliases } = scheme
   const { goal, description } = createGoal(exercise, scheme, { motions, priority: inputMoves.find((candidate) => candidate.input === input)?.priority }, getChoices(definition))
   const countdownFrames = getCountdownFrames(options)
-  const feedbackFrames = toFrames(options.pauseSeconds) - countdownFrames
+  const feedbackFrames = {
+    min: toFrames(options.pauseSeconds.min) - countdownFrames,
+    max: toFrames(options.pauseSeconds.max) - countdownFrames,
+  }
   const gameMode: InputExerciseGameModeDefinition = {
     id,
     kind: INPUT_EXERCISE_GAME_MODE_KIND,
@@ -218,9 +225,9 @@ function getExerciseProgress(state: ReturnType<typeof createSession>['state']) {
   return { progress, exercise }
 }
 
-function startSession(definition: SessionDefinition<SignFacing> & { goal: CommandDescription }, options: DrillSessionOptions, hasCancelledMove: boolean): LiveSession<DrillSnapshot> {
+function startSession(definition: SessionDefinition<SignFacing> & { goal: CommandDescription }, options: DrillSessionOptions, hasCancelledMove: boolean, seed: number): LiveSession<DrillSnapshot> {
   const countdownFrames = getCountdownFrames(options)
-  const { state, runtime } = createSession(inputGame, definition, SESSION_SEED)
+  const { state, runtime } = createSession(inputGame, definition, seed)
   const rawInputLog = createRawInputLog(options.inputDelayFrames)
   let recordingTick = 0
   let attempts: readonly DrillAttempt[] = []
@@ -338,7 +345,7 @@ function startSession(definition: SessionDefinition<SignFacing> & { goal: Comman
 
 function resolveCommands(session: SessionDefinition<SignFacing>) {
   try {
-    return createSession(inputGame, session, SESSION_SEED).runtime.inputReader.commands
+    return createSession(inputGame, session, VALIDATION_SEED).runtime.inputReader.commands
   } catch (error) {
     if (!(error instanceof InputExerciseTimeoutError)) throw error
     const seconds = getShortestTimeoutSeconds(error.requiredFrames)
@@ -361,6 +368,6 @@ export function createDrill(definition: DrillDefinition): Drill {
     chosenButtons: choices.buttons.chosen,
     buttons: definition.scheme.actions,
     buttonWindowFrames: definition.game.inputReader.simultaneousButtonWindow,
-    createSession: () => startSession(session, definition.options, definition.exercise.cancelledMove !== undefined),
+    createSession: (seed = createSessionSeed()) => startSession(session, definition.options, definition.exercise.cancelledMove !== undefined, seed),
   }
 }

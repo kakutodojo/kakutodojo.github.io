@@ -18,8 +18,14 @@ export const MIN_DELAY_FRAMES = 0
 export const MAX_DELAY_FRAMES = 60
 export const TIMEOUT_SECONDS = { MIN: 0.5, MAX: 60, DEFAULT: DEFAULT_TIMEOUT_FRAMES / DEFAULT_FRAMES_PER_SECOND } as const
 export const PAUSE_SECONDS = { MIN: 0.5, MAX: 30, DEFAULT: 2 } as const
+const RANDOM_PAUSE_SECONDS = { DEFAULT_MIN: 1, DEFAULT_MAX: 4, DEFAULT_SPAN: 1 } as const
 export const SECONDS_STEP = 0.1
 const STEPS_PER_SECOND = 1 / SECONDS_STEP
+
+export type PauseSecondsRange = {
+  min: number
+  max: number
+}
 
 export type DrillSearch = {
   scheme?: string
@@ -30,11 +36,14 @@ export type DrillSearch = {
   delay?: number
   timeout?: number
   pause?: number
+  pauseMax?: number
   firstTry?: boolean
   inputs?: readonly string[]
   buttons?: readonly string[]
   views?: readonly DrillView[]
 }
+
+type PauseSearch = Pick<DrillSearch, 'pause' | 'pauseMax'>
 
 export type DrillSettings = {
   side?: DrillSide
@@ -46,11 +55,29 @@ export type DrillOptions = {
   reps: number
   inputDelayFrames: number
   timeoutSeconds: number
-  pauseSeconds: number
+  pauseSeconds: PauseSecondsRange
   firstTryOnly: boolean
   inputs?: readonly string[]
   buttons?: readonly string[]
   views: readonly DrillView[]
+}
+
+export function isFixedPause({ min, max }: PauseSecondsRange): boolean {
+  return min === max
+}
+
+function roundSeconds(value: number): number {
+  return Math.round(value * STEPS_PER_SECOND) / STEPS_PER_SECOND
+}
+
+export function getInitialRandomPause(fixedSeconds: number): PauseSecondsRange {
+  if (fixedSeconds === PAUSE_SECONDS.DEFAULT) return { min: RANDOM_PAUSE_SECONDS.DEFAULT_MIN, max: RANDOM_PAUSE_SECONDS.DEFAULT_MAX }
+  if (fixedSeconds === PAUSE_SECONDS.MAX) return { min: PAUSE_SECONDS.MAX - RANDOM_PAUSE_SECONDS.DEFAULT_SPAN, max: PAUSE_SECONDS.MAX }
+  return { min: fixedSeconds, max: Math.min(PAUSE_SECONDS.MAX, roundSeconds(fixedSeconds + RANDOM_PAUSE_SECONDS.DEFAULT_SPAN)) }
+}
+
+export function toPauseSearch(range: PauseSecondsRange): PauseSearch {
+  return { pause: range.min, pauseMax: isFixedPause(range) ? undefined : range.max }
 }
 
 export function getShortestTimeoutSeconds(frames: number): number {
@@ -62,7 +89,19 @@ function readInteger(value: unknown, minimum: number, maximum: number): number |
 }
 
 function readSeconds(value: unknown, { MIN, MAX }: { MIN: number; MAX: number }): number | undefined {
-  return typeof value === 'number' && value >= MIN && value <= MAX ? Math.round(value * STEPS_PER_SECOND) / STEPS_PER_SECOND : undefined
+  return typeof value === 'number' && value >= MIN && value <= MAX ? value : undefined
+}
+
+function parsePauseRange(rawPause: unknown, rawPauseMax: unknown): PauseSearch {
+  const min = readSeconds(rawPause, PAUSE_SECONDS)
+  if (rawPauseMax === undefined) return { pause: min, pauseMax: undefined }
+  const max = readSeconds(rawPauseMax, PAUSE_SECONDS)
+  if (min === undefined || max === undefined || min > max) return { pause: undefined, pauseMax: undefined }
+  return toPauseSearch({ min, max })
+}
+
+function resolvePauseSeconds({ pause = PAUSE_SECONDS.DEFAULT, pauseMax = pause }: PauseSearch): PauseSecondsRange {
+  return { min: pause, max: pauseMax }
 }
 
 function readName(value: unknown): string | undefined {
@@ -90,7 +129,7 @@ function dropUndefined<T extends object>(value: T): T {
 
 // The router keeps raw values for omitted keys.
 export function parseDrillSearch(search: Record<string, unknown>): DrillSearch {
-  const { scheme, returnDrill, returnToOptions, reps, side, delay, timeout, pause, firstTry, inputs, buttons, views } = search
+  const { scheme, returnDrill, returnToOptions, reps, side, delay, timeout, pause, pauseMax, firstTry, inputs, buttons, views } = search
   return {
     scheme: readName(scheme),
     returnDrill: readName(returnDrill),
@@ -99,7 +138,7 @@ export function parseDrillSearch(search: Record<string, unknown>): DrillSearch {
     side: isDrillSide(side) ? side : undefined,
     delay: readInteger(delay, MIN_DELAY_FRAMES, MAX_DELAY_FRAMES),
     timeout: readSeconds(timeout, TIMEOUT_SECONDS),
-    pause: readSeconds(pause, PAUSE_SECONDS),
+    ...parsePauseRange(pause, pauseMax),
     firstTry: readBoolean(firstTry),
     inputs: readNames(inputs),
     buttons: readNames(buttons),
@@ -117,7 +156,7 @@ export function resolveDrillOptions(
     reps: search.reps ?? exercise.reps ?? DEFAULT_REPS,
     inputDelayFrames: search.delay ?? settings.inputDelayFrames,
     timeoutSeconds: search.timeout ?? TIMEOUT_SECONDS.DEFAULT,
-    pauseSeconds: search.pause ?? PAUSE_SECONDS.DEFAULT,
+    pauseSeconds: resolvePauseSeconds(search),
     firstTryOnly: search.firstTry ?? false,
     inputs: search.inputs,
     buttons: search.buttons,
@@ -126,5 +165,5 @@ export function resolveDrillOptions(
 }
 
 export function getDrillLinkSearch({ side, reps, inputDelayFrames, timeoutSeconds, pauseSeconds, firstTryOnly, inputs, buttons, views }: DrillOptions, schemeId: string): DrillSearch {
-  return dropUndefined({ scheme: schemeId, side, reps, delay: inputDelayFrames, timeout: timeoutSeconds, pause: pauseSeconds, firstTry: firstTryOnly, inputs, buttons, views })
+  return dropUndefined({ scheme: schemeId, side, reps, delay: inputDelayFrames, timeout: timeoutSeconds, ...toPauseSearch(pauseSeconds), firstTry: firstTryOnly, inputs, buttons, views })
 }

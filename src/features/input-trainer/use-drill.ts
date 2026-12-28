@@ -13,11 +13,11 @@ export function useDrill(exercise: TrainerExercise) {
   // Locale changes must preserve drill progress.
   const untranslatedExercise = exercises.find(({ id }) => id === exercise.id) ?? exercise
   const { side: savedSide, inputDelayFrames } = settings
-  const { reps, side, delay, timeout, pause, firstTry, inputs, buttons } = search
+  const { reps, side, delay, timeout, pause, pauseMax, firstTry, inputs, buttons } = search
   // Changing views must not restart the drill.
   const drillOptions = useMemo(
-    () => resolveDrillOptions({ reps, side, delay, timeout, pause, firstTry, inputs, buttons }, { side: savedSide, inputDelayFrames }, untranslatedExercise),
-    [buttons, delay, firstTry, inputDelayFrames, inputs, pause, reps, savedSide, side, timeout, untranslatedExercise],
+    () => resolveDrillOptions({ reps, side, delay, timeout, pause, pauseMax, firstTry, inputs, buttons }, { side: savedSide, inputDelayFrames }, untranslatedExercise),
+    [buttons, delay, firstTry, inputDelayFrames, inputs, pause, pauseMax, reps, savedSide, side, timeout, untranslatedExercise],
   )
   const creation = useMemo((): DrillCreation => {
     try {

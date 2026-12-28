@@ -113,6 +113,7 @@ interface MessageValues {
   'inputTrainer.feedback.wrongInput': { used: string | number; counted: string | number }
   'inputTrainer.inspector.attemptFailed': { number: string | number }
   'inputTrainer.inspector.attemptSucceeded': { number: string | number }
+  'inputTrainer.options.attemptIntervalRangeError': { min: string | number; max: string | number }
   'inputTrainer.options.moveTimeTooShort': { seconds: number }
   'inputTrainer.options.resetOption': { option: string | number }
   'inputTrainer.settings.gameTitle': { game: string | number }
@@ -320,6 +321,11 @@ declare module '@lingui/core' {
       | 'inputTrainer.options.anyCharacter'
       | 'inputTrainer.options.anyInput'
       | 'inputTrainer.options.attemptInterval'
+      | 'inputTrainer.options.attemptIntervalFixed'
+      | 'inputTrainer.options.attemptIntervalMax'
+      | 'inputTrainer.options.attemptIntervalMin'
+      | 'inputTrainer.options.attemptIntervalMode'
+      | 'inputTrainer.options.attemptIntervalRandom'
       | 'inputTrainer.options.countedButtons'
       | 'inputTrainer.options.countedInputs'
       | 'inputTrainer.options.customizeDrill'

@@ -115,8 +115,8 @@ function getMissedInputs(miss: StageMissCandidate): MatchedInput[] {
   return sortMatched([...(miss.prefix?.matched ?? []), ...getStageInputs(miss)])
 }
 
-function toMissedCheck({ check, stage, tick, actual, allowed, direction, nextDirection }: StageMissCandidate): MissedCheck {
-  return { check, stage, tick, actual, allowed, direction, nextDirection }
+function toMissedCheck({ check, stage, tick, actual, allowed, direction, nextDirection, buttons, heldInput }: StageMissCandidate): MissedCheck {
+  return { check, stage, tick, actual, allowed, direction, nextDirection, buttons, heldInput }
 }
 
 function toStageTimings(candidate: CandidateMatch | undefined, extensions: SequenceEngineExtensions): StageTiming[] {

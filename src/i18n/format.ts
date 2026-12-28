@@ -15,6 +15,10 @@ export function formatDecimal({ locale }: I18n, value: number, digits: number): 
   return format.format(Number(value.toFixed(digits)) + 0)
 }
 
+export function formatList({ locale }: I18n, items: readonly string[]): string {
+  return new Intl.ListFormat(locale).format(items)
+}
+
 export function formatFrames(i18n: I18n, count: number): string {
   return i18n.t('format.frames', { count })
 }

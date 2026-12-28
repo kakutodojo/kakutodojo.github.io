@@ -33,7 +33,6 @@ interface MessageValues {
   'inputTrainer.feedback.buttonTooEarly': { button: string | number; duration: string | number }
   'inputTrainer.feedback.buttonTooEarlyForGoal': { duration: string | number; goal: string | number }
   'inputTrainer.feedback.buttonTooLateForGoal': { duration: string | number; goal: string | number }
-  'inputTrainer.feedback.buttonsApart': { duration: string | number; allowed: string | number }
   'inputTrainer.feedback.cameOutAfterRetries': { goal: string | number; number: string | number }
   'inputTrainer.feedback.chargeHeldShort': { direction: string | number; duration: string | number }
   'inputTrainer.feedback.chordSpread': { buttons: string | number; duration: string | number }
@@ -41,6 +40,7 @@ interface MessageValues {
   'inputTrainer.feedback.completeMotionBeforeButton': { motion: string | number; button: string | number }
   'inputTrainer.feedback.continueWithDirection': { direction: string | number }
   'inputTrainer.feedback.cueEnterCleanly': { goal: string | number }
+  'inputTrainer.feedback.cueEnterTogether': { buttons: string | number }
   'inputTrainer.feedback.cueFollowGoal': { goal: string | number }
   'inputTrainer.feedback.cueForFirstTry': { cue: string | number }
   'inputTrainer.feedback.cueHoldAtLeast': { direction: string | number; required: string | number }
@@ -51,6 +51,7 @@ interface MessageValues {
   'inputTrainer.feedback.cuePressOnlyGoal': { goal: string | number }
   'inputTrainer.feedback.cuePressTogether': { buttons: string | number }
   'inputTrainer.feedback.cuePressWithDirection': { button: string | number; direction: string | number }
+  'inputTrainer.feedback.cueReleaseAndPressWithDirection': { released: string | number; pressed: string | number; direction: string | number }
   'inputTrainer.feedback.cueReleaseLonger': { input: string | number }
   'inputTrainer.feedback.cueReleaseSooner': { input: string | number }
   'inputTrainer.feedback.cueReleaseWithDirection': { button: string | number; direction: string | number }
@@ -79,6 +80,9 @@ interface MessageValues {
   'inputTrainer.feedback.motionSlowAfterDirection': { duration: string | number; direction: string | number }
   'inputTrainer.feedback.motionTooSlow': { duration: string | number; allowed: string | number }
   'inputTrainer.feedback.motionTransitionTooSlow': { from: string | number; to: string | number; duration: string | number; allowed: string | number }
+  'inputTrainer.feedback.namedButtonsApart': { buttons: string | number; duration: string | number; allowed: string | number }
+  'inputTrainer.feedback.namedButtonsTooEarlyForGoal': { buttons: string | number; duration: string | number; goal: string | number }
+  'inputTrainer.feedback.namedButtonsTooLateForGoal': { buttons: string | number; duration: string | number; goal: string | number }
   'inputTrainer.feedback.namedMoveHasPriority': { goal: string | number; move: string | number }
   'inputTrainer.feedback.neededTries': { number: string | number }
   'inputTrainer.feedback.neutralBetweenTapsTooLong': { duration: string | number; allowed: string | number }
@@ -269,15 +273,10 @@ declare module '@lingui/core' {
       | 'inputTrainer.feedback.cueFirstTry'
       | 'inputTrainer.feedback.cueFollowUpLater'
       | 'inputTrainer.feedback.cueFollowUpSooner'
-      | 'inputTrainer.feedback.cueHoldLongerGeneric'
       | 'inputTrainer.feedback.cueKeepButtonHeld'
       | 'inputTrainer.feedback.cuePressAfterChargeSooner'
       | 'inputTrainer.feedback.cuePressButtonLater'
       | 'inputTrainer.feedback.cuePressButtonSooner'
-      | 'inputTrainer.feedback.cuePressButtonsCloser'
-      | 'inputTrainer.feedback.cueReleaseButtonLater'
-      | 'inputTrainer.feedback.cueReleaseButtonSooner'
-      | 'inputTrainer.feedback.cueReleaseEarlier'
       | 'inputTrainer.feedback.cueReturnToNeutral'
       | 'inputTrainer.feedback.cueSecondTapSooner'
       | 'inputTrainer.feedback.cueWaitForGo'

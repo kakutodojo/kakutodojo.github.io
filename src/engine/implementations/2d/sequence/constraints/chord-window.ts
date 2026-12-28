@@ -1,5 +1,6 @@
-import { getButtonInput } from '@/engine'
+import { MIN_CHORD_BUTTONS } from '@/engine/observers/input-quality-parts'
 import { SEQUENCE_CHECK } from '../checks'
+import { getButtonInputs, measureButtons } from '../matched-inputs'
 import type { MatchConstraint } from '../types'
 
 export const chordWindowConstraint: MatchConstraint = {
@@ -9,11 +10,19 @@ export const chordWindowConstraint: MatchConstraint = {
   },
   check(candidate, context) {
     for (const stage of candidate.stages) {
-      const ticks = stage.matched.flatMap((entry) => getButtonInput(entry)?.tick ?? [])
-      if (ticks.length <= 1) continue
-      const spread = Math.max(...ticks) - Math.min(...ticks)
+      const inputs = getButtonInputs(stage.matched)
+      if (inputs.length < MIN_CHORD_BUTTONS) continue
+      const ticks = inputs.map(({ tick }) => tick)
+      const earliestTick = Math.min(...ticks)
+      const latestTick = Math.max(...ticks)
+      const spread = latestTick - earliestTick
       if (spread > context.config.simultaneousButtonWindow) {
-        return { ok: false, actual: spread, allowed: context.config.simultaneousButtonWindow }
+        return {
+          ok: false,
+          actual: spread,
+          allowed: context.config.simultaneousButtonWindow,
+          buttons: measureButtons(stage.matched, [earliestTick, latestTick]),
+        }
       }
     }
     return { ok: true }

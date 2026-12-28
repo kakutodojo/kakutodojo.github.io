@@ -8,7 +8,7 @@ import type {
   RecognizedCommand,
 } from '@/engine'
 import type { ButtonEvent, ButtonTrigger, DirectionPattern } from './command'
-import type { EarlyInput, StageTiming } from '@/engine/observers/input-analysis'
+import type { EarlyInput, MeasuredInputs, StageTiming } from '@/engine/observers/input-analysis'
 import type { SequenceReaderConfig } from './reader-config'
 import type { HoldRule } from './hold-rules'
 import type { RawKinded } from './validation'
@@ -62,13 +62,11 @@ export type StagePartial = {
   readerData?: Record<string, unknown>
 }
 
-export type StageMiss = {
+export type StageMiss = MeasuredInputs & {
   check: string
   tick: number
   actual: number
   allowed: number
-  direction?: string
-  nextDirection?: string
   matched?: MatchedInput[]
   matchedAfterSkip?: MatchedInput[]
   // Count before the first timing miss.
@@ -149,7 +147,7 @@ export type ButtonEventMatcher<TTrigger extends ButtonTrigger = ButtonTrigger> =
 
 export type ConstraintResult =
   | { ok: true }
-  | { ok: false; actual: number; allowed: number; check?: string; direction?: string }
+  | (MeasuredInputs & { ok: false; actual: number; allowed: number; check?: string })
   | { ok: false; framesEarly: number }
 
 export type MatchConstraint = {

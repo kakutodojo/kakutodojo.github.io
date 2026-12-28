@@ -1,38 +1,45 @@
-import { getButtonInput, getPresses, MATCHED_INPUT_KIND, type MatchedInput } from '@/engine'
+import { BUTTON_EDGE, getPresses, MATCHED_INPUT_KIND, type MatchedInput } from '@/engine'
+import type { MeasuredButton } from '@/engine/observers/input-analysis'
 import { SEQUENCE_CHECK } from '../checks'
 import { getButtonLead, getCancelledMove } from '../features/cancelled-move'
 import { INPUT_EDGE_FRAMES, type CancelledMove } from '../command'
+import { getButtonInputs, measureButtons } from '../matched-inputs'
+import { getEarliestTick } from '../partials'
 import type { ConstraintResult, MatchConstraint, MatchContext, StageMatch } from '../types'
 
 const MIN_BUTTON_OFFSET_FRAMES = 0
+const MAX_CANCEL_START_SHORTFALL_FRAMES = 0
 
-function getDirectionTick(entry: MatchedInput): number | undefined {
-  if (entry.kind === MATCHED_INPUT_KIND.DIRECTION) return entry.tick
-  if (entry.kind === MATCHED_INPUT_KIND.HOLD && entry.inputKind === MATCHED_INPUT_KIND.DIRECTION) return entry.endTick ?? entry.startTick
+type DirectionSample = { direction: string; tick: number }
+
+function getDirectionSample(entry: MatchedInput): DirectionSample | undefined {
+  if (entry.kind === MATCHED_INPUT_KIND.DIRECTION) return { direction: entry.step, tick: entry.tick }
+  if (entry.kind === MATCHED_INPUT_KIND.HOLD && entry.inputKind === MATCHED_INPUT_KIND.DIRECTION) {
+    return { direction: entry.input, tick: entry.endTick ?? entry.startTick }
+  }
   return undefined
 }
 
-function collectTicks(stage: StageMatch, getTick: (entry: MatchedInput) => number | undefined): number[] {
-  return stage.matched.flatMap((entry) => {
-    const tick = getTick(entry)
-    return tick === undefined ? [] : [tick]
-  })
+function getFinalDirection({ matched }: StageMatch): DirectionSample | undefined {
+  return matched.flatMap((entry) => getDirectionSample(entry) ?? []).sort((first, second) => first.tick - second.tick).at(-1)
 }
 
-function getFinalDirectionTick(stage: StageMatch): number | undefined {
-  const ticks = collectTicks(stage, getDirectionTick)
-  return ticks.length > 0 ? Math.max(...ticks) : undefined
-}
-
-function getButtonTick(stage: StageMatch): number | undefined {
-  const ticks = collectTicks(stage, (entry) => getButtonInput(entry)?.tick)
-  return ticks.length > 0 ? Math.min(...ticks) : undefined
+function getEarliestButtons({ matched }: StageMatch): { tick: number; buttons: MeasuredButton[] } | undefined {
+  const tick = getEarliestTick(getButtonInputs(matched).map((input) => input.tick))
+  return tick === undefined ? undefined : { tick, buttons: measureButtons(matched, [tick]) }
 }
 
 function checkCancelStart(stage: StageMatch): ConstraintResult {
   const lead = getButtonLead(stage)
   if (!lead) return { ok: false, actual: 0, allowed: INPUT_EDGE_FRAMES }
-  return lead.frames < INPUT_EDGE_FRAMES ? { ok: false, actual: INPUT_EDGE_FRAMES - lead.frames, allowed: 0 } : { ok: true }
+  if (lead.frames >= INPUT_EDGE_FRAMES) return { ok: true }
+  return {
+    ok: false,
+    actual: INPUT_EDGE_FRAMES - lead.frames,
+    allowed: MAX_CANCEL_START_SHORTFALL_FRAMES,
+    buttons: measureButtons(stage.matched, [lead.startTick]).filter(({ edge }) => edge === BUTTON_EDGE.PRESS),
+    direction: getFinalDirection(stage)?.direction,
+  }
 }
 
 function checkCancelEnd(stage: StageMatch, { activeFrames, maxFrames }: CancelledMove, { player }: MatchContext): ConstraintResult {
@@ -63,7 +70,7 @@ export const chargeToButtonConstraint: MatchConstraint = {
     const allowed = candidate.command.stages[candidate.currentStage]?.chargeToButtonFrames
     if (!stage || allowed === undefined) return { ok: true }
     const chargeEndTick = getChargeEndTick(stage)
-    const buttonTick = getButtonTick(stage)
+    const buttonTick = getEarliestButtons(stage)?.tick
     if (chargeEndTick === undefined || buttonTick === undefined) return { ok: true }
     const actual = buttonTick - chargeEndTick
     return actual <= allowed ? { ok: true } : { ok: false, actual, allowed }
@@ -93,13 +100,16 @@ export const buttonWindowConstraint: MatchConstraint = {
     const definition = candidate.command.stages[candidate.currentStage]
     if (!definition?.directions || !definition.buttons) return { ok: true }
     if (getCancelledMove(candidate.command, candidate.currentStage)) return checkCancelStart(stage)
-    const directionTick = getFinalDirectionTick(stage)
-    const buttonTick = getButtonTick(stage)
-    if (directionTick === undefined || buttonTick === undefined) return { ok: true }
-    const difference = buttonTick - directionTick
-    const lateFrames = buttonTick - (stage.heldUntilTick ?? directionTick)
+    const finalDirection = getFinalDirection(stage)
+    const earliest = getEarliestButtons(stage)
+    if (!finalDirection || !earliest) return { ok: true }
+    const difference = earliest.tick - finalDirection.tick
+    const lateFrames = earliest.tick - (stage.heldUntilTick ?? finalDirection.tick)
     const lateButtonFrames = definition.lateButtonFrames ?? context.config.lateButtonFrames
-    if (lateFrames > lateButtonFrames) return { ok: false, actual: lateFrames, allowed: lateButtonFrames }
-    return difference < MIN_BUTTON_OFFSET_FRAMES ? { ok: false, actual: difference, allowed: MIN_BUTTON_OFFSET_FRAMES } : { ok: true }
+    const measured = { buttons: earliest.buttons, direction: finalDirection.direction }
+    if (lateFrames > lateButtonFrames) return { ok: false, actual: lateFrames, allowed: lateButtonFrames, ...measured }
+    return difference < MIN_BUTTON_OFFSET_FRAMES
+      ? { ok: false, actual: difference, allowed: MIN_BUTTON_OFFSET_FRAMES, ...measured }
+      : { ok: true }
   },
 }

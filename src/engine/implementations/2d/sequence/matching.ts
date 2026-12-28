@@ -332,15 +332,21 @@ export function searchCommand(
         if (failure) {
           const { check, result } = failure
           if ('framesEarly' in result) earlyInputs = addEarlyInput(earlyInputs, stageMatch, result.framesEarly)
-          else addMiss({
-            check: result.check ?? check,
-            tick: candidate.endTick,
-            actual: result.actual,
-            allowed: result.allowed,
-            direction: result.direction,
-            matched: stageMatch.matched,
-            readerData: stageMatch.readerData,
-          })
+          else {
+            const { actual, allowed, direction, nextDirection, buttons, heldInput } = result
+            addMiss({
+              actual,
+              allowed,
+              direction,
+              nextDirection,
+              buttons,
+              heldInput,
+              check: result.check ?? check,
+              tick: candidate.endTick,
+              matched: stageMatch.matched,
+              readerData: stageMatch.readerData,
+            })
+          }
           continue
         }
         if (!isUsable(candidate)) continue

@@ -1,4 +1,4 @@
-import { BUTTON_EDGE, type CommandDefinition } from '@/engine'
+import { BUTTON_EDGE, type ButtonEdge, type CommandDefinition } from '@/engine'
 import { DIRECTION_STEP, type DirectionStep } from '../directions'
 
 export const SEQUENCE_COMMAND_KIND = 'sequence'
@@ -75,6 +75,13 @@ export const BUTTON_TRIGGER_KIND = {
   PRESS_OR_RELEASE: 'press-or-release',
   HOLD: 'hold',
 } as const
+
+export const BUTTON_TRIGGER_EDGES = {
+  [BUTTON_TRIGGER_KIND.PRESS]: [BUTTON_EDGE.PRESS],
+  [BUTTON_TRIGGER_KIND.RELEASE]: [BUTTON_EDGE.RELEASE],
+  [BUTTON_TRIGGER_KIND.PRESS_OR_RELEASE]: [BUTTON_EDGE.PRESS, BUTTON_EDGE.RELEASE],
+  [BUTTON_TRIGGER_KIND.HOLD]: [BUTTON_EDGE.PRESS],
+} satisfies Record<typeof BUTTON_TRIGGER_KIND[keyof typeof BUTTON_TRIGGER_KIND], readonly ButtonEdge[]>
 
 // Augment this interface to type custom triggers.
 export interface ButtonTriggerMap {

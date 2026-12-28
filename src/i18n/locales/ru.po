@@ -407,10 +407,6 @@ msgid "inputTrainer.feedback.buttonReleasedTooEarly"
 msgstr "Кнопка отпущена слишком рано."
 
 #: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.buttonsApart"
-msgstr "Между нажатиями кнопок прошло {duration}. Игра допускает {allowed}."
-
-#: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.buttonTooEarly"
 msgstr "{button} на {duration} раньше, чем нужно."
 
@@ -459,6 +455,10 @@ msgid "inputTrainer.feedback.cueEnterCleanly"
 msgstr "Выполните {goal} точнее."
 
 #: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cueEnterTogether"
+msgstr "Выполняйте {buttons} одновременно."
+
+#: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.cueFirstTry"
 msgstr "Постарайтесь выполнить с первой попытки."
 
@@ -487,10 +487,6 @@ msgid "inputTrainer.feedback.cueHoldLonger"
 msgstr "Держите {input} дольше."
 
 #: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.cueHoldLongerGeneric"
-msgstr "Держите дольше."
-
-#: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.cueIncludeDirection"
 msgstr "Добавьте направление {direction}."
 
@@ -515,10 +511,6 @@ msgid "inputTrainer.feedback.cuePressButtonLater"
 msgstr "Нажмите кнопку чуть позже."
 
 #: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.cuePressButtonsCloser"
-msgstr "Нажимайте кнопки ближе друг к другу."
-
-#: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.cuePressButtonSooner"
 msgstr "Нажмите кнопку раньше."
 
@@ -535,16 +527,8 @@ msgid "inputTrainer.feedback.cuePressWithDirection"
 msgstr "Нажимайте {button} вместе с {direction}."
 
 #: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.cueReleaseButtonLater"
-msgstr "Отпустите кнопку чуть позже."
-
-#: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.cueReleaseButtonSooner"
-msgstr "Отпустите кнопку раньше."
-
-#: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.cueReleaseEarlier"
-msgstr "Отпускайте раньше."
+msgid "inputTrainer.feedback.cueReleaseAndPressWithDirection"
+msgstr "Отпускайте {released} и нажимайте {pressed} вместе с {direction}."
 
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.cueReleaseLonger"
@@ -693,6 +677,18 @@ msgstr "После первого направления движение зан
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.motionTransitionTooSlow"
 msgstr "Переход от {from} к {to} занял {duration}. Игра допускает {allowed}."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.namedButtonsApart"
+msgstr "Между {buttons} прошло {duration}. Игра допускает {allowed}."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.namedButtonsTooEarlyForGoal"
+msgstr "{buttons} на {duration} раньше, чем нужно для {goal}."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.namedButtonsTooLateForGoal"
+msgstr "{buttons} на {duration} позже, чем нужно для {goal}."
 
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.namedMoveHasPriority"

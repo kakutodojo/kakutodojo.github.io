@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest'
+import { BUTTON_EDGE, INPUT_EDGE_KIND } from '@/engine'
 import { DIRECTION_STEP, NEUTRAL_NUMPAD_DIRECTION } from '@/engine/implementations/2d/directions'
 import { createFrameInputSource, parseFrames } from '@/engine/implementations/2d/sequence/test-harness'
+import { ATTEMPT_END_REASON } from '@/engine/implementations/game-modes/input-exercise'
 import { DEFAULT_COUNTDOWN_FRAMES, DEFAULT_TIMEOUT_FRAMES } from '@/engine/implementations/game-modes/input-exercise-goal'
 import { INPUT_GRADE } from '@/engine/observers/input-quality'
 import type { InputExercise, InputScheme } from '@/features/training/types'
 import { DEFAULT_I18N } from '@/i18n/messages'
 import { createCommandNotation } from '@/lib/notation-format'
 import { NOTATION_PROFILES } from '@/lib/notation-profiles'
-import { ATTEMPT_CAUSE_KIND } from './attempt-cause'
+import { ATTEMPT_CAUSE_KIND, getAttemptCause } from './attempt-cause'
 import { getAttemptReview } from './drill-feedback'
 import { DRILL_SIDES, resolveDrillOptions } from './drill-options'
 import { createDrill, type DrillGame } from './drill-session'
@@ -18,9 +20,12 @@ const SF6 = getPracticeGame(SF6_GAME_ID)
 const PLAIN_GAME: DrillGame = { inputReader: TEST_INPUT_READER }
 const CLASSIC = SF6.inputSchemes!.find(({ id }) => id === 'classic')!
 const NOTATION = createCommandNotation(NOTATION_PROFILES.numpad, CLASSIC)
-const COUNTDOWN = `${NEUTRAL_NUMPAD_DIRECTION}*${DEFAULT_COUNTDOWN_FRAMES} `
+const COUNTDOWN = `${NEUTRAL_NUMPAD_DIRECTION}*${DEFAULT_COUNTDOWN_FRAMES}`
+const ONE_FRAME_BEFORE_GO = `${NEUTRAL_NUMPAD_DIRECTION}*${DEFAULT_COUNTDOWN_FRAMES - 1}`
 const WAIT_FOR_TIMEOUT = `${NEUTRAL_NUMPAD_DIRECTION}*${DEFAULT_TIMEOUT_FRAMES + 1}`
 const QUARTER_CIRCLE_FORWARD = { id: 'qcf', name: 'QCF', input: '236P' } satisfies InputExercise
+const THROW_AFTER_MOTION = { id: 'qcf-throw', name: 'QCF Throw', input: '236LP+LK' } satisfies InputExercise
+const MIXED_EDGE_MOTION = { id: 'mixed', name: 'Mixed', input: '236]LP[+MP' } satisfies InputExercise
 const CHAIN_WITH_EARLY_PRESS_WINDOW = {
   id: 'chain',
   name: 'Chain',
@@ -31,26 +36,39 @@ const FORWARD_DASH = SF6.inputExercises!.find(({ id }) => id === 'dash')!
 const DRAGON_PUNCH = SF6.inputExercises!.find(({ id }) => id === 'dp-p')!
 const DOUBLE_DOWN_PUNCH = SF6.inputExercises!.find(({ id }) => id === 'down-down-p')!
 const OVERDRIVE_FIREBALL = SF6.inputExercises!.find(({ id }) => id === 'qcf-pp')!
+const DRIVE_RUSH = SF6.inputExercises!.find(({ id }) => id === 'drive-rush')!
 const SLOW_TRANSITION_CUE = 'Move from 3 to 6 sooner.'
 const TAP_DOWN_SOONER_CUE = 'Tap 2 again sooner.'
 const FOLLOW_UP_SOONER_CUE = 'Press the follow-up sooner.'
 const IGNORED_EARLY_PRESS_REASON = 'The second LK worked. The first came 4 frames too early and was ignored.'
 
-function runExercise(
+const CONTINUE_FORWARD_CUE = 'Continue with forward (6).'
+const TAP_DOWN_AGAIN_CUE = 'Tap down (2) again.'
+const THROW_WITH_FORWARD_CUE = 'Press LP+LK as you reach 6.'
+const RELEASE_AND_PRESS_WITH_FORWARD_CUE = 'Release LP and press MP as you reach 6.'
+const LIGHT_PUNCH_BEFORE_FORWARD_REASON = 'LP came before forward (6).'
+
+function playExercise(
   exercise: InputExercise,
   frames: string,
   game: DrillGame = SF6,
   scheme: Pick<InputScheme, 'actions' | 'buttonAliases'> & Partial<Pick<InputScheme, 'directionNotation'>> = CLASSIC,
+  countdown = COUNTDOWN,
 ) {
   const options = resolveDrillOptions({ reps: 1, delay: 0 }, resolveTrainerSettings(undefined, {}), exercise)
   const drill = createDrill({ exercise, scheme, game, options })
   const session = drill.createSession()
   const toInput = createFrameInputSource()
-  for (const frame of parseFrames(`${COUNTDOWN}${frames}`)) {
+  for (const frame of parseFrames(`${countdown} ${frames}`)) {
     session.step(toInput(frame, DRILL_SIDES[options.side].facing))
   }
   const attempt = session.getSnapshot().attempts[0]!
-  return getAttemptReview(attempt.result, { i18n: DEFAULT_I18N, drill, notation: NOTATION, directionNotation: scheme.directionNotation })
+  return { result: attempt.result, context: { i18n: DEFAULT_I18N, drill, notation: NOTATION, directionNotation: scheme.directionNotation } }
+}
+
+function runExercise(...options: Parameters<typeof playExercise>) {
+  const { result, context } = playExercise(...options)
+  return getAttemptReview(result, context)
 }
 
 describe('attempt causes and feedback', () => {
@@ -136,6 +154,113 @@ describe('attempt causes and feedback', () => {
     expect(earlyPress.badge.cue).toBe('Wait slightly before pressing LK.')
   })
 
+  it('names the measured inputs in the reason and every needed button in the cue', () => {
+    const requiredChargeFrames = 30
+    const shortFirstHold = runExercise({ id: 'holds', name: 'Holds', input: '[4]6[LP]', chargeDurations: requiredChargeFrames, holdDurations: 10 }, `4*3 6+LP 5*11 5-LP ${WAIT_FOR_TIMEOUT}`, PLAIN_GAME)
+    expect(shortFirstHold.cause).toMatchObject({ kind: ATTEMPT_CAUSE_KIND.HOLD_DURATION_MISSED, actual: 3, allowed: requiredChargeFrames, input: DIRECTION_STEP.BACK })
+    expect(shortFirstHold.badge.cue).toBe('Hold 4 longer.')
+
+    const lateSplitChord = runExercise(THROW_AFTER_MOTION, '2 3 6 5*10 5+LP 5+LK 5*20')
+    expect(lateSplitChord.cause).toMatchObject({ kind: ATTEMPT_CAUSE_KIND.BUTTON_TOO_LATE, actual: 11, allowed: 9, buttons: ['LP'], direction: DIRECTION_STEP.FORWARD })
+    expect(lateSplitChord.badge).toMatchObject({ reason: 'LP came 2 frames too late for 236LP+LK.', cue: THROW_WITH_FORWARD_CUE })
+
+    const earlySplitChord = runExercise({ id: 'early', name: 'Early', input: '236[LP+MP]', holdDurations: 4 }, `2 3+LP 6+MP 6*8 6-LP-MP ${WAIT_FOR_TIMEOUT}`, PLAIN_GAME)
+    expect(earlySplitChord.cause).toMatchObject({ kind: ATTEMPT_CAUSE_KIND.BUTTON_TOO_EARLY, buttons: ['LP'] })
+    expect(earlySplitChord.badge).toMatchObject({ reason: 'LP came 1 frame too early for 236[LP+MP].', cue: 'Press LP+MP as you reach 6.' })
+
+    const lateAnyTwoPunches = runExercise({ id: 'any-two', name: 'Any Two', input: '236]PP[' }, `5+LP+MP 2 3 6 5*4 5-LP 5-MP ${WAIT_FOR_TIMEOUT}`, PLAIN_GAME)
+    expect(lateAnyTwoPunches.cause).toMatchObject({ kind: ATTEMPT_CAUSE_KIND.BUTTON_TOO_LATE, buttons: ['LP'] })
+    expect(lateAnyTwoPunches.badge.cue).toBe('Release PP as you reach 6.')
+
+    const lateMixedRelease = runExercise(MIXED_EDGE_MOTION, `5+LP 2 3 6 5*4 5-LP 5+MP ${WAIT_FOR_TIMEOUT}`, PLAIN_GAME)
+    expect(lateMixedRelease.cause).toMatchObject({ kind: ATTEMPT_CAUSE_KIND.BUTTON_TOO_LATE, buttons: ['LP'] })
+    expect(lateMixedRelease.badge).toMatchObject({ reason: 'LP came 2 frames too late for 236MP+]LP[.', cue: 'Release LP as you reach 6.' })
+
+    const lateReleaseAndPress = runExercise(MIXED_EDGE_MOTION, `5+LP 2 3 6 5*4 5-LP+MP ${WAIT_FOR_TIMEOUT}`, PLAIN_GAME)
+    expect(lateReleaseAndPress.badge).toMatchObject({ reason: 'MP and LP came 2 frames too late for 236MP+]LP[.', cue: RELEASE_AND_PRESS_WITH_FORWARD_CUE })
+
+    const lateRelease = runExercise({ id: 'release', name: 'Release', input: '236]LP+MP[' }, `5+LP+MP 2 3 6 5*4 5-LP 5-MP ${WAIT_FOR_TIMEOUT}`, PLAIN_GAME)
+    expect(lateRelease.cause).toMatchObject({ kind: ATTEMPT_CAUSE_KIND.BUTTON_TOO_LATE, buttons: ['LP'], direction: DIRECTION_STEP.FORWARD })
+    expect(lateRelease.badge.cue).toBe('Release LP+MP as you reach 6.')
+
+    const lateCancelSecondButton = runExercise(DRIVE_RUSH, '6 5 6+MP 6+MK 5*30')
+    expect(lateCancelSecondButton.cause).toMatchObject({ kind: ATTEMPT_CAUSE_KIND.BUTTON_TOO_LATE, buttons: ['MK'], direction: DIRECTION_STEP.FORWARD })
+    expect(lateCancelSecondButton.badge.cue).toBe('Press MP+MK as you reach 6.')
+
+    const wideChord = runExercise({ id: 'chord', name: 'Chord', input: '[LP+MP+HP]', holdDurations: 2 }, `5+LP 5+MP 5*3 5+HP 5*5 5-LP-MP-HP ${WAIT_FOR_TIMEOUT}`, PLAIN_GAME)
+    expect(wideChord.cause).toMatchObject({ kind: ATTEMPT_CAUSE_KIND.CHORD_TOO_WIDE, actual: 5, allowed: 2, buttons: ['LP', 'HP'] })
+    expect(wideChord.badge).toMatchObject({ reason: 'LP and HP came 5 frames apart. The game allows 2.', cue: 'Press PPP together.' })
+
+    const wideRelease = runExercise({ id: 'release', name: 'Release', input: ']LP+MP[' }, `5+LP+MP 5 5-LP 5*4 5-MP ${WAIT_FOR_TIMEOUT}`, PLAIN_GAME)
+    expect(wideRelease.badge).toMatchObject({ reason: 'LP and MP came 5 frames apart. The game allows 2.', cue: 'Enter ]LP+MP[ at the same time.' })
+
+    const lateFullChord = runExercise({ id: 'full', name: 'Full', input: '236LP+MP+HP' }, `2 3 6 5*8 5+LP+MP+HP ${WAIT_FOR_TIMEOUT}`, PLAIN_GAME)
+    expect(lateFullChord.badge.cue, 'same name when every button was pressed').toBe('Press PPP as you reach 6.')
+  })
+
+  it('says that a held button or a part of a chord came before the last direction', () => {
+    const earlyPunch = runExercise(OVERDRIVE_FIREBALL, '2 3+LP 6 5*20')
+    expect(earlyPunch.cause).toMatchObject({ kind: ATTEMPT_CAUSE_KIND.BUTTON_BEFORE_DIRECTION, buttons: ['LP'], step: DIRECTION_STEP.FORWARD })
+    expect(earlyPunch.badge).toMatchObject({ title: 'You got LP', reason: LIGHT_PUNCH_BEFORE_FORWARD_REASON, cue: 'Press PP as you reach 6.' })
+
+    expect(runExercise(THROW_AFTER_MOTION, '2 3+LP 6 5*20').badge).toMatchObject({ reason: LIGHT_PUNCH_BEFORE_FORWARD_REASON, cue: THROW_WITH_FORWARD_CUE })
+    expect(runExercise(THROW_AFTER_MOTION, '2 3+LP+LK 6 5*20').badge).toMatchObject({ reason: 'LP+LK came before forward (6).', cue: THROW_WITH_FORWARD_CUE })
+    expect(runExercise(THROW_AFTER_MOTION, '2+LP 3 6 5*20').badge.cue, 'more than the last direction is missing').toBe('Continue with down-forward (3).')
+    expect(runExercise(THROW_AFTER_MOTION, '2 3+HP 6 5*20').badge.cue, 'not a button of the chord').toBe(CONTINUE_FORWARD_CUE)
+
+    const heldTooEarly = runExercise({ id: 'hold', name: 'Hold', input: '236[LP]', holdDurations: 4 }, `2 3+LP 3*8 3-LP ${WAIT_FOR_TIMEOUT}`, PLAIN_GAME)
+    expect(heldTooEarly.badge).toMatchObject({ reason: LIGHT_PUNCH_BEFORE_FORWARD_REASON, cue: 'Press LP as you reach 6.' })
+
+    const releaseAndPress = runExercise(MIXED_EDGE_MOTION, `5+LP 2 3+MP 6 6-LP ${WAIT_FOR_TIMEOUT}`, PLAIN_GAME)
+    expect(releaseAndPress.badge).toMatchObject({ reason: 'MP came before forward (6).', cue: 'Press MP as you reach 6.' })
+
+    const releaseWithPress = runExercise(MIXED_EDGE_MOTION, `5+LP 2 3-LP+MP 6 ${WAIT_FOR_TIMEOUT}`, PLAIN_GAME)
+    expect(releaseWithPress.badge.cue).toBe(RELEASE_AND_PRESS_WITH_FORWARD_CUE)
+  })
+
+  it('prefers a direction that was too short to see over the button that followed it', () => {
+    const { result, context } = playExercise(OVERDRIVE_FIREBALL, '2 3 5+LP 5*20')
+    const unseenInputs = [{ input: DIRECTION_STEP.FORWARD, inputKind: INPUT_EDGE_KIND.CONTROL, tick: 1, durationMs: 8 }]
+    expect(getAttemptReview({ ...result, report: { ...result.report!, unseenInputs } }, context).badge).toMatchObject({
+      reason: 'You held 6 for only 8 ms, so the game missed it.',
+      cue: 'Hold 6 longer.',
+    })
+  })
+
+  it('asks for the whole chord when the motion was incomplete', () => {
+    const rotation = { ...SF6.inputExercises!.find(({ id }) => id === 'rotation-p')!, id: 'rotation-pp', input: '6248PP' }
+    expect(runExercise(rotation, '6 3 2 1+LP 5*20').badge.cue).toBe('Complete the 6248 motion before pressing PP.')
+  })
+
+  it('does not blame a press of an earlier stage', () => {
+    const chainInto = (goal: string, move: string, frames: string) => (
+      runExercise({ id: 'chain', name: 'Chain', input: goal }, frames, { ...PLAIN_GAME, inputMoves: [{ input: move }] }).badge
+    )
+    expect(chainInto('MP > 236LP+MP', 'MP > HK', '5+MP 5-MP 2 3+HK 6 5*20')).toMatchObject({ title: 'You got MP > HK', cue: CONTINUE_FORWARD_CUE })
+    expect(chainInto('LP > 236LP+LK', 'LP > 23MP', '5+LP 5-LP 2 3+MP 6 5*20')).toMatchObject({ title: 'You got LP > 23MP', cue: CONTINUE_FORWARD_CUE })
+  })
+
+  it.each([
+    ['22PP', DOUBLE_DOWN_PUNCH, '2+LP 5 2 5*20', '5 2+LP 5*20', '2', TAP_DOWN_AGAIN_CUE],
+    ['22P', DOUBLE_DOWN_PUNCH, '2+LP 5 2 5*20', '5 2+LP 5*20', '2', TAP_DOWN_AGAIN_CUE],
+    ['66PP', { id: 'dash-pp', name: 'Dash PP' }, '6+LP 5 6 5*20', '5 6+LP 5*20', '6', 'Tap forward (6) again.'],
+  ])('asks for the second tap of %s, or to wait when the first came before “Go!”', (input, exercise, oneTap, afterGo, firstTap, tapAgainCue) => {
+    const doubleTap = { ...exercise, input }
+    expect(runExercise(doubleTap, oneTap).badge.cue).toBe(tapAgainCue)
+    const { result, context } = playExercise(doubleTap, afterGo, SF6, CLASSIC, `${ONE_FRAME_BEFORE_GO} ${firstTap}`)
+    const review = getAttemptReview(result, context)
+    expect(review.badge.cue).toBe('Wait for “Go!” before starting.')
+    expect(review.details).toEqual([tapAgainCue])
+  })
+
+  it('counts a custom button trigger as a press', () => {
+    const { result, context } = playExercise(QUARTER_CIRCLE_FORWARD, `2 3 ${WAIT_FOR_TIMEOUT}`, PLAIN_GAME)
+    const goal = { stages: [{ buttons: [{ groups: [['LP']], trigger: 'custom' }] }] }
+    const unseenInputs = [{ input: 'LP', inputKind: INPUT_EDGE_KIND.BUTTON, change: BUTTON_EDGE.PRESS, tick: 1, durationMs: 5 }]
+    const failed = { ...result, reason: ATTEMPT_END_REASON.INCOMPLETE, report: { ...result.report!, unseenInputs } }
+    expect(getAttemptCause(failed, { ...context.drill, goal })).toMatchObject({ kind: ATTEMPT_CAUSE_KIND.INPUT_TOO_SHORT, unseen: { input: 'LP' } })
+  })
+
   it('collapses multiple earlier tries into a count in the badge and lists them in details', () => {
     const review = runExercise(QUARTER_CIRCLE_FORWARD, '2 6 5*20 2 3 5*20 2 3 6+LP 5*20')
     expect(review.cause).toMatchObject({ kind: ATTEMPT_CAUSE_KIND.SUCCEEDED_AFTER_RETRY, failedTries: 2 })
@@ -208,7 +333,7 @@ describe('attempt causes and feedback', () => {
     expect(directionChain.cause).toMatchObject({ kind: ATTEMPT_CAUSE_KIND.FOLLOW_UP_MISSED, isDash: false })
     expect(directionChain.badge.cue).toBe(FOLLOW_UP_SOONER_CUE)
 
-    const driveRush = runExercise(SF6.inputExercises!.find(({ id }) => id === 'drive-rush')!, '6 5 6 6+MP+MK 5*30')
+    const driveRush = runExercise(DRIVE_RUSH, '6 5 6 6+MP+MK 5*30')
     expect(driveRush.badge.cue).toBe('Press MP+MK as you reach 6.')
 
     const pressChordWithForward = 'Press LP+MP as you reach 6.'
@@ -216,7 +341,7 @@ describe('attempt causes and feedback', () => {
     expect(lateEx.badge).toMatchObject({ reason: 'LP was 2 frames late.', cue: pressChordWithForward })
 
     const missedEx = runExercise(OVERDRIVE_FIREBALL, '2 3 6 5*10 5+LP+MP 5*20')
-    expect(missedEx.badge.cue).toBe(pressChordWithForward)
+    expect(missedEx.badge.cue, 'any two punches count').toBe('Press PP as you reach 6.')
 
     const releaseTiming = runExercise({ id: 'rel', name: 'Release', input: '236]LP[' }, '5+LP 2 3 6 6-LP 5*20', PLAIN_GAME)
     expect(releaseTiming.cause).toMatchObject({ kind: ATTEMPT_CAUSE_KIND.BUTTON_TIMING, button: 'LP', isRelease: true })

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { BUTTON_EDGE } from '@/engine'
+import { DIRECTION_STEP } from '@/engine/implementations/2d/directions'
 import { SEQUENCE_CHECK } from '@/engine/implementations/2d/sequence/checks'
 import type { TargetAnalysis } from '@/engine/observers/input-analysis'
 import {
@@ -9,7 +11,7 @@ import {
 } from '@/engine/implementations/2d/sequence/command'
 import type { SequenceReaderConfig } from '@/engine/implementations/2d/sequence/reader-config'
 import { SEQUENCE_INPUT_READER_ID, sequenceInputReaderMetadata } from '@/engine/implementations/2d/sequence/composition'
-import { createSequenceHarness, parseFrames } from '@/engine/implementations/2d/sequence/test-harness'
+import { createSequenceHarness, parseFrames, TEST_READER_CONFIG } from '@/engine/implementations/2d/sequence/test-harness'
 import { moveInputToCommand, type MoveInputCommandOptions } from './move-input-to-command'
 
 type ReadOptions = MoveInputCommandOptions & {
@@ -385,6 +387,77 @@ describe('totals and history', () => {
       const historyLimit = sequenceInputReaderMetadata.getRequiredHistoryFrames?.(definition) ?? 0
       expect(read(input, frames, { ...options, historyLimit }).completed).toBe(true)
     }
+  })
+})
+
+describe('inputs of a failed check', () => {
+  const motionWithMixedEdges = '236]LP[+MP'
+  const lightPunchPress = { button: 'LP', edge: BUTTON_EDGE.PRESS }
+  const lightPunchRelease = { button: 'LP', edge: BUTTON_EDGE.RELEASE }
+  const mediumPunchPress = { button: 'MP', edge: BUTTON_EDGE.PRESS }
+
+  it('names the buttons and the direction that the button window measured', () => {
+    const lateButtonMiss = {
+      check: SEQUENCE_CHECK.BUTTON_WINDOW,
+      actual: 5,
+      allowed: TEST_READER_CONFIG.lateButtonFrames,
+      direction: DIRECTION_STEP.FORWARD,
+    }
+    expect(read('236LP+MP', '2 3 6 5*4 5+LP 5+MP').missed).toEqual([expect.objectContaining({
+      ...lateButtonMiss, buttons: [lightPunchPress],
+    })])
+    expect(read('236LP+MP', '2 3 6 5*4 5+LP+MP').missed).toEqual([expect.objectContaining({
+      ...lateButtonMiss, buttons: [lightPunchPress, mediumPunchPress],
+    })])
+    expect(read('236LP+MP', '2 3+LP 6+MP').missed).toEqual([expect.objectContaining({
+      check: SEQUENCE_CHECK.BUTTON_WINDOW, actual: -1, allowed: 0, buttons: [lightPunchPress], direction: DIRECTION_STEP.FORWARD,
+    })])
+    expect(read('236]LP+MP[', '5+LP+MP 2 3 6 5*4 5-LP 5-MP').missed).toEqual([expect.objectContaining({
+      check: SEQUENCE_CHECK.BUTTON_WINDOW, buttons: [lightPunchRelease], direction: DIRECTION_STEP.FORWARD,
+    })])
+    expect(read(motionWithMixedEdges, '5+LP 2 3 6 5*4 5-LP 5+MP').missed).toEqual([expect.objectContaining({
+      ...lateButtonMiss, buttons: [lightPunchRelease],
+    })])
+    expect(read('236[LP]', '2 3 6 5*4 5+LP 5*5 5-LP', { holdDurations: 4 }).missed).toEqual([expect.objectContaining({
+      ...lateButtonMiss, buttons: [lightPunchPress],
+    })])
+  })
+
+  it('names the first and the last button of a chord that was too wide', () => {
+    expect(read('LP+MP+HP', '5+LP 5+MP 5*3 5+HP').missed).toEqual([expect.objectContaining({
+      check: SEQUENCE_CHECK.CHORD_WINDOW,
+      actual: 5,
+      allowed: TEST_READER_CONFIG.simultaneousButtonWindow,
+      buttons: [lightPunchPress, { button: 'HP', edge: BUTTON_EDGE.PRESS }],
+    })])
+  })
+
+  it('names a release and a press that came on the same frame', () => {
+    const buttons = [lightPunchRelease, mediumPunchPress]
+    const cases = [
+      ['5+LP 2 3-LP+MP 6', -1, 0],
+      ['5+LP 2 3 6 5*4 5-LP+MP', 5, TEST_READER_CONFIG.lateButtonFrames],
+    ] as const
+    for (const [frames, actual, allowed] of cases) {
+      const [miss] = read(motionWithMixedEdges, frames).missed ?? []
+      expect(miss, frames).toMatchObject({ check: SEQUENCE_CHECK.BUTTON_WINDOW, actual, allowed, direction: DIRECTION_STEP.FORWARD })
+      expect(miss?.buttons, frames).toHaveLength(buttons.length)
+      expect(miss?.buttons, frames).toEqual(expect.arrayContaining(buttons))
+    }
+  })
+
+  it('names the hold that failed, not the last hold of the stage', () => {
+    const chargeIntoHold = '[4]6[LP]'
+    const requiredFrames = { chargeDurations: 30, holdDurations: 10 }
+    expect(read(chargeIntoHold, '4*3 6+LP 5*11 5-LP', requiredFrames).missed).toEqual([expect.objectContaining({
+      check: SEQUENCE_CHECK.HOLD_DURATIONS, actual: 3, allowed: requiredFrames.chargeDurations, heldInput: DIRECTION_STEP.BACK,
+    })])
+    expect(read(chargeIntoHold, `4*${requiredFrames.chargeDurations} 6+LP 5*3 5-LP`, requiredFrames).missed).toEqual([expect.objectContaining({
+      check: SEQUENCE_CHECK.HOLD_DURATIONS, actual: 4, allowed: requiredFrames.holdDurations, heldInput: 'LP',
+    })])
+    expect(read('[LP+MP]', '5+MP 5+LP 5*3 5-LP-MP', { holdDurations: 5 }).missed).toEqual([expect.objectContaining({
+      check: SEQUENCE_CHECK.HOLD_DURATIONS, actual: 4, allowed: 5, heldInput: 'LP',
+    })])
   })
 })
 

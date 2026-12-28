@@ -13,6 +13,7 @@ const LONGEST_RELATED_MS = 100
 const LONGEST_BUTTON_DELAY_MS = 250
 const FRAME_QUANTIZATION_SLACK = 1
 
+export type ButtonEvents = NonNullable<CommandDescription['stages'][number]['buttons']>
 type ButtonGap = { gapMs: number; first: string; second: string }
 type DirectionOverlap = {
   controls: readonly [vertical: string, horizontal: string]
@@ -151,6 +152,10 @@ function findOverlaps(steps: readonly DirectionStep[], holds: readonly InputSour
   })
 }
 
+export function countEventButtons(events: ButtonEvents): number {
+  return events.reduce((total, { groups: [firstGroup] }) => total + (firstGroup?.length ?? 0), 0)
+}
+
 export function getAttemptTiming({ goal, attempt, holds: allHolds, facing, hasCancelledMove, analysis }: AttemptTimingOptions): AttemptTiming {
   const stageIndex = goal.stages.map(({ buttons = [] }) => buttons.length > 0).lastIndexOf(true)
   const stage = goal.stages[stageIndex]
@@ -158,7 +163,7 @@ export function getAttemptTiming({ goal, attempt, holds: allHolds, facing, hasCa
   if (!stage || !wasReached) return { overlaps: [] }
   const events = stage.buttons ?? []
   const wanted = events.flatMap(({ groups }) => groups.flat())
-  const buttonCount = events.reduce((total, { groups }) => total + (groups[0]?.length ?? 0), 0)
+  const buttonCount = countEventButtons(events)
   const closedMs = getFrameEndMs(attempt, attempt.endTick) ?? attempt.closedMs
   const previousEndTick = analysis?.stageTimings[stageIndex - 1]?.endTick
   const startMs = previousEndTick === undefined ? attempt.startMs : getFrameEndMs(attempt, previousEndTick) ?? attempt.startMs

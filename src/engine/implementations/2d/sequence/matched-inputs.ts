@@ -1,4 +1,5 @@
-import { getButtonInput, MATCHED_INPUT_KIND, type MatchedInput } from '@/engine'
+import { BUTTON_EDGE, getButtonInput, MATCHED_INPUT_KIND, type MatchedInput } from '@/engine'
+import type { MeasuredButton } from '@/engine/observers/input-analysis'
 
 type DirectionRange = { startTick: number; endTick: number }
 
@@ -26,6 +27,14 @@ export function coversDirections(entries: readonly MatchedInput[], used: readonl
 
 export function getButtonInputs(entries: readonly MatchedInput[]) {
   return entries.flatMap((entry) => getButtonInput(entry) ?? [])
+}
+
+export function measureButtons(entries: readonly MatchedInput[], atTicks?: readonly number[]): MeasuredButton[] {
+  return entries.flatMap((entry) => {
+    const input = getButtonInput(entry)
+    if (!input || atTicks?.includes(input.tick) === false) return []
+    return [{ button: input.button, edge: entry.kind === MATCHED_INPUT_KIND.BUTTON ? entry.trigger : BUTTON_EDGE.PRESS }]
+  })
 }
 
 export function getDirections(entries: readonly MatchedInput[]): DirectionRange[] {

@@ -1,19 +1,26 @@
-import type { CommandDefinition, InputReaderDefinition, InputReadRange, MatchedInput, PlayerState } from '@/engine'
+import type { ButtonEdge, CommandDefinition, InputReaderDefinition, InputReadRange, MatchedInput, PlayerState } from '@/engine'
 
 export type EarlyInput = {
   inputs: MatchedInput[]
   framesEarly: number
 }
 
-export type MissedCheck = {
+export type MeasuredButton = { button: string; edge: ButtonEdge }
+
+export type MeasuredInputs = {
+  direction?: string
+  nextDirection?: string
+  buttons?: MeasuredButton[]
+  heldInput?: string
+}
+
+export type MissedCheck = MeasuredInputs & {
   check: string
   stage: number
   tick: number
   // Early timing uses negative offsets.
   actual: number
   allowed: number
-  direction?: string
-  nextDirection?: string
 }
 
 type StageHold = {

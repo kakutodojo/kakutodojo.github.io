@@ -7,7 +7,7 @@ import { ATTEMPT_END_REASON } from '@/engine/implementations/game-modes/input-ex
 import { INPUT_GRADE, type InputQualityReport } from '@/engine/observers/input-quality'
 import { MIN_CHORD_BUTTONS } from '@/engine/observers/input-quality-parts'
 import type { UnseenInput } from '@/engine/observers/input-real-time'
-import { DETAIL_SEPARATOR, formatDuration, formatFrames, formatMilliseconds } from '@/i18n/format'
+import { DETAIL_SEPARATOR, formatDuration, formatFrames, formatList, formatMilliseconds } from '@/i18n/format'
 import type { DirectionNotation } from '@/lib/eddieinput'
 import type { CommandNotation } from '@/lib/notation-format'
 import {
@@ -21,9 +21,11 @@ import {
   MISS_SUBJECT,
   toEarlyPressCause,
   type AttemptCause,
+  type NeededButtons,
 } from './attempt-cause'
 import type { Drill, DrillResult } from './drill-session'
 import { formatChosenButtons, formatChosenInputs } from './exercises'
+import type { ButtonEvents } from './input-timing'
 
 const FEEDBACK_TONE = {
   SUCCESS: 'success',
@@ -100,17 +102,57 @@ function getFollowGoalCue(context: FeedbackContext): string {
   return context.i18n.t('inputTrainer.feedback.cueFollowGoal', { goal: formatGoal(context) })
 }
 
-function getPressCue(
-  { buttons, direction, isRelease }: { buttons?: readonly string[]; direction?: string; isRelease?: boolean },
-  fallback: string,
-  { i18n, notation }: FeedbackContext,
-): string {
-  if (!buttons?.length || direction === undefined) return fallback
-  const formattedButtons = notation.formatPart(...buttons)
-  const formattedDirection = notation.formatPart(direction)
-  return isRelease
-    ? i18n.t('inputTrainer.feedback.cueReleaseWithDirection', { button: formattedButtons, direction: formattedDirection })
-    : pressWithDirectionCue(i18n, formattedButtons, formattedDirection)
+type ButtonMissCause = Extract<AttemptCause, { kind: typeof ATTEMPT_CAUSE_KIND.BUTTON_TOO_LATE | typeof ATTEMPT_CAUSE_KIND.BUTTON_TOO_EARLY }>
+
+// The cue supplies the press or release verb.
+function formatButtonNames(events: ButtonEvents, { notation }: FeedbackContext): string {
+  return notation.formatCommand({ stages: [{ buttons: events.map(({ groups }) => ({ groups, trigger: BUTTON_TRIGGER_KIND.PRESS })) }] })
+}
+
+function listButtons(buttons: readonly string[], { i18n, notation }: FeedbackContext): string {
+  return formatList(i18n, buttons.map((button) => notation.formatPart(button)))
+}
+
+function describeButtonMiss(cause: ButtonMissCause, context: FeedbackContext): string {
+  const { i18n } = context
+  const isLate = cause.kind === ATTEMPT_CAUSE_KIND.BUTTON_TOO_LATE
+  const goal = formatGoal(context)
+  const duration = formatOffset(cause.actual, cause.allowed, i18n)
+  const mixesPressAndRelease = cause.needed.pressed !== undefined && cause.needed.released !== undefined
+  if (cause.buttons.length > 0 && (cause.isPartOfStage || mixesPressAndRelease)) {
+    const buttons = listButtons(cause.buttons, context)
+    return isLate
+      ? i18n.t('inputTrainer.feedback.namedButtonsTooLateForGoal', { buttons, duration, goal })
+      : i18n.t('inputTrainer.feedback.namedButtonsTooEarlyForGoal', { buttons, duration, goal })
+  }
+  if (cause.subject === MISS_SUBJECT.MOVE) {
+    return isLate
+      ? i18n.t('inputTrainer.feedback.inputTooLateForGoal', { duration, goal })
+      : i18n.t('inputTrainer.feedback.inputTooEarlyForGoal', { duration, goal })
+  }
+  return isLate
+    ? i18n.t('inputTrainer.feedback.buttonTooLateForGoal', { duration, goal })
+    : i18n.t('inputTrainer.feedback.buttonTooEarlyForGoal', { duration, goal })
+}
+
+function getButtonCue({ pressed, released }: NeededButtons, step: string, context: FeedbackContext): string | undefined {
+  const { i18n, notation } = context
+  const direction = notation.formatPart(step)
+  const pressedNames = pressed && formatButtonNames(pressed, context)
+  const releasedNames = released && formatButtonNames(released, context)
+  if (pressedNames !== undefined && releasedNames !== undefined) {
+    return i18n.t('inputTrainer.feedback.cueReleaseAndPressWithDirection', { released: releasedNames, pressed: pressedNames, direction })
+  }
+  if (releasedNames !== undefined) return i18n.t('inputTrainer.feedback.cueReleaseWithDirection', { button: releasedNames, direction })
+  return pressedNames === undefined ? undefined : pressWithDirectionCue(i18n, pressedNames, direction)
+}
+
+function getButtonMissCue(cause: ButtonMissCause, context: FeedbackContext): string {
+  const cue = cause.direction === undefined ? undefined : getButtonCue(cause.needed, cause.direction, context)
+  if (cue !== undefined) return cue
+  return cause.kind === ATTEMPT_CAUSE_KIND.BUTTON_TOO_LATE
+    ? context.i18n.t('inputTrainer.feedback.cuePressButtonSooner')
+    : context.i18n.t('inputTrainer.feedback.cuePressButtonLater')
 }
 
 function getFirstTryCue(firstTryCause: AttemptCause | undefined, context: FeedbackContext): string {
@@ -285,32 +327,9 @@ function formatCause(cause: AttemptCause, context: FeedbackContext): CauseMessag
           : i18n.t('inputTrainer.feedback.cueEnterCleanly', { goal }),
       }
     }
-    case ATTEMPT_CAUSE_KIND.BUTTON_TOO_LATE: {
-      const goal = formatGoal(context)
-      const duration = formatOffset(cause.actual, cause.allowed, i18n)
-      const fallback = cause.isRelease
-        ? i18n.t('inputTrainer.feedback.cueReleaseButtonSooner')
-        : i18n.t('inputTrainer.feedback.cuePressButtonSooner')
-      return {
-        reason: cause.subject === MISS_SUBJECT.MOVE
-          ? i18n.t('inputTrainer.feedback.inputTooLateForGoal', { duration, goal })
-          : i18n.t('inputTrainer.feedback.buttonTooLateForGoal', { duration, goal }),
-        cue: getPressCue(cause, fallback, context),
-      }
-    }
-    case ATTEMPT_CAUSE_KIND.BUTTON_TOO_EARLY: {
-      const goal = formatGoal(context)
-      const duration = formatOffset(cause.actual, cause.allowed, i18n)
-      const fallback = cause.isRelease
-        ? i18n.t('inputTrainer.feedback.cueReleaseButtonLater')
-        : i18n.t('inputTrainer.feedback.cuePressButtonLater')
-      return {
-        reason: cause.subject === MISS_SUBJECT.MOVE
-          ? i18n.t('inputTrainer.feedback.inputTooEarlyForGoal', { duration, goal })
-          : i18n.t('inputTrainer.feedback.buttonTooEarlyForGoal', { duration, goal }),
-        cue: getPressCue(cause, fallback, context),
-      }
-    }
+    case ATTEMPT_CAUSE_KIND.BUTTON_TOO_LATE:
+    case ATTEMPT_CAUSE_KIND.BUTTON_TOO_EARLY:
+      return { reason: describeButtonMiss(cause, context), cue: getButtonMissCue(cause, context) }
     case ATTEMPT_CAUSE_KIND.CANCEL_TOO_LATE:
       return {
         reason: i18n.t('inputTrainer.feedback.directionAfterButton', { duration: formatFrames(i18n, cause.actual), allowed: cause.allowed }),
@@ -322,12 +341,12 @@ function formatCause(cause: AttemptCause, context: FeedbackContext): CauseMessag
         cue: i18n.t('inputTrainer.feedback.cuePressAfterChargeSooner'),
       }
     case ATTEMPT_CAUSE_KIND.CHORD_TOO_WIDE: {
-      const buttons = cause.buttons ? notation.formatPart(...cause.buttons) : undefined
+      const duration = formatFrames(i18n, cause.actual)
       return {
-        reason: i18n.t('inputTrainer.feedback.buttonsApart', { duration: formatFrames(i18n, cause.actual), allowed: cause.allowed }),
-        cue: buttons === undefined
-          ? i18n.t('inputTrainer.feedback.cuePressButtonsCloser')
-          : i18n.t('inputTrainer.feedback.cuePressTogether', { buttons }),
+        reason: i18n.t('inputTrainer.feedback.namedButtonsApart', { buttons: listButtons(cause.buttons, context), duration, allowed: cause.allowed }),
+        cue: cause.hasRelease
+          ? i18n.t('inputTrainer.feedback.cueEnterTogether', { buttons: notation.formatCommand({ stages: [{ buttons: cause.chord }] }) })
+          : i18n.t('inputTrainer.feedback.cuePressTogether', { buttons: formatButtonNames(cause.chord, context) }),
       }
     }
     case ATTEMPT_CAUSE_KIND.MOTION_STEP_TOO_SLOW: {
@@ -368,18 +387,12 @@ function formatCause(cause: AttemptCause, context: FeedbackContext): CauseMessag
       const duration = formatFrames(i18n, cause.actual)
       const difference = formatOffset(cause.actual, cause.allowed, i18n)
       const isLong = cause.actual > cause.allowed
-      const input = cause.input === undefined ? undefined : notation.formatPart(cause.input)
-      let cue: string
-      if (input === undefined) {
-        cue = isLong ? i18n.t('inputTrainer.feedback.cueReleaseEarlier') : i18n.t('inputTrainer.feedback.cueHoldLongerGeneric')
-      } else {
-        cue = isLong ? releaseSoonerCue(i18n, input) : holdLongerCue(i18n, input)
-      }
+      const input = notation.formatPart(cause.input)
       return {
         reason: isLong
           ? i18n.t('inputTrainer.feedback.holdTooLong', { duration, difference })
           : i18n.t('inputTrainer.feedback.holdTooShort', { duration, difference }),
-        cue,
+        cue: isLong ? releaseSoonerCue(i18n, input) : holdLongerCue(i18n, input),
       }
     }
     case ATTEMPT_CAUSE_KIND.TURN_TOO_SLOW:
@@ -425,8 +438,8 @@ function formatCause(cause: AttemptCause, context: FeedbackContext): CauseMessag
     case ATTEMPT_CAUSE_KIND.INCOMPLETE_MOTION: {
       const motion = notation.formatCommand({ stages: [{ directions: cause.directions }] })
       return {
-        cue: cause.buttons?.length
-          ? i18n.t('inputTrainer.feedback.completeMotionBeforeButton', { motion, button: notation.formatPart(...cause.buttons) })
+        cue: cause.neededPresses
+          ? i18n.t('inputTrainer.feedback.completeMotionBeforeButton', { motion, button: formatButtonNames(cause.neededPresses, context) })
           : i18n.t('inputTrainer.feedback.completeMotion', { motion }),
       }
     }
@@ -435,7 +448,7 @@ function formatCause(cause: AttemptCause, context: FeedbackContext): CauseMessag
       const direction = formatDirectionRef(cause.step, context)
       return {
         reason: i18n.t('inputTrainer.feedback.buttonCameBeforeDirection', { button, direction }),
-        cue: pressWithDirectionCue(i18n, button, notation.formatPart(cause.step)),
+        cue: getButtonCue(cause.needed, cause.step, context),
       }
     }
     case ATTEMPT_CAUSE_KIND.MISSING_BUTTON: {
@@ -623,7 +636,7 @@ export function getLiveFeedback(report: InputQualityReport | undefined, context:
     }
   }
   const miss = hasOnlyDirections(drill.goal) ? report.analysis.missed?.at(-1) : undefined
-  const missCause = miss && getMissCause(miss, { drill, subject: MISS_SUBJECT.MOVE, matched: report.analysis.matched })
+  const missCause = miss && getMissCause(miss, { drill, subject: MISS_SUBJECT.MOVE })
   if (!missCause) return undefined
   return { tone: FEEDBACK_TONE.WARNING, title: i18n.t('inputTrainer.feedback.tryAgain'), ...formatCause(missCause, context) }
 }

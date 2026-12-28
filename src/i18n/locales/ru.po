@@ -1296,6 +1296,10 @@ msgid "inputTrainer.timeline.addInputDelay"
 msgstr "Учитывать задержку ввода ({delay})"
 
 #: src/features/input-trainer/components/raw-input-timeline.tsx
+msgid "inputTrainer.timeline.afterMoveHelp"
+msgstr "Штрихованная часть полосы шла после приёма и не влияла на результат."
+
+#: src/features/input-trainer/components/raw-input-timeline.tsx
 msgid "inputTrainer.timeline.barHelp"
 msgstr "Каждая полоса начинается в момент нажатия. Игра читает его через {delay}."
 
@@ -1318,6 +1322,18 @@ msgstr "Браузер опрашивает геймпад один раз за 
 #: src/features/input-trainer/components/raw-input-timeline.tsx
 msgid "inputTrainer.timeline.gameRow"
 msgstr "Игра"
+
+#: src/features/input-trainer/components/raw-input-timeline.tsx
+msgid "inputTrainer.timeline.heldOverLimit"
+msgstr "> {seconds} с"
+
+#: src/features/input-trainer/components/raw-input-timeline.tsx
+msgid "inputTrainer.timeline.heldOverLimitHelp"
+msgstr "Если клавишу или кнопку держат дольше {seconds, plural, one {# секунды} few {# секунд} many {# секунд} other {# секунды}} после приёма, запись останавливается, и это нажатие не входит в средние значения."
+
+#: src/features/input-trainer/components/raw-input-timeline.tsx
+msgid "inputTrainer.timeline.heldOverLimitTitle"
+msgstr "Удерживалось дольше {seconds, plural, one {# секунды} few {# секунд} many {# секунд} other {# секунды}}"
 
 #: src/features/input-trainer/components/raw-input-timeline.tsx
 msgid "inputTrainer.timeline.scrollArea"

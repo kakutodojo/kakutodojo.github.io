@@ -1,13 +1,15 @@
 import { INPUT_EDGE_KIND, type InputSourceHold } from '@/engine'
-import { beganDuring, type AttemptTimes } from './raw-inputs'
+import { beganDuring, type AttemptWindow, type RecordedAttempt } from './raw-inputs'
 
 export type KeyPress = Pick<InputSourceHold, 'sourceId' | 'inputs'> & { durationMs: number }
 
-export function getPresses(holds: readonly InputSourceHold[], attempts: readonly AttemptTimes[]): KeyPress[] {
-  return holds.flatMap((hold) => {
+type RecordedAttemptPresses = Pick<RecordedAttempt, 'holds'> & { times: AttemptWindow }
+
+export function getPresses(attempts: readonly RecordedAttemptPresses[]): KeyPress[] {
+  return attempts.flatMap(({ holds, times }) => holds.flatMap((hold) => {
     const { sourceId, inputs, startMs, endMs } = hold
-    return endMs !== undefined && attempts.some((attempt) => beganDuring(hold, attempt)) ? [{ sourceId, inputs, durationMs: endMs - startMs }] : []
-  })
+    return endMs !== undefined && beganDuring(hold, times) ? [{ sourceId, inputs, durationMs: endMs - startMs }] : []
+  }))
 }
 
 export type LengthStats = { count: number; averageMs: number; shortestMs: number; longestMs: number }

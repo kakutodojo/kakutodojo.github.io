@@ -4,6 +4,7 @@ import { createFrameInputSource, parseFrames } from '@/engine/implementations/2d
 import { INPUT_EXERCISE_PHASE } from '@/engine/implementations/game-modes/input-exercise'
 import { BUTTON_EDGE, INPUT_EDGE_KIND, INPUT_EDGE_SOURCE } from '@/engine'
 import { createInputRecorder } from '@/features/controller/input-recorder'
+import { FRAME_MILLISECONDS } from '@/features/controller/frame-clock'
 import type { InputExercise } from '@/features/training/types'
 import { createCommandNotation } from '@/lib/notation-format'
 import { isNotationProfileId, NOTATION_PROFILES, type NotationProfileId } from '@/lib/notation-profiles'
@@ -11,10 +12,12 @@ import { getAttemptInputs } from './attempt-inputs'
 import { getEarlyPresses } from './attempt-cause'
 import { getAttemptFeedback, getAttemptReview, getLiveFeedback } from './drill-feedback'
 import { DRILL_SIDES, resolveDrillOptions, type DrillSearch } from './drill-options'
-import { createDrill, describeExercise, type DrillGame } from './drill-session'
+import { createDrill, describeExercise, type DrillAttempt, type DrillGame } from './drill-session'
 import { isExerciseAvailable } from './exercises'
 import { isDrillView } from './drill-views'
 import { getStageInputs, joinTaps } from './input-tokens'
+import { getPresses } from './press-stats'
+import { getRawInputTimeline, PRESS_RECORDING_LIMIT_FRAMES } from './raw-inputs'
 import { resolveTrainerSettings } from './trainer-settings'
 import { GAMES, getPracticeGame, SF6_GAME_ID, TEST_INPUT_READER } from '@tests/games'
 
@@ -23,6 +26,10 @@ const SCHEME = { actions: ['LP', 'MP', 'LK', 'MK'], buttonAliases: { P: ['LP', '
 const NOTATION = createCommandNotation(NOTATION_PROFILES.numpad, SCHEME)
 const COUNTDOWN = '5*60 '
 const IGNORED_INPUT_LABEL = 'Ignored'
+const RECORDED_KEY = 'KeyT'
+const RECORDED_BUTTON = 'LP'
+const PRESS_OFFSET_MS = 5
+const RELEASE_OFFSET_MS = 4
 
 function createExercise(input: string): InputExercise {
   return { id: 'test', name: 'Test', input }
@@ -52,6 +59,43 @@ function startDrill(input: string, search: DrillSearch = {}, exercise: Partial<I
       return getAttemptReview(session.getSnapshot().attempts.at(-1)!.result, context)
     },
   }
+}
+
+function startRecordedDrill(search?: DrillSearch) {
+  const { session } = startDrill(RECORDED_BUTTON, search)
+  const recorder = createInputRecorder()
+  let frame = 0
+  const step = () => session.step(recorder.sample((frame += 1) * FRAME_MILLISECONDS))
+  const getTimeMs = (offsetMs: number) => frame * FRAME_MILLISECONDS + offsetMs
+  const recorded = {
+    session,
+    step,
+    stepTo(targetFrame: number) {
+      while (frame < targetFrame) step()
+    },
+    stepUntilListening() {
+      while (session.getSnapshot().phase !== INPUT_EXERCISE_PHASE.LISTENING) step()
+      return frame
+    },
+    stepUntilAttempt() {
+      while (session.getSnapshot().attempts.length === 0) step()
+      return session.getSnapshot().attempts[0]!.result.tick
+    },
+    press(timeMs = getTimeMs(PRESS_OFFSET_MS)) {
+      recorder.press(RECORDED_KEY, [{ input: RECORDED_BUTTON, inputKind: INPUT_EDGE_KIND.BUTTON }], timeMs, INPUT_EDGE_SOURCE.EVENT)
+    },
+    release(timeMs = getTimeMs(RELEASE_OFFSET_MS)) {
+      recorder.release(RECORDED_KEY, timeMs, INPUT_EDGE_SOURCE.EVENT)
+      step()
+      return timeMs
+    },
+  }
+  recorded.stepUntilListening()
+  return { ...recorded, listeningAtMs: getTimeMs(0) }
+}
+
+function getFirstBar({ times, holds, runs }: DrillAttempt) {
+  return getRawInputTimeline({ attempt: times, holds, runs, addsInputDelay: false }).sources[0]?.bars[0]
 }
 
 describe('createDrill', () => {
@@ -90,23 +134,34 @@ describe('createDrill', () => {
     expect(session.getSnapshot()).toBe(feedback)
   })
 
-  it('still records the release of the last attempt after it was stopped', () => {
-    const { session } = startDrill('LP', { reps: 2 })
-    const recorder = createInputRecorder()
-    let frame = 0
-    const step = () => session.step(recorder.sample((frame += 1) * 16))
-    while (session.getSnapshot().phase !== INPUT_EXERCISE_PHASE.LISTENING) step()
-    recorder.press('KeyT', [{ input: 'LP', inputKind: INPUT_EDGE_KIND.BUTTON }], frame * 16 + 5, INPUT_EDGE_SOURCE.EVENT)
-    while (session.getSnapshot().attempts.length === 0) step()
-    session.stop()
-    expect([session.isFinished(), session.isAwaitingRelease()]).toEqual([true, true])
-    for (let count = 0; count < 200; count += 1) step()
-    expect(session.getSnapshot().attempts, 'no new attempt starts').toHaveLength(1)
-    const releasedAt = frame * 16 + 4
-    recorder.release('KeyT', releasedAt, INPUT_EDGE_SOURCE.EVENT)
-    step()
-    expect(session.isAwaitingRelease()).toBe(false)
-    expect(session.getSnapshot().holds.at(-1)?.endMs).toBe(releasedAt)
+  it('records a release after stop within the limit and stops waiting at the limit if still held', () => {
+    const runStopped = (releaseAfterMoveFrames?: number) => {
+      const { session, stepTo, stepUntilAttempt, press, release } = startRecordedDrill({ reps: 2 })
+      press()
+      const moveTick = stepUntilAttempt()
+      session.stop()
+      expect([session.isFinished(), session.isAwaitingRelease()]).toEqual([true, true])
+      if (releaseAfterMoveFrames !== undefined) {
+        stepTo(moveTick + releaseAfterMoveFrames - 1)
+        return { session, releasedAt: release() }
+      }
+      stepTo(moveTick + PRESS_RECORDING_LIMIT_FRAMES + 1)
+      return { session, releasedAt: undefined }
+    }
+
+    const released = runStopped(5)
+    expect(released.session.isAwaitingRelease()).toBe(false)
+    expect(released.session.getSnapshot().attempts, 'no new attempt starts').toHaveLength(1)
+    expect(released.session.getSnapshot().attempts[0]?.holds.at(-1)?.endMs).toBe(released.releasedAt)
+    expect(getPresses(released.session.getSnapshot().attempts)).toHaveLength(1)
+
+    const held = runStopped()
+    expect(held.session.isAwaitingRelease()).toBe(false)
+    expect(held.session.getSnapshot().attempts, 'no new attempt starts').toHaveLength(1)
+    const attempt = held.session.getSnapshot().attempts[0]!
+    expect(attempt.holds.at(-1)?.endMs).toBeUndefined()
+    expect(getPresses(held.session.getSnapshot().attempts)).toEqual([])
+    expect(getFirstBar(attempt)?.isHeldPastLimit).toBe(true)
   })
 
   it('grades the button the reader chose when both were pressed', () => {
@@ -216,19 +271,77 @@ describe('createDrill', () => {
     expect(getReview()).toMatchObject({ badge: { tone: 'failure', title: 'Time ran out', reason: missed, cue: 'Hold LP longer.' }, details: [] })
   })
 
-  it('measures a press that ends after the last attempt', () => {
-    const { session, run } = startDrill('LP')
-    run(COUNTDOWN)
-    const recorder = createInputRecorder()
-    recorder.press('KeyT', [{ input: 'LP', inputKind: INPUT_EDGE_KIND.BUTTON }], 5, INPUT_EDGE_SOURCE.EVENT)
-    let frame = 0
-    const step = () => session.step(recorder.sample((frame += 1) * 16))
-    while (!session.isFinished()) step()
-    expect(session.isAwaitingRelease()).toBe(true)
-    recorder.release('KeyT', frame * 16 + 4, INPUT_EDGE_SOURCE.EVENT)
-    step()
+  it('draws a 5-frame press to its full length without changing the result or grade', () => {
+    const { session, listeningAtMs, stepTo, stepUntilAttempt, press, release } = startRecordedDrill()
+    const pressLengthFrames = 5
+    const pressStartMs = listeningAtMs + FRAME_MILLISECONDS * 0.5
+    press(pressStartMs)
+    const moveTick = stepUntilAttempt()
+    expect([session.isFinished(), session.isAwaitingRelease()]).toEqual([true, true])
+    stepTo(moveTick + pressLengthFrames - 1)
+    const pressLengthMs = pressLengthFrames * FRAME_MILLISECONDS
+    const releaseMs = release(pressStartMs + pressLengthMs)
     expect(session.isAwaitingRelease()).toBe(false)
-    expect(session.getSnapshot()).toMatchObject({ attempts: [{ result: { success: true } }], holds: [{ sourceId: 'KeyT', startMs: 5, endMs: (frame - 1) * 16 + 4 }] })
+    const attempt = session.getSnapshot().attempts[0]!
+    expect(attempt.result).toMatchObject({ success: true, frames: 1, report: { grade: 'perfect' } })
+    expect(attempt.holds).toMatchObject([{ sourceId: RECORDED_KEY, startMs: pressStartMs, endMs: releaseMs }])
+    const bar = getFirstBar(attempt)
+    expect(bar?.length).toBeCloseTo(pressLengthFrames)
+    expect(bar?.afterLength).toBeCloseTo(4.5)
+    expect(bar?.isHeldPastLimit).toBe(false)
+    expect(getPresses([attempt])).toMatchObject([{ sourceId: RECORDED_KEY, durationMs: expect.closeTo(pressLengthMs) }])
+  })
+
+  it('closes the recording on the last allowed frame and excludes a release one frame later', () => {
+    const releaseAtOffset = (afterMoveFrames: number) => {
+      const { session, stepTo, stepUntilAttempt, press, release } = startRecordedDrill()
+      press()
+      stepTo(stepUntilAttempt() + afterMoveFrames - 1)
+      const awaitingBefore = session.isAwaitingRelease()
+      release()
+      const attempt = session.getSnapshot().attempts[0]!
+      return { awaitingBefore, awaitingAfter: session.isAwaitingRelease(), bar: getFirstBar(attempt), presses: getPresses([attempt]) }
+    }
+
+    const onLastFrame = releaseAtOffset(PRESS_RECORDING_LIMIT_FRAMES)
+    expect([onLastFrame.awaitingBefore, onLastFrame.awaitingAfter]).toEqual([true, false])
+    expect(onLastFrame.bar?.isHeldPastLimit).toBe(false)
+    expect(onLastFrame.bar?.durationMs).toBeGreaterThan(0)
+    expect(onLastFrame.presses).toHaveLength(1)
+
+    const oneFrameLater = releaseAtOffset(PRESS_RECORDING_LIMIT_FRAMES + 1)
+    expect([oneFrameLater.awaitingBefore, oneFrameLater.awaitingAfter]).toEqual([false, false])
+    expect(oneFrameLater.bar?.isHeldPastLimit).toBe(true)
+    expect(oneFrameLater.bar?.durationMs).toBeUndefined()
+    expect(oneFrameLater.presses).toEqual([])
+  })
+
+  it('starts the next attempt on time while a button is still held and closes the first recording cleanly', () => {
+    const runOverlap = (releaseAfterFirstMove: number) => {
+      const { session, step, stepTo, stepUntilListening, stepUntilAttempt, press, release } = startRecordedDrill({ reps: 2, pause: 0.5 })
+      press()
+      const releaseFrame = stepUntilAttempt() + releaseAfterFirstMove
+      const secondOpenedAt = stepUntilListening()
+      expect(secondOpenedAt, 'the button is still held').toBeLessThan(releaseFrame)
+      stepTo(releaseFrame - 1)
+      release()
+      press()
+      step()
+      release()
+      while (!session.isFinished() || session.isAwaitingRelease()) step()
+      return { secondOpenedAt, attempts: session.getSnapshot().attempts }
+    }
+
+    const releasedInTime = runOverlap(40)
+    expect(releasedInTime.attempts.map(({ result }) => result.success)).toEqual([true, true])
+    expect(getPresses(releasedInTime.attempts)).toHaveLength(2)
+    expect(getFirstBar(releasedInTime.attempts[0]!)?.isHeldPastLimit).toBe(false)
+
+    const heldPastLimit = runOverlap(PRESS_RECORDING_LIMIT_FRAMES + 5)
+    expect(heldPastLimit.secondOpenedAt).toBe(releasedInTime.secondOpenedAt)
+    expect(heldPastLimit.attempts.map(({ result }) => result.success)).toEqual([true, true])
+    expect(getPresses(heldPastLimit.attempts), 'only attempt 2 enters averages').toHaveLength(1)
+    expect(getFirstBar(heldPastLimit.attempts[0]!)?.isHeldPastLimit).toBe(true)
   })
 
   it('shows only the inputs of one attempt', () => {

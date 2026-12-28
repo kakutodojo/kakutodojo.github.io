@@ -1,6 +1,5 @@
 import { Trans, useLingui } from '@lingui/react'
 import { memo, useState, type ReactNode } from 'react'
-import type { InputSourceHold } from '@/engine'
 import type { InputQualityReport } from '@/engine/observers/input-quality'
 import { CompactInputView } from '@/features/training/components/compact-input-view'
 import { InputGraphView } from '@/features/training/components/input-graph-view'
@@ -9,7 +8,7 @@ import { getEarlyPresses } from '../attempt-cause'
 import { getAttemptInputs } from '../attempt-inputs'
 import { getAttemptReview, type FeedbackContext } from '../drill-feedback'
 import { DRILL_SIDES, type DrillSide } from '../drill-options'
-import type { DrillAttempt } from '../drill-session'
+import type { DrillAttempt, DrillResult } from '../drill-session'
 import { getRawInputTimeline } from '../raw-inputs'
 import { describeStage } from '../stage-details'
 import { describeAttemptTiming } from '../timing-text'
@@ -23,7 +22,6 @@ type AttemptInspectorProps = {
   scheme: InputScheme
   side: DrillSide
   attempts: readonly DrillAttempt[]
-  holds: readonly InputSourceHold[]
   context: FeedbackContext
   stages: readonly { name: string; input: ReactNode }[]
   controllerNotation: ControllerNotation
@@ -50,7 +48,7 @@ type AttemptDetailsProps = Omit<AttemptInspectorProps, 'attempts'> & {
   onInputDelayChange: (addsInputDelay: boolean) => void
 }
 
-function AttemptDetails({ gameId, scheme, side, attempt: { result, runs, times, timing, ignoredTicks: tooSoonTicks }, holds, context, stages, controllerNotation, addsInputDelay, onInputDelayChange }: AttemptDetailsProps) {
+function AttemptDetails({ gameId, scheme, side, attempt: { result, runs, times, holds, timing, ignoredTicks: tooSoonTicks }, context, stages, controllerNotation, addsInputDelay, onInputDelayChange }: AttemptDetailsProps) {
   const { i18n } = useLingui()
   const { notation, drill: { goal, buttonWindowFrames } } = context
   const { player, facing } = DRILL_SIDES[side]
@@ -92,10 +90,10 @@ function AttemptDetails({ gameId, scheme, side, attempt: { result, runs, times, 
 
 export const AttemptInspector = memo(function AttemptInspector({ attempts, ...details }: AttemptInspectorProps) {
   const { i18n } = useLingui()
-  const [selection, setSelection] = useState<DrillAttempt>()
+  const [selectedResult, setSelectedResult] = useState<DrillResult>()
   const [addsInputDelay, setAddsInputDelay] = useState(false)
   const latest = attempts.at(-1)
-  const attempt = selection && attempts.includes(selection) ? selection : latest
+  const attempt = attempts.find(({ result }) => result === selectedResult) ?? latest
 
   return <section className="attempt-inspector" aria-label={i18n.t('inputTrainer.inspector.title')}>
     <h2><Trans id="inputTrainer.inspector.title" /></h2>
@@ -110,7 +108,7 @@ export const AttemptInspector = memo(function AttemptInspector({ attempts, ...de
             data-success={success}
             aria-pressed={candidate === attempt}
             aria-label={success ? i18n.t('inputTrainer.inspector.attemptSucceeded', { number }) : i18n.t('inputTrainer.inspector.attemptFailed', { number })}
-            onClick={() => setSelection(candidate === latest ? undefined : candidate)}
+            onClick={() => setSelectedResult(candidate === latest ? undefined : candidate.result)}
           ><span aria-hidden="true">{success ? '✓' : '×'}</span>{number}</button>
         })}
       </div>

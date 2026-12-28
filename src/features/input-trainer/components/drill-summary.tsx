@@ -14,13 +14,13 @@ import { formatFrames } from '@/i18n/format'
 const AVERAGE_SCORE_DECIMAL_PLACES = 0
 const AVERAGE_FRAME_DECIMAL_PLACES = 1
 
-type DrillSummaryProps = Pick<DrillSnapshot, 'attempts' | 'holds'> & Pick<FeedbackContext, 'drill' | 'notation'> & { controllerNotation: ControllerNotation }
+type DrillSummaryProps = Pick<DrillSnapshot, 'attempts'> & Pick<FeedbackContext, 'drill' | 'notation'> & { controllerNotation: ControllerNotation }
 
-export const DrillSummary = memo(function DrillSummary({ attempts, holds, drill, notation, controllerNotation }: DrillSummaryProps) {
+export const DrillSummary = memo(function DrillSummary({ attempts, drill, notation, controllerNotation }: DrillSummaryProps) {
   const { i18n } = useLingui()
   const { successes, bestStreak, grades, averageScore, averageFrames, fastestFrames } = useMemo(() => summarizeExerciseAttempts(attempts.map(({ result }) => result)), [attempts])
   const timings = useMemo(() => attempts.map(({ timing }) => timing), [attempts])
-  const presses = useMemo(() => getPresses(holds, attempts.map(({ times }) => times)), [attempts, holds])
+  const presses = useMemo(() => getPresses(attempts), [attempts])
   const hasDetails = presses.length > 0 || timings.some((timing) => hasTiming(timing))
   const rows = [
     { id: 'successes', label: i18n.t('inputTrainer.status.successes'), value: i18n.t('inputTrainer.summary.successCount', { successes, attempts: attempts.length }) },

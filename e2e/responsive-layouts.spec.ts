@@ -11,6 +11,8 @@ import {
   BINDING_GROUP_CLASSES,
   BROWSER_LOCALES,
   CONTROLLER_LAYOUT_BY_ID,
+  DRILL_KEYS_LABEL,
+  DRILL_STATS_LABEL,
   DRILL_SUMMARY_LABEL,
   E2E_LABELS,
   GAME_CASES,
@@ -19,6 +21,7 @@ import {
   PLAYBACK_SELECTORS,
   PLAYBACK_TEXT_MIME_TYPE,
   PREVIEW_MODE_LABELS,
+  RAW_INPUT_SELECTORS,
   RESPONSIVE_PAGE_PATHS,
   SF6_PATH,
   SF6_SCHEME_CASES,
@@ -245,9 +248,12 @@ for (const viewport of TRAINER_VIEWPORTS) {
       await expect(summary).toBeInViewport()
       await expect(page.getByRole('region', { name: 'Attempt inspector' })).toBeInViewport()
     }
-    await summary.getByRole('button', { name: 'Timing and press statistics' }).click()
+    await summary.getByRole('button', { name: DRILL_STATS_LABEL }).click()
     await expect(page.getByRole('table', { name: 'Timing between inputs' })).toBeVisible()
-    await expect(page.getByRole('region', { name: 'Keys and buttons' })).toBeVisible()
+    const keys = page.getByRole('region', { name: DRILL_KEYS_LABEL })
+    await expect(keys).toBeVisible()
+    await expect(keys.locator(RAW_INPUT_SELECTORS.extendedBar).first()).toBeVisible()
+    await expectNoElementOverflow(keys, 'raw input timeline')
     await expectNoHorizontalOverflow(page)
     await page.goto(INPUT_TRAINER_PATHS.settings)
     await page.getByRole('button', { name: 'Gated stick', exact: true }).click()

@@ -43,8 +43,8 @@ export function DrillRunner({ drill, options }: DrillRunnerProps) {
   const { snapshot, liveInput, status, start, stop } = useInputSession({ recorder, pollDevices, createSession: drill.createSession })
   useStartControl({ gamepadIndex, bindings, onStart: start })
   const context = useMemo(() => ({ i18n, notation, drill, directionNotation: scheme.directionNotation }), [drill, i18n, notation, scheme.directionNotation])
-  const latest = snapshot.attempts.at(-1)
-  const latestFeedback = useMemo(() => latest && getAttemptFeedback(latest.result, context), [latest, context])
+  const latestResult = snapshot.attempts.at(-1)?.result
+  const latestFeedback = useMemo(() => latestResult && getAttemptFeedback(latestResult, context), [latestResult, context])
   const stages = useMemo(() => {
     const names = notation.formatStages(drill.goal)
     return getStageInputs(drill.goal, scheme, notation).map((stageOptions, index) => ({
@@ -75,7 +75,7 @@ export function DrillRunner({ drill, options }: DrillRunnerProps) {
     {showHistory && <LiveInputHistory {...display} runs={snapshot.attemptRuns} />}
   </div>
   const inspector = views.includes(DRILL_VIEW.INSPECTOR) && (showResults || snapshot.attempts.length > 0) &&
-    <AttemptInspector gameId={game.id} scheme={scheme} side={options.side} attempts={snapshot.attempts} holds={snapshot.holds} context={context} stages={stages} controllerNotation={controllerNotation} />
+    <AttemptInspector gameId={game.id} scheme={scheme} side={options.side} attempts={snapshot.attempts} context={context} stages={stages} controllerNotation={controllerNotation} />
 
   return <>
     <div className="drill-workspace" data-review={showResults}>
@@ -84,7 +84,7 @@ export function DrillRunner({ drill, options }: DrillRunnerProps) {
     </div>
     {(showResults || inspector) && <div className="drill-review">
       {inspector}
-      {showResults && <DrillSummary attempts={snapshot.attempts} holds={snapshot.holds} {...context} controllerNotation={controllerNotation} />}
+      {showResults && <DrillSummary attempts={snapshot.attempts} {...context} controllerNotation={controllerNotation} />}
     </div>}
   </>
 }

@@ -1,12 +1,13 @@
+import type { I18n } from '@lingui/core'
 import { Trans, useLingui } from '@lingui/react'
-import type { CSSProperties } from 'react'
+import { useCallback, useRef, type CSSProperties } from 'react'
 import type { SignFacing } from '@/engine/implementations/2d/directions'
 import { getSourceLabel } from '@/features/controller/bindings'
 import { getDirectionDisplay } from '@/features/controller/direction-notation'
 import type { ControllerNotation, InputScheme } from '@/features/training/types'
 import { formatFrames, formatMilliseconds } from '@/i18n/format'
 import { ACTION_STYLE_SURFACE, getActionStyleClass } from '@/lib/action-style-class'
-import type { RawInputTimeline } from '../raw-inputs'
+import { PRESS_RECORDING_LIMIT_SECONDS, type RawInputTimeline, type TimelineBar } from '../raw-inputs'
 
 type RawInputTimelineViewProps = {
   gameId: string
@@ -22,20 +23,53 @@ type RawInputTimelineViewProps = {
 }
 
 const RULER_STEP_FRAMES = 5
-
-function scrollToEnd(element: HTMLDivElement | null) {
-  if (element) element.scrollLeft = element.scrollWidth
-}
+const POST_MOVE_VIEW_SHARE = 0.4
+const SCROLL_TOLERANCE_PX = 1
 
 function getSpanStyle({ start, length }: { start: number; length: number }): CSSProperties {
   return { '--start': start, '--length': length } as CSSProperties
 }
 
+function getBarLabels({ durationMs, isCarriedOver, isHeldPastLimit }: TimelineBar, i18n: I18n): { duration?: string; title?: string } {
+  if (isCarriedOver) return {}
+  if (isHeldPastLimit) {
+    return {
+      duration: i18n.t('inputTrainer.timeline.heldOverLimit', { seconds: PRESS_RECORDING_LIMIT_SECONDS }),
+      title: i18n.t('inputTrainer.timeline.heldOverLimitTitle', { seconds: PRESS_RECORDING_LIMIT_SECONDS }),
+    }
+  }
+  if (durationMs === undefined) return {}
+  const duration = formatMilliseconds(i18n, durationMs)
+  return { duration, title: duration }
+}
+
+function isAtPosition(element: HTMLElement, left: number): boolean {
+  // Browsers clamp the scroll offset when content shrinks.
+  const reachableLeft = Math.min(left, element.scrollWidth - element.clientWidth)
+  return Math.abs(element.scrollLeft - reachableLeft) <= SCROLL_TOLERANCE_PX
+}
+
 export function RawInputTimelineView({ gameId, scheme, facing, timeline, attemptStartMs, controllerNotation, timing, inputDelayFrames, addsInputDelay, onInputDelayChange }: RawInputTimelineViewProps) {
-  const { frameCount, reads, sources, hasPolledSource } = timeline
+  const { frameCount, moveFrameCount, reads, sources, hasPolledSource } = timeline
   const { i18n } = useLingui()
+  const lastAutoScroll = useRef<{ element: HTMLElement; left: number } | null>(null)
+  const scrollToMove = useCallback((element: HTMLDivElement | null) => {
+    if (!element) return
+    const last = lastAutoScroll.current
+    if (last?.element === element && !isAtPosition(element, last.left)) return
+    const labelWidth = element.querySelector('dt')?.offsetWidth ?? 0
+    const gridWidth = element.scrollWidth - labelWidth
+    const visibleWidth = element.clientWidth - labelWidth
+    const moveEndPx = gridWidth * (moveFrameCount / frameCount)
+    element.scrollLeft = moveEndPx - visibleWidth * (1 - POST_MOVE_VIEW_SHARE)
+    lastAutoScroll.current = { element, left: element.scrollLeft }
+  }, [frameCount, moveFrameCount])
+
   if (sources.length === 0) return null
-  const hasCarriedBars = sources.some(({ bars }) => bars.some(({ isCarriedOver }) => isCarriedOver))
+  const allBars = sources.flatMap(({ bars }) => bars)
+  const hasCarriedBars = allBars.some(({ isCarriedOver }) => isCarriedOver)
+  const hasAfterMoveBars = allBars.some(({ afterLength }) => afterLength > 0)
+  const hasHeldPastLimitBars = allBars.some(({ isHeldPastLimit }) => isHeldPastLimit)
   const delay = formatFrames(i18n, inputDelayFrames)
   const delayNote = addsInputDelay
     ? i18n.t('inputTrainer.timeline.delayedBarHelp', { delay })
@@ -44,6 +78,8 @@ export function RawInputTimelineView({ gameId, scheme, facing, timeline, attempt
     i18n.t('inputTrainer.timeline.columnHelp'),
     ...(inputDelayFrames > 0 ? [delayNote] : []),
     ...(hasCarriedBars ? [i18n.t('inputTrainer.timeline.fadedBarHelp')] : []),
+    ...(hasAfterMoveBars ? [i18n.t('inputTrainer.timeline.afterMoveHelp')] : []),
+    ...(hasHeldPastLimitBars ? [i18n.t('inputTrainer.timeline.heldOverLimitHelp', { seconds: PRESS_RECORDING_LIMIT_SECONDS })] : []),
     ...(hasPolledSource ? [i18n.t('inputTrainer.timeline.gamepadPrecisionHelp')] : []),
   ]
   return <section className="raw-inputs" aria-label={i18n.t('inputTrainer.timeline.title')}>
@@ -52,7 +88,7 @@ export function RawInputTimelineView({ gameId, scheme, facing, timeline, attempt
       <input type="checkbox" checked={addsInputDelay} onChange={(event) => onInputDelayChange(event.target.checked)} />
       {i18n.t('inputTrainer.timeline.addInputDelay', { delay })}
     </label>}
-    <div key={attemptStartMs} ref={scrollToEnd} className="raw-inputs-scroll" role="region" aria-label={i18n.t('inputTrainer.timeline.scrollArea')} tabIndex={0}>
+    <div key={attemptStartMs} ref={scrollToMove} className="raw-inputs-scroll" role="region" aria-label={i18n.t('inputTrainer.timeline.scrollArea')} tabIndex={0}>
       <dl style={{ '--columns': frameCount } as CSSProperties}>
         <div>
           <dt><Trans id="inputTrainer.timeline.gameRow" /></dt>
@@ -70,9 +106,19 @@ export function RawInputTimelineView({ gameId, scheme, facing, timeline, attempt
         {sources.map(({ sourceId, bars }) => <div key={sourceId}>
           <dt>{getSourceLabel(sourceId, controllerNotation, i18n)}</dt>
           <dd>
-            {bars.map(({ durationMs, isCarriedOver, ...span }, index) => {
-              const duration = durationMs === undefined || isCarriedOver ? undefined : formatMilliseconds(i18n, durationMs)
-              return <span key={index} className="raw-inputs-bar" data-carried={isCarriedOver} style={getSpanStyle(span)} title={duration}>
+            {bars.map((bar, index) => {
+              const { length, afterLength, isCarriedOver, isHeldPastLimit } = bar
+              const { duration, title } = getBarLabels(bar, i18n)
+              return <span
+                key={index}
+                className="raw-inputs-bar"
+                data-carried={isCarriedOver}
+                data-after={afterLength > 0}
+                data-limit={isHeldPastLimit}
+                style={{ ...getSpanStyle(bar), '--active-length': length - afterLength } as CSSProperties}
+                title={title}
+              >
+                {afterLength > 0 && <span className="raw-inputs-after" aria-hidden="true" />}
                 {duration && <span className="raw-inputs-duration">{duration}</span>}
               </span>
             })}

@@ -10,10 +10,10 @@ function hold(sourceId: string, inputs: InputSourceHold['inputs'], startMs: numb
 }
 
 describe('press stats', () => {
-  it('counts the finished presses that began during an attempt', () => {
-    const attempt = { frames: [], goTick: 0, endTick: 0, inputDelayFrames: 0, startMs: 10, closedMs: 60 }
+  it('counts only finished presses that began during an attempt and leaves out presses held past the limit', () => {
+    const times = { startMs: 10, closedMs: 60 }
     const holds = [hold('KeyS', DOWN, 5, 40), hold('KeyT', LP, 20, 70), hold('KeyT', LP, 50), hold('KeyT', LP, 80, 90)]
-    expect(getPresses(holds, [attempt])).toEqual([{ sourceId: 'KeyT', inputs: LP, durationMs: 50 }])
+    expect(getPresses([{ holds, times }])).toEqual([{ sourceId: 'KeyT', inputs: LP, durationMs: 50 }])
   })
 
   it('measures each key, and buttons apart from directions', () => {

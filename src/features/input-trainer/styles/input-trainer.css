@@ -187,7 +187,11 @@
 .raw-inputs-frame { grid-row: 2; color: var(--color-text-subtle); font-size: 0.7rem; text-align: center; }
 .raw-inputs-read { grid-row: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 0.1rem; padding: 0.15rem 0.1rem; border-left: 2px solid var(--color-border-muted); font-weight: 700; }
 .raw-inputs-read .action { min-width: 0; padding: 0.05rem 0.2rem; font-size: 0.65rem; }
-.raw-inputs-bar { position: absolute; inset-block: 0.3rem; left: calc(var(--start) * var(--column-width)); width: calc(var(--length) * var(--column-width)); min-width: 2px; overflow: clip; container-type: inline-size; border-radius: 0.2rem; background: color-mix(in srgb, var(--color-accent) 45%, transparent); }
+.raw-inputs-bar { position: absolute; inset-block: 0.3rem; left: calc(var(--start) * var(--column-width)); width: calc(var(--length) * var(--column-width)); min-width: 2px; overflow: clip; container-type: inline-size; border-radius: 0.2rem; background: var(--bar-fill); --bar-fill: color-mix(in srgb, var(--color-accent) 45%, transparent); }
+.raw-inputs-bar[data-after="true"] { background: transparent; }
+.raw-inputs-bar[data-after="true"]::before { position: absolute; inset-block: 0; left: 0; width: calc(var(--active-length) * var(--column-width)); background: var(--bar-fill); content: ''; }
+.raw-inputs-after { --stripe-width: 4px; position: absolute; inset-block: 0; left: calc(var(--active-length) * var(--column-width)); right: 0; border-left: 1px solid color-mix(in srgb, var(--color-accent) 70%, transparent); background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--color-accent) 26%, transparent) 0 var(--stripe-width), color-mix(in srgb, var(--color-accent) 8%, transparent) var(--stripe-width) calc(2 * var(--stripe-width))); }
+.raw-inputs-bar[data-limit="true"] .raw-inputs-after { border-right: 2px dashed color-mix(in srgb, var(--color-accent) 80%, transparent); }
 .raw-inputs-duration { position: sticky; left: calc(var(--timeline-label) + 0.2rem); display: inline-block; margin-left: 0.25rem; color: var(--color-text); font-size: 0.7rem; line-height: 1.15rem; white-space: nowrap; }
 @container (max-width: 3rem) {
   .raw-inputs-duration { clip-path: inset(50%); }

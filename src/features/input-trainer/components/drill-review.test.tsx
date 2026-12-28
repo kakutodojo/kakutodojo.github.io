@@ -27,7 +27,7 @@ function enterFireballs(frames: string) {
   const session = drill.createSession()
   const toInput = createFrameInputSource()
   for (const frame of parseFrames(frames)) session.step(toInput(frame, DRILL_SIDES[options.side].facing))
-  const { attempts, holds } = session.getSnapshot()
+  const { attempts } = session.getSnapshot()
   return {
     attempts,
     inspect: (shown = attempts) => getText(renderMarkup(<AttemptInspector
@@ -35,12 +35,11 @@ function enterFireballs(frames: string) {
       scheme={SCHEME}
       side={options.side}
       attempts={shown}
-      holds={holds}
       context={{ i18n: DEFAULT_I18N, drill, notation: NOTATION }}
       stages={[{ name: '236P', input: '236P' }]}
       controllerNotation={CONTROLLER_NOTATION.xbox}
     />)),
-    summarize: () => getText(renderMarkup(<DrillSummary attempts={attempts} holds={holds} drill={drill} notation={NOTATION} controllerNotation={CONTROLLER_NOTATION.xbox} />)),
+    summarize: () => getText(renderMarkup(<DrillSummary attempts={attempts} drill={drill} notation={NOTATION} controllerNotation={CONTROLLER_NOTATION.xbox} />)),
   }
 }
 

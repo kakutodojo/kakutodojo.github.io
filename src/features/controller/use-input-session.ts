@@ -70,10 +70,9 @@ export function useInputSession<TSnapshot>({ recorder, pollDevices, createSessio
     const frames = boundaries.map((boundaryMs) => recorder.sample(boundaryMs))
     const current = session.current
     if (!current || frames.length === 0) return
-    const wasFinished = current.isFinished()
     const isLive = () => !current.isFinished() || current.isAwaitingRelease()
     for (const frame of frames) if (isLive()) current.step(frame)
-    if (!wasFinished || !isLive()) setSnapshot(current.getSnapshot())
+    setSnapshot(current.getSnapshot())
     if (!current.isFinished()) return
     if (!isLive()) session.current = undefined
     setStatus((shown) => shown === SESSION_STATUS.STOPPED ? shown : SESSION_STATUS.FINISHED)

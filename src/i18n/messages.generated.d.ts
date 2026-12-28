@@ -140,6 +140,9 @@ interface MessageValues {
   'inputTrainer.timeline.addInputDelay': { delay: string | number }
   'inputTrainer.timeline.barHelp': { delay: string | number }
   'inputTrainer.timeline.delayedBarHelp': { delay: string | number }
+  'inputTrainer.timeline.heldOverLimit': { seconds: string | number }
+  'inputTrainer.timeline.heldOverLimitHelp': { seconds: number }
+  'inputTrainer.timeline.heldOverLimitTitle': { seconds: number }
   'inputTrainer.timing.buttonAfterDirection': { delay: string | number }
   'inputTrainer.timing.buttonBeforeDirection': { delay: string | number }
   'inputTrainer.timing.buttonBeforeDirectionCount': { count: number }
@@ -380,6 +383,7 @@ declare module '@lingui/core' {
       | 'inputTrainer.summary.fastest'
       | 'inputTrainer.summary.statistics'
       | 'inputTrainer.summary.title'
+      | 'inputTrainer.timeline.afterMoveHelp'
       | 'inputTrainer.timeline.columnHelp'
       | 'inputTrainer.timeline.fadedBarHelp'
       | 'inputTrainer.timeline.gameRow'

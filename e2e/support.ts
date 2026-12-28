@@ -83,8 +83,18 @@ export const INPUT_TRAINER_PATHS = {
 
 export const DRILL_KEY_HOLD_MS = 35
 export const DRILL_GO_LABEL = 'Go!'
+export const DRILL_KEYS_LABEL = 'Keys and buttons'
 export const DRILL_START_LABEL = 'Start drill'
+export const DRILL_STATS_LABEL = 'Timing and press statistics'
 export const DRILL_SUMMARY_LABEL = 'Drill summary'
+
+export const RAW_INPUT_SELECTORS = {
+  bar: '.raw-inputs-bar',
+  extendedBar: '.raw-inputs-bar[data-after="true"]',
+  cappedBar: '.raw-inputs-bar[data-limit="true"]',
+  afterMove: '.raw-inputs-after',
+  duration: '.raw-inputs-duration',
+} as const
 
 export async function startDrill(page: Page) {
   await page.getByRole('button', { name: DRILL_START_LABEL }).click()

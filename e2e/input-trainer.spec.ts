@@ -1,5 +1,5 @@
 import { expect, test, type Page } from 'playwright/test'
-import { BINDING_SELECTORS, CONTROLLER_LAYOUT_BY_ID, CONTROLLER_LAYOUTS, DRILL_GO_LABEL, DRILL_KEY_HOLD_MS, DRILL_START_LABEL, DRILL_SUMMARY_LABEL, E2E_LABELS, GAME_CASES, INPUT_TRAINER_PATHS, SF6_SCHEME_CASES, enterFireball, selectControllerLayout, selectSf6Scheme, startDrill } from './support'
+import { BINDING_SELECTORS, CONTROLLER_LAYOUT_BY_ID, CONTROLLER_LAYOUTS, DRILL_GO_LABEL, DRILL_KEY_HOLD_MS, DRILL_KEYS_LABEL, DRILL_START_LABEL, DRILL_STATS_LABEL, DRILL_SUMMARY_LABEL, E2E_LABELS, GAME_CASES, INPUT_TRAINER_PATHS, RAW_INPUT_SELECTORS, SF6_SCHEME_CASES, enterFireball, selectControllerLayout, selectSf6Scheme, startDrill } from './support'
 
 const CUSTOMIZE_DRILL = 'Drill options'
 const BACK_TO_DRILL = 'Back to drill'
@@ -19,6 +19,12 @@ const STANDARD_GAMEPAD_BUTTON_COUNT = 16
 const STANDARD_GAMEPAD_BUTTON = { B: 1, X: 2, BACK: 8, START: 9 } as const
 const DRILL_RESTART_CHECK_MS = 140
 const TWO_ATTEMPT_TIMEOUT_MS = 4000
+const SINGLE_ATTEMPT_TIMELINE_PATH = `${INPUT_TRAINER_PATHS.drill}?reps=1&pause=0.5&delay=0`
+const DOWN_KEY = 's'
+const LIGHT_PUNCH_KEY = 't'
+const PRESS_DURATION_PATTERN = /^\d+ ms$/
+const TIMELINE_OVERFLOW_WAIT_MS = 600
+const MIN_VISIBLE_POST_MOVE_SHARE = 0.25
 
 // Poll on one frame and render on the next.
 async function waitForPoll(page: Page) {
@@ -86,7 +92,7 @@ test('runs a drill with the keyboard and explains both attempts', async ({ page 
 
   const summary = page.getByRole('region', { name: DRILL_SUMMARY_LABEL })
   await expect(summary).toContainText('1 of 2')
-  await summary.getByRole('button', { name: 'Timing and press statistics' }).click()
+  await summary.getByRole('button', { name: DRILL_STATS_LABEL }).click()
   await expect(summary.getByRole('row', { name: /^All buttons 2 \d+ ms/ }), 'the last button was let go after the drill').toBeVisible()
   await expect(summary.getByRole('row', { name: /^LP T 2 \d+ ms/ })).toBeVisible()
   await expect(summary.getByRole('row', { name: /^Down S 1 \d+ ms/ })).toBeVisible()
@@ -98,12 +104,12 @@ test('runs a drill with the keyboard and explains both attempts', async ({ page 
   await expect(inspector.getByLabel('Result of each part')).toContainText('Completed')
   await expect(inspector.getByLabel('What you entered')).toContainText('LP')
   await expect(inspector.getByLabel('Frame by frame')).toContainText('LP')
-  const keys = inspector.getByRole('region', { name: 'Keys and buttons' })
+  const keys = inspector.getByRole('region', { name: DRILL_KEYS_LABEL })
   await expect(keys.getByRole('term')).toHaveText(['Game', 'S', 'D', 'T'])
-  await expect(keys.locator('.raw-inputs-bar').first()).toHaveText(/^\d+ ms$/)
+  await expect(keys.locator(RAW_INPUT_SELECTORS.bar).first()).toHaveText(PRESS_DURATION_PATTERN)
   await expect(keys.getByLabel('Timing between inputs')).toContainText(/Down \+ Right were held together for \d+ ms/)
   const getX = async (selector: string) => (await keys.locator(selector).last().boundingBox())?.x ?? 0
-  const getShownDelay = async () => await getX('.raw-inputs-read') - await getX('.raw-inputs-bar')
+  const getShownDelay = async () => await getX('.raw-inputs-read') - await getX(RAW_INPUT_SELECTORS.bar)
   const shownDelay = await getShownDelay()
   await keys.getByRole('checkbox', { name: 'Add the input delay (2 frames)' }).check()
   expect(await getShownDelay(), 'the press moves to where the game read it').toBeLessThan(shownDelay)
@@ -363,7 +369,7 @@ test('plays with a gamepad and remaps one of its buttons', async ({ page }) => {
   await setPad(GAMEPAD_AXES.NEUTRAL, [])
   await expect(page.getByText(DRILL_GO_LABEL, { exact: true })).toBeVisible()
   await setPad(GAMEPAD_AXES.DOWN, [STANDARD_GAMEPAD_BUTTON.BACK])
-  const keys = page.getByRole('region', { name: 'Keys and buttons' })
+  const keys = page.getByRole('region', { name: DRILL_KEYS_LABEL })
   await expect(keys.getByRole('term')).toHaveText(['Game', 'Back', 'Stick ↓'])
   await expect(keys).toContainText('less exact')
 })
@@ -646,7 +652,7 @@ test('measures a button that is let go after the drill was stopped', async ({ pa
   await expect(page.getByText('Drill stopped')).toBeVisible()
   await page.keyboard.up('t')
   const summary = page.getByRole('region', { name: DRILL_SUMMARY_LABEL })
-  await summary.getByRole('button', { name: 'Timing and press statistics' }).click()
+  await summary.getByRole('button', { name: DRILL_STATS_LABEL }).click()
   await expect(summary.getByRole('row', { name: /^LP T 1 \d+ ms/ })).toBeVisible()
   await expect(page.getByText('Drill stopped')).toBeVisible()
 })
@@ -740,4 +746,68 @@ test('copies the configured drill as a shareable link', async ({ page, context }
   expect(Object.fromEntries(shareUrl.searchParams)).toMatchObject({
     reps: '7', side: 'p2', scheme: 'classic', delay: '2', timeout: '5',
   })
+})
+
+test('draws full press lengths after the move and stops a held button at the 1-second limit', async ({ page }) => {
+  await page.goto(SINGLE_ATTEMPT_TIMELINE_PATH)
+  await startDrill(page)
+  await page.keyboard.down(LIGHT_PUNCH_KEY)
+  const keys = page.getByRole('region', { name: DRILL_KEYS_LABEL })
+  await expect(keys.locator(RAW_INPUT_SELECTORS.cappedBar)).toHaveText('> 1 s')
+  await expect(keys.locator(RAW_INPUT_SELECTORS.extendedBar).locator(RAW_INPUT_SELECTORS.afterMove)).toHaveCount(1)
+  await expect(keys).toContainText('The striped part of a bar came after the move and did not affect the result.')
+  await expect(keys).toContainText('A press held for more than 1 second after the move stops recording there and stays out of the averages.')
+  await page.keyboard.up(LIGHT_PUNCH_KEY)
+
+  const summary = page.getByRole('region', { name: DRILL_SUMMARY_LABEL })
+  await expect(summary.getByRole('button', { name: DRILL_STATS_LABEL })).toHaveCount(0)
+})
+
+test('shows a release after the drill while another key is still held', async ({ page }) => {
+  await page.goto(SINGLE_ATTEMPT_TIMELINE_PATH)
+  await startDrill(page)
+  await page.keyboard.down(DOWN_KEY)
+  await page.keyboard.down(LIGHT_PUNCH_KEY)
+  const keys = page.getByRole('region', { name: DRILL_KEYS_LABEL })
+  await expect(keys).toBeVisible()
+  await page.keyboard.up(DOWN_KEY)
+  const measuredWhileRecording = keys.locator('dl').filter({
+    has: page.locator(RAW_INPUT_SELECTORS.duration, { hasText: PRESS_DURATION_PATTERN }),
+    hasNot: page.locator(RAW_INPUT_SELECTORS.cappedBar),
+  })
+  await expect(measuredWhileRecording).toBeVisible()
+  await page.keyboard.up(LIGHT_PUNCH_KEY)
+})
+
+test('scrolls the timeline to the end of the move until the player scrolls it', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto(`${INPUT_TRAINER_PATHS.drill}?reps=2&pause=0.5&delay=1&timeout=2.5`)
+  await startDrill(page)
+  await page.waitForTimeout(TIMELINE_OVERFLOW_WAIT_MS)
+  await page.keyboard.down(LIGHT_PUNCH_KEY)
+  const keys = page.getByRole('region', { name: DRILL_KEYS_LABEL })
+  const timeline = keys.getByRole('region', { name: 'Scrollable frame timeline' })
+  const limitedBar = keys.locator(RAW_INPUT_SELECTORS.cappedBar)
+  const getScrollLeft = () => timeline.evaluate((element) => (element as unknown as { scrollLeft: number }).scrollLeft)
+  await expect(limitedBar).toBeVisible()
+  const timelineBounds = (await timeline.boundingBox())!
+  const afterBounds = (await limitedBar.locator(RAW_INPUT_SELECTORS.afterMove).boundingBox())!
+  const shownAfterWidth = timelineBounds.x + timelineBounds.width - afterBounds.x
+  expect(shownAfterWidth, 'the longer recording is scrolled into view').toBeGreaterThan(timelineBounds.width * MIN_VISIBLE_POST_MOVE_SHARE)
+  await page.keyboard.up(LIGHT_PUNCH_KEY)
+
+  await expect(page.getByRole('region', { name: DRILL_SUMMARY_LABEL })).toBeVisible()
+  const inspector = page.getByRole('region', { name: ATTEMPT_INSPECTOR_LABEL })
+  const [firstAttempt, secondAttempt] = [1, 2].map((number) => inspector.getByRole('button', { name: new RegExp(`Attempt ${number}\\b`) }))
+  await firstAttempt!.click()
+  const autoScrollLeft = await getScrollLeft()
+  expect(autoScrollLeft).toBeGreaterThan(0)
+  await timeline.evaluate((element) => { (element as unknown as { scrollLeft: number }).scrollLeft = 0 })
+  await keys.getByRole('checkbox').click()
+  await expect(keys).toContainText('Each bar is moved')
+  expect(await getScrollLeft(), 'a manual position is kept').toBe(0)
+
+  await secondAttempt!.click()
+  await firstAttempt!.click()
+  expect(await getScrollLeft(), 'opening an attempt scrolls again').toBeCloseTo(autoScrollLeft, 0)
 })

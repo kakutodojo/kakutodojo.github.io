@@ -1296,6 +1296,10 @@ msgid "inputTrainer.timeline.addInputDelay"
 msgstr "Add the input delay ({delay})"
 
 #: src/features/input-trainer/components/raw-input-timeline.tsx
+msgid "inputTrainer.timeline.afterMoveHelp"
+msgstr "The striped part of a bar came after the move and did not affect the result."
+
+#: src/features/input-trainer/components/raw-input-timeline.tsx
 msgid "inputTrainer.timeline.barHelp"
 msgstr "Each bar starts when you pressed. The game reads it {delay} later."
 
@@ -1318,6 +1322,18 @@ msgstr "Browsers report a pad once per screen refresh, so its times are less exa
 #: src/features/input-trainer/components/raw-input-timeline.tsx
 msgid "inputTrainer.timeline.gameRow"
 msgstr "Game"
+
+#: src/features/input-trainer/components/raw-input-timeline.tsx
+msgid "inputTrainer.timeline.heldOverLimit"
+msgstr "> {seconds} s"
+
+#: src/features/input-trainer/components/raw-input-timeline.tsx
+msgid "inputTrainer.timeline.heldOverLimitHelp"
+msgstr "A press held for more than {seconds, plural, one {# second} other {# seconds}} after the move stops recording there and stays out of the averages."
+
+#: src/features/input-trainer/components/raw-input-timeline.tsx
+msgid "inputTrainer.timeline.heldOverLimitTitle"
+msgstr "Held for more than {seconds, plural, one {# second} other {# seconds}}"
 
 #: src/features/input-trainer/components/raw-input-timeline.tsx
 msgid "inputTrainer.timeline.scrollArea"

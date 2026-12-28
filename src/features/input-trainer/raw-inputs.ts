@@ -3,6 +3,10 @@ import { getDirectionStep } from '@/engine/implementations/2d/sequence/samples'
 import type { SessionInputFrame } from '@/engine/loading/session-input'
 import { FRAME_MILLISECONDS } from '@/features/controller/frame-clock'
 import type { InputRuns } from '@/features/controller/input-recorder'
+import { DEFAULT_FRAMES_PER_SECOND } from '@/features/training/constants'
+
+export const PRESS_RECORDING_LIMIT_SECONDS = 1
+export const PRESS_RECORDING_LIMIT_FRAMES = PRESS_RECORDING_LIMIT_SECONDS * DEFAULT_FRAMES_PER_SECOND
 
 type RealFrame = { tick: number; endMs: number }
 
@@ -15,72 +19,130 @@ export type AttemptTimes = {
   closedMs: number
 }
 
+export type AttemptWindow = Pick<AttemptTimes, 'startMs' | 'closedMs'>
+
+export type RecordedAttempt = {
+  times: AttemptTimes
+  holds: readonly InputSourceHold[]
+}
+
 type RecordedTiming = SessionInputFrame['timing']
 
 type RawInputLog = {
-  add: (tick: number, timing: RecordedTiming) => void
-  addHolds: (timing: RecordedTiming) => void
-  getHolds: () => readonly InputSourceHold[]
-  takeAttempt: (goTick: number, endTick: number) => AttemptTimes
+  add: (tick: number, timing: RecordedTiming) => ReadonlyMap<number, RecordedAttempt>
+  openAttempt: (id: number, goTick: number, endTick: number) => RecordedAttempt
+  hasOpenRecordings: () => boolean
 }
+
+type Recording = Omit<AttemptTimes, 'frames'> & { endTickEndMs: number }
 
 function getStartMs({ endMs }: Pick<RealFrame, 'endMs'>): number {
   return endMs - FRAME_MILLISECONDS
 }
 
+function getRecordingTicks({ endTick, inputDelayFrames }: Pick<AttemptTimes, 'endTick' | 'inputDelayFrames'>) {
+  return { lastReadTick: endTick - inputDelayFrames, limitTick: endTick + PRESS_RECORDING_LIMIT_FRAMES }
+}
+
+function isInRecording({ startMs, endMs = Infinity }: InputSourceHold, recording: Pick<Recording, 'startMs' | 'endTickEndMs'>): boolean {
+  return endMs > recording.startMs && startMs <= recording.endTickEndMs
+}
+
+function clipHoldEnd(hold: InputSourceHold, maxEndMs = Infinity): InputSourceHold {
+  return hold.endMs !== undefined && hold.endMs > maxEndMs ? { ...hold, endMs: undefined } : hold
+}
+
 export function createRawInputLog(inputDelayFrames: number): RawInputLog {
   let frames: RealFrame[] = []
-  let holds: InputSourceHold[] = []
-  const heldIndexes = new Map<string, number>()
+  const holds: InputSourceHold[] = []
+  const openHoldIndexes = new Map<string, number>()
+  const openRecordings = new Map<number, Recording>()
 
-  const addHolds: RawInputLog['addHolds'] = (timing) => {
+  const addHolds = (timing: RecordedTiming): InputSourceHold[] => {
+    const released: InputSourceHold[] = []
     for (const hold of timing?.sourceHolds ?? []) {
       const id = `${hold.sourceId}:${hold.startMs}`
-      const index = heldIndexes.get(id)
-      if (index === undefined) {
-        if (hold.endMs === undefined) heldIndexes.set(id, holds.length)
-        holds = [...holds, hold]
+      const openIndex = openHoldIndexes.get(id)
+      if (openIndex === undefined) {
+        // A tap and the next press can share a rounded timestamp.
+        if (hold.endMs === undefined) openHoldIndexes.set(id, holds.length)
+        holds.push(hold)
       } else if (hold.endMs !== undefined) {
-        heldIndexes.delete(id)
-        holds = [...holds.slice(0, index), hold, ...holds.slice(index + 1)]
+        openHoldIndexes.delete(id)
+        holds[openIndex] = hold
+        released.push(hold)
       }
+    }
+    return released
+  }
+
+  const capture = ({ endTickEndMs, ...times }: Recording): RecordedAttempt & { isClosed: boolean } => {
+    const { goTick, endTick, startMs } = times
+    const { limitTick } = getRecordingTicks(times)
+    const attemptHolds = holds.filter((hold) => isInRecording(hold, { startMs, endTickEndMs }))
+    const releases = attemptHolds.filter((hold) => hold.startMs > startMs).map(({ endMs = Infinity }) => endMs)
+    const lastReleaseMs = Math.max(0, ...releases)
+    const taken = frames.filter(({ tick }) => tick >= goTick && tick <= limitTick)
+    const closeIndex = taken.findIndex(({ tick, endMs }) => tick === limitTick || (tick >= endTick && endMs >= lastReleaseMs))
+    const recordedFrames = closeIndex < 0 ? taken : taken.slice(0, closeIndex + 1)
+    const recordedEndMs = recordedFrames.at(-1)?.endMs
+    return {
+      times: { ...times, frames: recordedFrames },
+      holds: attemptHolds.map((hold) => clipHoldEnd(hold, recordedEndMs)),
+      isClosed: closeIndex >= 0 || releases.length === 0,
     }
   }
 
   return {
     add(tick, timing) {
       if (timing) frames.push({ tick, endMs: timing.sampledAtMs })
-      addHolds(timing)
+      const released = addHolds(timing)
+      const updates = new Map<number, RecordedAttempt>()
+      for (const [id, recording] of openRecordings) {
+        const isAtLimit = tick >= getRecordingTicks(recording).limitTick
+        if (!isAtLimit && !released.some((hold) => isInRecording(hold, recording))) continue
+        const { isClosed, ...recorded } = capture(recording)
+        updates.set(id, recorded)
+        if (isClosed || isAtLimit) openRecordings.delete(id)
+      }
+      return updates
     },
-    addHolds,
-    getHolds: () => holds,
-    takeAttempt(goTick, endTick) {
-      const taken = frames.filter(({ tick }) => tick >= goTick && tick <= endTick)
-      const [first] = taken
-      // This is the last frame the game read before the attempt ended.
-      const lastRead = taken.filter(({ tick }) => tick <= endTick - inputDelayFrames).at(-1)
-      const closedMs = (lastRead ?? taken.at(-1) ?? frames.at(-1))?.endMs ?? 0
+    openAttempt(id, goTick, endTick) {
+      const { lastReadTick } = getRecordingTicks({ endTick, inputDelayFrames })
+      const attemptFrames = frames.filter(({ tick }) => tick >= goTick && tick <= endTick)
+      const [first] = attemptFrames
+      const last = attemptFrames.at(-1) ?? frames.at(-1)
+      const lastRead = attemptFrames.filter(({ tick }) => tick <= lastReadTick).at(-1)
+      const closedMs = (lastRead ?? last)?.endMs ?? 0
+      const recording: Recording = { goTick, endTick, inputDelayFrames, startMs: first ? getStartMs(first) : closedMs, closedMs, endTickEndMs: last?.endMs ?? 0 }
+      const { isClosed, ...recorded } = capture(recording)
+      if (!isClosed) openRecordings.set(id, recording)
       // Input delay can make attempt windows overlap.
-      frames = frames.filter(({ tick }) => tick > endTick - inputDelayFrames)
-      return { frames: taken, goTick, endTick, inputDelayFrames, startMs: first ? getStartMs(first) : closedMs, closedMs }
+      const firstNeededTick = Math.min(lastReadTick + 1, ...[...openRecordings.values()].map((open) => open.goTick))
+      frames = frames.filter(({ tick }) => tick >= firstNeededTick)
+      return recorded
     },
+    hasOpenRecordings: () => openRecordings.size > 0,
   }
 }
 
-export function beganDuring({ startMs }: InputSourceHold, attempt: Pick<AttemptTimes, 'startMs' | 'closedMs'>): boolean {
+export function beganDuring({ startMs }: InputSourceHold, attempt: AttemptWindow): boolean {
   return startMs > attempt.startMs && startMs <= attempt.closedMs
 }
 
 type TimelineSpan = { start: number; length: number }
 
-type TimelineBar = TimelineSpan & {
+export type TimelineBar = TimelineSpan & {
+  afterLength: number
   durationMs?: number
   isCarriedOver: boolean
+  isHeldPastLimit: boolean
 }
 
 export type RawInputTimeline = {
   startTick: number
   frameCount: number
+  moveFrameCount: number
   reads: readonly (TimelineSpan & { startTick: number; direction?: Direction; pressed: readonly string[] })[]
   sources: readonly { sourceId: string; bars: readonly TimelineBar[] }[]
   hasPolledSource: boolean
@@ -96,33 +158,66 @@ type RawInputTimelineOptions = {
 export function getRawInputTimeline({ attempt, holds: allHolds, runs, addsInputDelay }: RawInputTimelineOptions): RawInputTimeline {
   const { frames, goTick, endTick, inputDelayFrames, startMs: attemptStartMs } = attempt
   const shiftFrames = addsInputDelay ? inputDelayFrames : 0
-  const frameCount = endTick - goTick + 1
-  const getUnlimitedPosition = (timeMs: number) => {
+  const moveFrameCount = endTick - goTick + 1
+  const { lastReadTick, limitTick } = getRecordingTicks(attempt)
+  const cutoff = lastReadTick - goTick + 1 + shiftFrames
+  const lastFrameTick = frames.at(-1)?.tick ?? endTick
+  const openPressEnd = Math.max(moveFrameCount, lastFrameTick - goTick + 1 + shiftFrames)
+
+  const getPosition = (timeMs: number): number | undefined => {
     const frame = frames.find(({ endMs }) => timeMs <= endMs)
-    if (!frame) return frameCount
-    const progress = Math.max(0, timeMs - getStartMs(frame)) / FRAME_MILLISECONDS
+    if (!frame) return undefined
+    // Rounding can push a boundary past one frame.
+    const progress = Math.min(1, Math.max(0, timeMs - getStartMs(frame)) / FRAME_MILLISECONDS)
     return frame.tick - goTick + progress + shiftFrames
   }
-  const getPosition = (timeMs: number) => Math.min(frameCount, getUnlimitedPosition(timeMs))
+
+  const isOnBoundary = (timeMs: number): boolean => frames.some(({ endMs }) => endMs === timeMs)
+
   // A press on the boundary belongs to the closing frame.
-  const getStart = (timeMs: number) => {
-    const isOnBoundary = frames.some(({ endMs }) => endMs === timeMs)
-    return isOnBoundary ? Math.min(frameCount, Math.max(0, getUnlimitedPosition(timeMs) - 1)) : getPosition(timeMs)
+  const getStart = (timeMs: number): number => {
+    const position = getPosition(timeMs)
+    if (position === undefined) return Infinity
+    return isOnBoundary(timeMs) ? Math.max(0, position - 1) : position
   }
-  const holds = allHolds.filter(({ startMs, endMs = Infinity }) => endMs > attemptStartMs && getStart(startMs) < frameCount)
-  const getBar = ({ startMs, endMs }: InputSourceHold): TimelineBar => {
+
+  // The poll that detects release already reads the button as up.
+  const getReleaseEnd = ({ source, startMs }: InputSourceHold, endMs: number): number | undefined => {
+    const position = getPosition(endMs)
+    if (position === undefined || source !== INPUT_EDGE_SOURCE.POLLED || !isOnBoundary(endMs)) return position
+    return Math.max(getStart(startMs), position - 1)
+  }
+
+  const holds = allHolds.filter(({ startMs, endMs = Infinity }) => endMs > attemptStartMs && getStart(startMs) < moveFrameCount)
+
+  const isCarriedOver = ({ startMs }: InputSourceHold): boolean => startMs <= attemptStartMs
+
+  const getMeasuredEnd = (hold: InputSourceHold): number | undefined => {
+    if (hold.endMs !== undefined) return getReleaseEnd(hold, hold.endMs)
+    return isCarriedOver(hold) ? undefined : openPressEnd
+  }
+
+  const frameCount = Math.max(moveFrameCount, ...holds.map((hold) => Math.ceil(getMeasuredEnd(hold) ?? 0)))
+
+  const getBar = (hold: InputSourceHold): TimelineBar => {
+    const { startMs, endMs } = hold
     const start = getStart(startMs)
+    const end = getMeasuredEnd(hold) ?? frameCount
     return {
       start,
-      length: (endMs === undefined ? frameCount : getPosition(endMs)) - start,
+      length: end - start,
+      afterLength: Math.max(0, end - Math.max(start, cutoff)),
       durationMs: endMs === undefined ? undefined : endMs - startMs,
-      isCarriedOver: startMs <= attemptStartMs,
+      isCarriedOver: isCarriedOver(hold),
+      isHeldPastLimit: endMs === undefined && lastFrameTick >= limitTick && !isCarriedOver(hold),
     }
   }
+
   const sourceIds = [...new Set(holds.map(({ sourceId }) => sourceId))]
   return {
     startTick: goTick,
     frameCount,
+    moveFrameCount,
     reads: runs.map(({ startTick, frames: length, direction, held }, index) => {
       const previous = runs[index - 1]
       const isSameDirection = previous && getDirectionStep(previous.direction, AXIS_POSITIVE) === getDirectionStep(direction, AXIS_POSITIVE)

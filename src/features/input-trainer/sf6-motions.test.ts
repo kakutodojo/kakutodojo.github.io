@@ -103,6 +103,12 @@ describe('SF6 motions', () => {
     expect(enter('qcf-k', '236', 'MP+MK')).toBe('MP+MK')
   })
 
+  it('still replaces a finished 236P with an OD move or throw on the next frame', () => {
+    expect(play('qcf-p', '2 3 6+LP 6+MP').move).toBe('236PP')
+    expect(play('qcf-p', '2 3 6+LP 6+LK').move).toBe('LP+LK')
+    expect(play('qcf-p', '2 3 6+LP 6 6+MP').move).toBe(SUCCESS)
+  })
+
   it('names a special of another motion as the wrong move', () => {
     expect(play('qcf-p', '2 1 4+LP').move).toBe('214P')
     expect(play('qcf-k', '2 1 4+LK').move).toBe('214K')

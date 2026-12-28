@@ -5,6 +5,7 @@ import { STICK_CONTROL } from '@/engine/implementations/controllers/stick'
 import { CONTROLLER_NOTATION } from '@/features/training/constants'
 import { createCommandNotation } from '@/lib/notation-format'
 import { NOTATION_PROFILES } from '@/lib/notation-profiles'
+import { PRESS_RECORDING_LIMIT_FRAMES } from '../raw-inputs'
 import { InputTrainerProvider, useInputTrainer, type InputTrainer } from './input-trainer-context'
 import { PressStatsTable } from './press-stats-table'
 import { RawInputTimelineView } from './raw-input-timeline'
@@ -63,7 +64,9 @@ describe('timing statistics', () => {
 })
 
 describe('raw input timeline', () => {
-  const render = (props: Partial<ComponentProps<typeof RawInputTimelineView>> = {}) => getText(renderMarkup(<RawInputTimelineView
+  type TimelineProps = Partial<ComponentProps<typeof RawInputTimelineView>>
+  const defaultFrameCount = 12
+  const renderTimeline = (props: TimelineProps = {}) => renderMarkup(<RawInputTimelineView
     gameId="test"
     scheme={SCHEME}
     facing={AXIS_POSITIVE}
@@ -75,16 +78,18 @@ describe('raw input timeline', () => {
     onInputDelayChange={() => undefined}
     timeline={{
       startTick: 0,
-      frameCount: 12,
+      frameCount: defaultFrameCount,
+      moveFrameCount: defaultFrameCount,
       hasPolledSource: true,
       reads: [{ startTick: 3, start: 3, length: 2, direction: { vertical: AXIS_NEGATIVE }, pressed: ['LP'] }],
       sources: [
-        { sourceId: 'KeyS', bars: [{ start: 0, length: 3, isCarriedOver: true, durationMs: 400 }] },
-        { sourceId: 'KeyT', bars: [{ start: 1, length: 2, isCarriedOver: false, durationMs: 35 }, { start: 9, length: 3, isCarriedOver: false }] },
+        { sourceId: 'KeyS', bars: [{ start: 0, length: 3, afterLength: 0, isCarriedOver: true, isHeldPastLimit: false, durationMs: 400 }] },
+        { sourceId: 'KeyT', bars: [{ start: 1, length: 2, afterLength: 0, isCarriedOver: false, isHeldPastLimit: false, durationMs: 35 }, { start: 9, length: 3, afterLength: 0, isCarriedOver: false, isHeldPastLimit: false }] },
       ],
     }}
     {...props}
-  />))
+  />)
+  const render = (props?: TimelineProps) => getText(renderTimeline(props))
 
   it('shows what the game read above the time of each key', () => {
     const text = render()
@@ -101,7 +106,35 @@ describe('raw input timeline', () => {
   })
 
   it('stays hidden without a key', () => {
-    expect(render({ timeline: { startTick: 0, frameCount: 5, hasPolledSource: false, reads: [], sources: [] } })).toBe('')
+    const frameCount = 5
+    expect(render({ timeline: { startTick: 0, frameCount, moveFrameCount: frameCount, hasPolledSource: false, reads: [], sources: [] } })).toBe('')
+  })
+
+  it('marks the part of a bar after the move and a press held past the 1-second limit', () => {
+    const moveFrameCount = 4
+    const moveFrameIndex = moveFrameCount - 1
+    const markup = renderTimeline({
+      timeline: {
+        startTick: 0,
+        frameCount: moveFrameCount + PRESS_RECORDING_LIMIT_FRAMES,
+        moveFrameCount,
+        hasPolledSource: false,
+        reads: [{ startTick: moveFrameIndex, start: moveFrameIndex, length: 1, pressed: ['LP'] }],
+        sources: [
+          { sourceId: 'KeyS', bars: [{ start: 2, length: 5, afterLength: 3, isCarriedOver: false, isHeldPastLimit: false, durationMs: 83 }] },
+          { sourceId: 'KeyT', bars: [{ start: moveFrameIndex, length: PRESS_RECORDING_LIMIT_FRAMES + 1, afterLength: PRESS_RECORDING_LIMIT_FRAMES, isCarriedOver: false, isHeldPastLimit: true }] },
+        ],
+      },
+    })
+    expect(markup).toContain('data-after="true"')
+    expect(markup).toContain('data-limit="true"')
+    expect(markup).toContain('class="raw-inputs-after"')
+    expect(markup).toContain('title="Held for more than 1 second"')
+    const text = getText(markup)
+    expect(text).toContain('83 ms')
+    expect(text).toContain('&gt; 1 s')
+    expect(text).toContain('The striped part of a bar came after the move and did not affect the result.')
+    expect(text).toContain('A press held for more than 1 second after the move stops recording there and stays out of the averages.')
   })
 })
 

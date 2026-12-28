@@ -76,10 +76,10 @@ describe('double taps', () => {
   it('limits the first tap and the neutral after it', () => {
     expect(read('66', `6*${TAP_FRAMES} 5*${TAP_FRAMES} 6`).completed).toBe(true)
     expect(read('66', `6*${OVER_TAP_LIMIT_FRAMES} 5 6`)).toMatchObject({
-      completed: false, missed: [{ check: SEQUENCE_CHECK.DOUBLE_TAP_HOLD, actual: OVER_TAP_LIMIT_FRAMES, allowed: TAP_FRAMES, direction: DIRECTION_STEP.FORWARD }],
+      completed: false, missed: [{ check: SEQUENCE_CHECK.DOUBLE_TAP_HOLD, actual: OVER_TAP_LIMIT_FRAMES, allowed: TAP_FRAMES, inputs: { direction: DIRECTION_STEP.FORWARD } }],
     })
     expect(read('66', `6 5*${OVER_TAP_LIMIT_FRAMES} 6`)).toMatchObject({
-      completed: false, missed: [{ check: SEQUENCE_CHECK.DOUBLE_TAP_NEUTRAL, actual: OVER_TAP_LIMIT_FRAMES, allowed: TAP_FRAMES, direction: DIRECTION_STEP.FORWARD }],
+      completed: false, missed: [{ check: SEQUENCE_CHECK.DOUBLE_TAP_NEUTRAL, actual: OVER_TAP_LIMIT_FRAMES, allowed: TAP_FRAMES, inputs: { direction: DIRECTION_STEP.FORWARD } }],
     })
   })
 
@@ -87,10 +87,10 @@ describe('double taps', () => {
     const motions = { 22: { stepGapFrames: TAP_FRAMES * 2, doubleTapFrames: TAP_FRAMES } }
     expect(read('22P', `2 5*${TAP_FRAMES} 2+P`, { motions }).completed).toBe(true)
     expect(read('22P', `2*${OVER_TAP_LIMIT_FRAMES} 5 2+P`, { motions })).toMatchObject({
-      completed: false, missed: [{ check: SEQUENCE_CHECK.DOUBLE_TAP_HOLD, actual: OVER_TAP_LIMIT_FRAMES, allowed: TAP_FRAMES, direction: DIRECTION_STEP.DOWN }],
+      completed: false, missed: [{ check: SEQUENCE_CHECK.DOUBLE_TAP_HOLD, actual: OVER_TAP_LIMIT_FRAMES, allowed: TAP_FRAMES, inputs: { direction: DIRECTION_STEP.DOWN } }],
     })
     expect(read('22P', `2 5*${OVER_TAP_LIMIT_FRAMES} 2+P`, { motions })).toMatchObject({
-      completed: false, missed: [{ check: SEQUENCE_CHECK.DOUBLE_TAP_NEUTRAL, actual: OVER_TAP_LIMIT_FRAMES, allowed: TAP_FRAMES, direction: DIRECTION_STEP.DOWN }],
+      completed: false, missed: [{ check: SEQUENCE_CHECK.DOUBLE_TAP_NEUTRAL, actual: OVER_TAP_LIMIT_FRAMES, allowed: TAP_FRAMES, inputs: { direction: DIRECTION_STEP.DOWN } }],
     })
     expect(read('22P', '2 3 5 2+P', { motions }).completed).toBe(false)
   })
@@ -149,18 +149,18 @@ describe('missing directions and optional forms', () => {
     expect(read('236P', '2 6+P', { motions }).completed).toBe(true)
     expect(read('236P', '2 6+P', { motions, exact: true })).toMatchObject({
       completed: false,
-      missed: [{ check: SEQUENCE_CHECK.MISSING_DIRECTION, direction: DIRECTION_STEP.DOWN_FORWARD }],
+      missed: [{ check: SEQUENCE_CHECK.MISSING_DIRECTION, inputs: { direction: DIRECTION_STEP.DOWN_FORWARD } }],
     })
   })
 
   it('names a missing cardinal direction even when the gap is slow', () => {
     expect(read('623P', '6 3+P')).toMatchObject({
       completed: false,
-      missed: [{ check: SEQUENCE_CHECK.MISSING_DIRECTION, direction: DIRECTION_STEP.DOWN }],
+      missed: [{ check: SEQUENCE_CHECK.MISSING_DIRECTION, inputs: { direction: DIRECTION_STEP.DOWN } }],
     })
     expect(read('623P', '6 5*12 3+P')).toMatchObject({
       completed: false,
-      missed: [{ check: SEQUENCE_CHECK.MISSING_DIRECTION, direction: DIRECTION_STEP.DOWN }],
+      missed: [{ check: SEQUENCE_CHECK.MISSING_DIRECTION, inputs: { direction: DIRECTION_STEP.DOWN } }],
     })
   })
 })

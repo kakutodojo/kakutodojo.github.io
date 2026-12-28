@@ -274,7 +274,7 @@ function makeSkipMiss(run: SequenceRun, walk: Walk, skipped: LaterEntry, slowSte
     check: SEQUENCE_CHECK.MISSING_DIRECTION,
     actual: MATCHED_STEPS_IN_SKIP,
     allowed: skippedSteps,
-    direction,
+    inputs: { direction },
     tick: sample.tick,
     matched: [...walk.matched, makeDirectionEntry(run, skipped.step, sample, skipped.index, walk.lastMatchedTick).entry],
     matchedAfterSkip: findFollowingEntries(run, walk, skipped),
@@ -351,8 +351,10 @@ function walkPlainStep(run: SequenceRun, step: DirectionStepMatch, walk: Walk, a
       check: SEQUENCE_CHECK.DIRECTION_STEP_GAP,
       actual: sample.tick - (walk.stepGapOriginTick ?? sample.tick),
       allowed: getStepGapFrames(run, walk),
-      direction: previousEntry && getMatchedInputName(previousEntry),
-      nextDirection: getMatchedDirectionStep(sample, step),
+      inputs: {
+        direction: previousEntry && getMatchedInputName(previousEntry),
+        nextDirection: getMatchedDirectionStep(sample, step),
+      },
       tick: sample.tick,
       matched: walk.matched,
     })

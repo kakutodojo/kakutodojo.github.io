@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { BUTTON_EDGE, INPUT_EDGE_KIND } from '@/engine'
 import { DIRECTION_STEP, NEUTRAL_NUMPAD_DIRECTION } from '@/engine/implementations/2d/directions'
+import { SEQUENCE_CHECK } from '@/engine/implementations/2d/sequence/checks'
 import { createFrameInputSource, parseFrames } from '@/engine/implementations/2d/sequence/test-harness'
 import { ATTEMPT_END_REASON } from '@/engine/implementations/game-modes/input-exercise'
 import { DEFAULT_COUNTDOWN_FRAMES, DEFAULT_TIMEOUT_FRAMES } from '@/engine/implementations/game-modes/input-exercise-goal'
@@ -9,7 +10,7 @@ import type { InputExercise, InputScheme } from '@/features/training/types'
 import { DEFAULT_I18N } from '@/i18n/messages'
 import { createCommandNotation } from '@/lib/notation-format'
 import { NOTATION_PROFILES } from '@/lib/notation-profiles'
-import { ATTEMPT_CAUSE_KIND, getAttemptCause } from './attempt-cause'
+import { ATTEMPT_CAUSE_KIND, getAttemptCause, getMissCause, MISS_SUBJECT } from './attempt-cause'
 import { getAttemptReview } from './drill-feedback'
 import { DRILL_SIDES, resolveDrillOptions } from './drill-options'
 import { createDrill, type DrillGame } from './drill-session'
@@ -196,6 +197,14 @@ describe('attempt causes and feedback', () => {
 
     const lateFullChord = runExercise({ id: 'full', name: 'Full', input: '236LP+MP+HP' }, `2 3 6 5*8 5+LP+MP+HP ${WAIT_FOR_TIMEOUT}`, PLAIN_GAME)
     expect(lateFullChord.badge.cue, 'same name when every button was pressed').toBe('Press PPP as you reach 6.')
+  })
+
+  it('finds the cause of every failed check that has no measured inputs', () => {
+    const { context: { drill } } = playExercise(QUARTER_CIRCLE_FORWARD, '2 3 6+LP 5*20')
+    for (const check of Object.values(SEQUENCE_CHECK)) {
+      const miss = { check, stage: 0, tick: 1, actual: 5, allowed: 3 }
+      expect(getMissCause(miss, { drill, subject: MISS_SUBJECT.BUTTON }), check).toHaveProperty('kind')
+    }
   })
 
   it('says that a held button or a part of a chord came before the last direction', () => {

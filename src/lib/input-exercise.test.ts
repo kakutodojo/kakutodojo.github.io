@@ -671,7 +671,7 @@ describe('real time', () => {
       { sampledAtMs: 32, edges: [edge('right', 'press', 20), edge('down', 'release', 26), edge('P', 'press', 28, 'button')] },
     ])?.report
     expect(report?.unseenInputs).toEqual([{ input: 'down-forward', inputKind: 'control', tick: 2, durationMs: 6 }])
-    expect(report?.analysis.missed).toMatchObject([{ check: SEQUENCE_CHECK.MISSING_DIRECTION, direction: DIRECTION_STEP.DOWN_FORWARD }])
+    expect(report?.analysis.missed).toMatchObject([{ check: SEQUENCE_CHECK.MISSING_DIRECTION, inputs: { direction: DIRECTION_STEP.DOWN_FORWARD } }])
     expect(exercise.state.players[0]?.inputHistory[1]?.timing?.sampledTick).toBe(2)
   })
 })

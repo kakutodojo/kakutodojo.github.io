@@ -14,13 +14,14 @@ export type MeasuredInputs = {
   heldInput?: string
 }
 
-export type MissedCheck = MeasuredInputs & {
+export type MissedCheck = {
   check: string
   stage: number
   tick: number
   // Early timing uses negative offsets.
   actual: number
   allowed: number
+  inputs?: MeasuredInputs
 }
 
 type StageHold = {

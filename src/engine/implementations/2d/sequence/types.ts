@@ -62,11 +62,12 @@ export type StagePartial = {
   readerData?: Record<string, unknown>
 }
 
-export type StageMiss = MeasuredInputs & {
+export type StageMiss = {
   check: string
   tick: number
   actual: number
   allowed: number
+  inputs?: MeasuredInputs
   matched?: MatchedInput[]
   matchedAfterSkip?: MatchedInput[]
   // Count before the first timing miss.
@@ -147,7 +148,7 @@ export type ButtonEventMatcher<TTrigger extends ButtonTrigger = ButtonTrigger> =
 
 export type ConstraintResult =
   | { ok: true }
-  | (MeasuredInputs & { ok: false; actual: number; allowed: number; check?: string })
+  | { ok: false; actual: number; allowed: number; check?: string; inputs?: MeasuredInputs }
   | { ok: false; framesEarly: number }
 
 export type MatchConstraint = {

@@ -243,7 +243,7 @@ function getStageButtons({ goal }: CauseDrillContext, stage: number): ButtonEven
 }
 
 const MISS_CAUSE_BUILDERS: Readonly<Record<string, MissCauseBuilder>> = {
-  [SEQUENCE_CHECK.BUTTON_WINDOW]: ({ stage, actual, allowed, buttons = [], direction }, { drill, subject }) => {
+  [SEQUENCE_CHECK.BUTTON_WINDOW]: ({ stage, actual, allowed, inputs: { buttons = [], direction } = {} }, { drill, subject }) => {
     const events = getStageButtons(drill, stage)
     return {
       kind: actual > allowed ? ATTEMPT_CAUSE_KIND.BUTTON_TOO_LATE : ATTEMPT_CAUSE_KIND.BUTTON_TOO_EARLY,
@@ -258,7 +258,7 @@ const MISS_CAUSE_BUILDERS: Readonly<Record<string, MissCauseBuilder>> = {
   },
   [SEQUENCE_CHECK.CANCEL_WINDOW]: ({ actual, allowed }) => ({ kind: ATTEMPT_CAUSE_KIND.CANCEL_TOO_LATE, actual, allowed }),
   [SEQUENCE_CHECK.CHARGE_TO_BUTTON]: ({ actual, allowed }) => ({ kind: ATTEMPT_CAUSE_KIND.CHARGE_TO_BUTTON_LATE, actual, allowed }),
-  [SEQUENCE_CHECK.CHORD_WINDOW]: ({ stage, actual, allowed, buttons = [] }, { drill }) => ({
+  [SEQUENCE_CHECK.CHORD_WINDOW]: ({ stage, actual, allowed, inputs: { buttons = [] } = {} }, { drill }) => ({
     kind: ATTEMPT_CAUSE_KIND.CHORD_TOO_WIDE,
     actual,
     allowed,
@@ -266,18 +266,22 @@ const MISS_CAUSE_BUILDERS: Readonly<Record<string, MissCauseBuilder>> = {
     chord: getStageButtons(drill, stage),
     hasRelease: buttons.some(({ edge }) => edge === BUTTON_EDGE.RELEASE),
   }),
-  [SEQUENCE_CHECK.DIRECTION_STEP_GAP]: ({ actual, allowed, direction = UNKNOWN_INPUT, nextDirection = UNKNOWN_INPUT }) => (
+  [SEQUENCE_CHECK.DIRECTION_STEP_GAP]: ({ actual, allowed, inputs: { direction = UNKNOWN_INPUT, nextDirection = UNKNOWN_INPUT } = {} }) => (
     { kind: ATTEMPT_CAUSE_KIND.MOTION_STEP_TOO_SLOW, actual, allowed, from: direction, to: nextDirection }
   ),
-  [SEQUENCE_CHECK.DOUBLE_TAP_HOLD]: ({ actual, allowed, direction = UNKNOWN_INPUT }) => ({ kind: ATTEMPT_CAUSE_KIND.DOUBLE_TAP_HOLD_TOO_LONG, actual, allowed, step: direction }),
-  [SEQUENCE_CHECK.DOUBLE_TAP_NEUTRAL]: ({ actual, allowed, direction = UNKNOWN_INPUT }) => ({ kind: ATTEMPT_CAUSE_KIND.DOUBLE_TAP_NEUTRAL_TOO_LONG, actual, allowed, step: direction }),
+  [SEQUENCE_CHECK.DOUBLE_TAP_HOLD]: ({ actual, allowed, inputs: { direction = UNKNOWN_INPUT } = {} }) => (
+    { kind: ATTEMPT_CAUSE_KIND.DOUBLE_TAP_HOLD_TOO_LONG, actual, allowed, step: direction }
+  ),
+  [SEQUENCE_CHECK.DOUBLE_TAP_NEUTRAL]: ({ actual, allowed, inputs: { direction = UNKNOWN_INPUT } = {} }) => (
+    { kind: ATTEMPT_CAUSE_KIND.DOUBLE_TAP_NEUTRAL_TOO_LONG, actual, allowed, step: direction }
+  ),
   [SEQUENCE_CHECK.DOUBLE_TAP_DIRECTION]: () => ({ kind: ATTEMPT_CAUSE_KIND.DOUBLE_TAP_STRAY_DIRECTION }),
   [SEQUENCE_CHECK.HELD_BUTTONS]: () => ({ kind: ATTEMPT_CAUSE_KIND.BUTTON_RELEASED_TOO_EARLY }),
-  [SEQUENCE_CHECK.HOLD_DURATIONS]: ({ actual, allowed, heldInput = UNKNOWN_INPUT }) => (
+  [SEQUENCE_CHECK.HOLD_DURATIONS]: ({ actual, allowed, inputs: { heldInput = UNKNOWN_INPUT } = {} }) => (
     { kind: ATTEMPT_CAUSE_KIND.HOLD_DURATION_MISSED, actual, allowed, input: heldInput }
   ),
   [SEQUENCE_CHECK.TURN_DURATION]: ({ actual, allowed }) => ({ kind: ATTEMPT_CAUSE_KIND.TURN_TOO_SLOW, actual, allowed }),
-  [SEQUENCE_CHECK.MISSING_DIRECTION]: ({ direction = UNKNOWN_INPUT }) => (
+  [SEQUENCE_CHECK.MISSING_DIRECTION]: ({ inputs: { direction = UNKNOWN_INPUT } = {} }) => (
     { kind: ATTEMPT_CAUSE_KIND.MISSING_DIRECTION, step: direction, progress: DIRECTION_PROGRESS.SKIPPED }
   ),
   [SEQUENCE_CHECK.STAGE_GAPS]: ({ stage, actual, allowed }, { drill }) => (

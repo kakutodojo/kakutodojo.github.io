@@ -401,25 +401,25 @@ describe('inputs of a failed check', () => {
       check: SEQUENCE_CHECK.BUTTON_WINDOW,
       actual: 5,
       allowed: TEST_READER_CONFIG.lateButtonFrames,
-      direction: DIRECTION_STEP.FORWARD,
     }
+    const forward = DIRECTION_STEP.FORWARD
     expect(read('236LP+MP', '2 3 6 5*4 5+LP 5+MP').missed).toEqual([expect.objectContaining({
-      ...lateButtonMiss, buttons: [lightPunchPress],
+      ...lateButtonMiss, inputs: { buttons: [lightPunchPress], direction: forward },
     })])
     expect(read('236LP+MP', '2 3 6 5*4 5+LP+MP').missed).toEqual([expect.objectContaining({
-      ...lateButtonMiss, buttons: [lightPunchPress, mediumPunchPress],
+      ...lateButtonMiss, inputs: { buttons: [lightPunchPress, mediumPunchPress], direction: forward },
     })])
     expect(read('236LP+MP', '2 3+LP 6+MP').missed).toEqual([expect.objectContaining({
-      check: SEQUENCE_CHECK.BUTTON_WINDOW, actual: -1, allowed: 0, buttons: [lightPunchPress], direction: DIRECTION_STEP.FORWARD,
+      check: SEQUENCE_CHECK.BUTTON_WINDOW, actual: -1, allowed: 0, inputs: { buttons: [lightPunchPress], direction: forward },
     })])
     expect(read('236]LP+MP[', '5+LP+MP 2 3 6 5*4 5-LP 5-MP').missed).toEqual([expect.objectContaining({
-      check: SEQUENCE_CHECK.BUTTON_WINDOW, buttons: [lightPunchRelease], direction: DIRECTION_STEP.FORWARD,
+      check: SEQUENCE_CHECK.BUTTON_WINDOW, inputs: { buttons: [lightPunchRelease], direction: forward },
     })])
     expect(read(motionWithMixedEdges, '5+LP 2 3 6 5*4 5-LP 5+MP').missed).toEqual([expect.objectContaining({
-      ...lateButtonMiss, buttons: [lightPunchRelease],
+      ...lateButtonMiss, inputs: { buttons: [lightPunchRelease], direction: forward },
     })])
     expect(read('236[LP]', '2 3 6 5*4 5+LP 5*5 5-LP', { holdDurations: 4 }).missed).toEqual([expect.objectContaining({
-      ...lateButtonMiss, buttons: [lightPunchPress],
+      ...lateButtonMiss, inputs: { buttons: [lightPunchPress], direction: forward },
     })])
   })
 
@@ -428,7 +428,7 @@ describe('inputs of a failed check', () => {
       check: SEQUENCE_CHECK.CHORD_WINDOW,
       actual: 5,
       allowed: TEST_READER_CONFIG.simultaneousButtonWindow,
-      buttons: [lightPunchPress, { button: 'HP', edge: BUTTON_EDGE.PRESS }],
+      inputs: { buttons: [lightPunchPress, { button: 'HP', edge: BUTTON_EDGE.PRESS }] },
     })])
   })
 
@@ -440,9 +440,9 @@ describe('inputs of a failed check', () => {
     ] as const
     for (const [frames, actual, allowed] of cases) {
       const [miss] = read(motionWithMixedEdges, frames).missed ?? []
-      expect(miss, frames).toMatchObject({ check: SEQUENCE_CHECK.BUTTON_WINDOW, actual, allowed, direction: DIRECTION_STEP.FORWARD })
-      expect(miss?.buttons, frames).toHaveLength(buttons.length)
-      expect(miss?.buttons, frames).toEqual(expect.arrayContaining(buttons))
+      expect(miss, frames).toMatchObject({ check: SEQUENCE_CHECK.BUTTON_WINDOW, actual, allowed, inputs: { direction: DIRECTION_STEP.FORWARD } })
+      expect(miss?.inputs?.buttons, frames).toHaveLength(buttons.length)
+      expect(miss?.inputs?.buttons, frames).toEqual(expect.arrayContaining(buttons))
     }
   })
 
@@ -450,14 +450,20 @@ describe('inputs of a failed check', () => {
     const chargeIntoHold = '[4]6[LP]'
     const requiredFrames = { chargeDurations: 30, holdDurations: 10 }
     expect(read(chargeIntoHold, '4*3 6+LP 5*11 5-LP', requiredFrames).missed).toEqual([expect.objectContaining({
-      check: SEQUENCE_CHECK.HOLD_DURATIONS, actual: 3, allowed: requiredFrames.chargeDurations, heldInput: DIRECTION_STEP.BACK,
+      check: SEQUENCE_CHECK.HOLD_DURATIONS, actual: 3, allowed: requiredFrames.chargeDurations, inputs: { heldInput: DIRECTION_STEP.BACK },
     })])
     expect(read(chargeIntoHold, `4*${requiredFrames.chargeDurations} 6+LP 5*3 5-LP`, requiredFrames).missed).toEqual([expect.objectContaining({
-      check: SEQUENCE_CHECK.HOLD_DURATIONS, actual: 4, allowed: requiredFrames.holdDurations, heldInput: 'LP',
+      check: SEQUENCE_CHECK.HOLD_DURATIONS, actual: 4, allowed: requiredFrames.holdDurations, inputs: { heldInput: 'LP' },
     })])
     expect(read('[LP+MP]', '5+MP 5+LP 5*3 5-LP-MP', { holdDurations: 5 }).missed).toEqual([expect.objectContaining({
-      check: SEQUENCE_CHECK.HOLD_DURATIONS, actual: 4, allowed: 5, heldInput: 'LP',
+      check: SEQUENCE_CHECK.HOLD_DURATIONS, actual: 4, allowed: 5, inputs: { heldInput: 'LP' },
     })])
+  })
+
+  it('leaves out the inputs when the check measured none', () => {
+    const [miss] = read('236K > 6K', '2 3 6+K 6-K 6*12 6+K', { stageGaps: { max: 10 } }).missed ?? []
+    expect(miss).toMatchObject({ check: SEQUENCE_CHECK.STAGE_GAPS })
+    expect(miss).not.toHaveProperty('inputs')
   })
 })
 

@@ -37,8 +37,10 @@ function checkCancelStart(stage: StageMatch): ConstraintResult {
     ok: false,
     actual: INPUT_EDGE_FRAMES - lead.frames,
     allowed: MAX_CANCEL_START_SHORTFALL_FRAMES,
-    buttons: measureButtons(stage.matched, [lead.startTick]).filter(({ edge }) => edge === BUTTON_EDGE.PRESS),
-    direction: getFinalDirection(stage)?.direction,
+    inputs: {
+      buttons: measureButtons(stage.matched, [lead.startTick]).filter(({ edge }) => edge === BUTTON_EDGE.PRESS),
+      direction: getFinalDirection(stage)?.direction,
+    },
   }
 }
 
@@ -106,10 +108,10 @@ export const buttonWindowConstraint: MatchConstraint = {
     const difference = earliest.tick - finalDirection.tick
     const lateFrames = earliest.tick - (stage.heldUntilTick ?? finalDirection.tick)
     const lateButtonFrames = definition.lateButtonFrames ?? context.config.lateButtonFrames
-    const measured = { buttons: earliest.buttons, direction: finalDirection.direction }
-    if (lateFrames > lateButtonFrames) return { ok: false, actual: lateFrames, allowed: lateButtonFrames, ...measured }
+    const inputs = { buttons: earliest.buttons, direction: finalDirection.direction }
+    if (lateFrames > lateButtonFrames) return { ok: false, actual: lateFrames, allowed: lateButtonFrames, inputs }
     return difference < MIN_BUTTON_OFFSET_FRAMES
-      ? { ok: false, actual: difference, allowed: MIN_BUTTON_OFFSET_FRAMES, ...measured }
+      ? { ok: false, actual: difference, allowed: MIN_BUTTON_OFFSET_FRAMES, inputs }
       : { ok: true }
   },
 }

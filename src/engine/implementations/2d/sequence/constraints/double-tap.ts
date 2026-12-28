@@ -42,10 +42,10 @@ function checkDoubleTap({ firstTick, secondTick, maxFrames }: DoubleTap, { playe
   }
   const neutralFrames = samples.length - neutralIndex
   if (neutralIndex > maxFrames) {
-    return { ok: false, check: SEQUENCE_CHECK.DOUBLE_TAP_HOLD, actual: neutralIndex, allowed: maxFrames, direction: tapStep }
+    return { ok: false, check: SEQUENCE_CHECK.DOUBLE_TAP_HOLD, actual: neutralIndex, allowed: maxFrames, inputs: { direction: tapStep } }
   }
   if (neutralFrames > maxFrames) {
-    return { ok: false, check: SEQUENCE_CHECK.DOUBLE_TAP_NEUTRAL, actual: neutralFrames, allowed: maxFrames, direction: tapStep }
+    return { ok: false, check: SEQUENCE_CHECK.DOUBLE_TAP_NEUTRAL, actual: neutralFrames, allowed: maxFrames, inputs: { direction: tapStep } }
   }
   return { ok: true }
 }

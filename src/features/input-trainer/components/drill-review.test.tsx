@@ -6,7 +6,7 @@ import { createCommandNotation } from '@/lib/notation-format'
 import { NOTATION_PROFILES } from '@/lib/notation-profiles'
 import { getPracticeGame, SF6_GAME_ID } from '@tests/games'
 import { renderMarkup } from '@tests/render'
-import { DRILL_SIDES, resolveDrillOptions } from '../drill-options'
+import { DRILL_SIDE, DRILL_SIDES, resolveDrillOptions, type DrillSide } from '../drill-options'
 import { createDrill } from '../drill-session'
 import { resolveTrainerSettings } from '../trainer-settings'
 import { AttemptInspector } from './attempt-inspector'
@@ -15,31 +15,33 @@ import { DrillSummary } from './drill-summary'
 const GAME = getPracticeGame(SF6_GAME_ID)
 const SCHEME = GAME.inputSchemes![0]!
 const NOTATION = createCommandNotation(NOTATION_PROFILES.numpad, SCHEME)
+const FIREBALL_INPUT = '236P'
 const FAILED_THEN_CLEAN = '5*60 2 3 5+LP 5-LP 5*130 2 3 6+LP 5*10'
 
 function getText(markup: string) {
   return markup.replaceAll(/<[^>]+>/g, ' ').replaceAll(/\s+/g, ' ')
 }
 
-function enterFireballs(frames: string) {
-  const options = resolveDrillOptions({ reps: 2, delay: 0 }, resolveTrainerSettings(undefined, GAME), {})
-  const drill = createDrill({ exercise: { id: 'test', name: 'Test', input: '236P' }, scheme: SCHEME, game: GAME, options })
+function enterFireballs(frames: string, side: DrillSide = DRILL_SIDE.P1, isStopped = false) {
+  const options = resolveDrillOptions({ reps: 2, delay: 0, side }, resolveTrainerSettings(undefined, GAME), {})
+  const drill = createDrill({ exercise: { id: 'test', name: 'Test', input: FIREBALL_INPUT }, scheme: SCHEME, game: GAME, options })
   const session = drill.createSession()
   const toInput = createFrameInputSource()
-  for (const frame of parseFrames(frames)) session.step(toInput(frame, DRILL_SIDES[options.side].facing))
+  for (const frame of parseFrames(frames)) session.step(toInput(frame, DRILL_SIDES[side].facing))
+  if (isStopped) session.stop()
   const { attempts } = session.getSnapshot()
   return {
     attempts,
     inspect: (shown = attempts) => getText(renderMarkup(<AttemptInspector
       gameId={GAME.id}
       scheme={SCHEME}
-      side={options.side}
+      side={side}
       attempts={shown}
       context={{ i18n: DEFAULT_I18N, drill, notation: NOTATION }}
-      stages={[{ name: '236P', input: '236P' }]}
+      stages={[{ name: FIREBALL_INPUT, input: FIREBALL_INPUT }]}
       controllerNotation={CONTROLLER_NOTATION.xbox}
     />)),
-    summarize: () => getText(renderMarkup(<DrillSummary attempts={attempts} drill={drill} notation={NOTATION} controllerNotation={CONTROLLER_NOTATION.xbox} />)),
+    summarize: () => getText(renderMarkup(<DrillSummary attempts={attempts} side={side} isStopped={isStopped} drill={drill} notation={NOTATION} controllerNotation={CONTROLLER_NOTATION.xbox} />)),
   }
 }
 
@@ -62,7 +64,13 @@ describe('drill review', () => {
     expect(enterFireballs('5').inspect()).toContain('Each attempt appears here with its frames and timing.')
   })
 
-  it('summarizes every attempt', () => {
-    expect(enterFireballs(FAILED_THEN_CLEAN).summarize()).toContain('Successes 1 of 2 Best streak 1 Average score 100 Average length 3 frames Fastest 3 frames Perfect 1')
+  it('summarizes every attempt with its side and stopped status', () => {
+    const completed = enterFireballs(FAILED_THEN_CLEAN).summarize()
+    expect(completed).toContain('Player 1 Successes 1 of 2 Best streak 1 Average score 100 Average length 3 frames Fastest 3 frames Perfect 1')
+    expect(completed).not.toContain('Stopped')
+
+    const stoppedPlayerTwo = enterFireballs(FAILED_THEN_CLEAN, DRILL_SIDE.P2, true)
+    expect(stoppedPlayerTwo.summarize()).toContain('Player 2 · Stopped')
+    expect(stoppedPlayerTwo.inspect()).toContain('What you entered ↓ ↙ ← LP')
   })
 })

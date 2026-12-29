@@ -6,13 +6,14 @@ import { getGamepad, isGameKey, isPressingPageControl } from './use-player-input
 type StartControlOptions = {
   gamepadIndex: number | undefined
   bindings: ControllerBindings
-  onStart: () => void
+  onStart: (() => void) | undefined
 }
 
 export function useStartControl({ gamepadIndex, bindings, onStart }: StartControlOptions) {
   const wasPressed = useRef(true)
 
   useEffect(() => {
+    if (!onStart) return
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.repeat || !isStartKey(bindings, event.code) || !isGameKey(event) || isPressingPageControl(event)) return
       event.preventDefault()
@@ -24,7 +25,7 @@ export function useStartControl({ gamepadIndex, bindings, onStart }: StartContro
 
   useAnimationFrame(useCallback(() => {
     const isPressed = isStartButtonPressed(bindings, getGamepad(gamepadIndex)?.buttons ?? [])
-    if (isPressed && !wasPressed.current) onStart()
+    if (isPressed && !wasPressed.current) onStart?.()
     wasPressed.current = isPressed
   }, [bindings, gamepadIndex, onStart]))
 }

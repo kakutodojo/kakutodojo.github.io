@@ -31,7 +31,7 @@ type InputSession<TSnapshot> = {
   snapshot: TSnapshot
   liveInput: LiveInput
   status: SessionStatus
-  start: () => void
+  start: (createRun?: () => LiveSession<TSnapshot>) => void
   stop: () => void
 }
 
@@ -43,16 +43,19 @@ export function useInputSession<TSnapshot>({ recorder, pollDevices, createSessio
   const [clock] = useState(() => createFrameClock())
   const shownSession = useRef(createSession)
 
-  const reset = useCallback((nextStatus: SessionStatus) => {
-    const next = createSession()
+  const reset = useCallback((nextStatus: SessionStatus, createRun = createSession) => {
+    const next = createRun()
     session.current = nextStatus === SESSION_STATUS.RUNNING ? next : undefined
     setSnapshot(next.getSnapshot())
     setStatus(nextStatus)
   }, [createSession])
 
-  const start = useCallback(() => reset(SESSION_STATUS.RUNNING), [reset])
+  const start = useCallback((createRun?: () => LiveSession<TSnapshot>) => reset(SESSION_STATUS.RUNNING, createRun), [reset])
   const stop = useCallback(() => {
-    session.current?.stop()
+    const current = session.current
+    if (!current) return
+    current.stop()
+    setSnapshot(current.getSnapshot())
     setStatus(SESSION_STATUS.STOPPED)
   }, [])
 

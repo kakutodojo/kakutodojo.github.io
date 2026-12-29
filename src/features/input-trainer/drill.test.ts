@@ -3,6 +3,7 @@ import { DEFAULT_I18N } from '@/i18n/messages'
 import { createFrameInputSource, parseFrames } from '@/engine/implementations/2d/sequence/test-harness'
 import { INPUT_EXERCISE_PHASE } from '@/engine/implementations/game-modes/input-exercise'
 import { BUTTON_EDGE, INPUT_EDGE_KIND, INPUT_EDGE_SOURCE } from '@/engine'
+import type { SignFacing } from '@/engine/implementations/2d/directions'
 import { createInputRecorder } from '@/features/controller/input-recorder'
 import { FRAME_MILLISECONDS } from '@/features/controller/frame-clock'
 import { DEFAULT_FRAMES_PER_SECOND } from '@/features/training/constants'
@@ -12,7 +13,7 @@ import { isNotationProfileId, NOTATION_PROFILES, type NotationProfileId } from '
 import { getAttemptInputs } from './attempt-inputs'
 import { getEarlyPresses } from './attempt-cause'
 import { getAttemptFeedback, getAttemptReview, getLiveFeedback } from './drill-feedback'
-import { DRILL_SIDES, resolveDrillOptions, type DrillSearch } from './drill-options'
+import { DRILL_SIDE, DRILL_SIDES, resolveDrillOptions, type DrillSearch, type DrillSide } from './drill-options'
 import { createDrill, describeExercise, type DrillAttempt, type DrillGame } from './drill-session'
 import { isExerciseAvailable } from './exercises'
 import { isDrillView } from './drill-views'
@@ -26,6 +27,8 @@ const SF6 = getPracticeGame(SF6_GAME_ID)
 const SCHEME = { actions: ['LP', 'MP', 'LK', 'MK'], buttonAliases: { P: ['LP', 'MP'], K: ['LK', 'MK'] }, buttonPriority: [['MP', 'MK'], ['LP', 'LK']] }
 const NOTATION = createCommandNotation(NOTATION_PROFILES.numpad, SCHEME)
 const COUNTDOWN = '5*60 '
+const FIREBALL_INPUT = '236P'
+const CLEAN_FIREBALL_FRAMES = `${COUNTDOWN}2 3 6+LP 5*8`
 const IGNORED_INPUT_LABEL = 'Ignored'
 const RECORDED_KEY = 'KeyT'
 const RECORDED_BUTTON = 'LP'
@@ -42,7 +45,7 @@ function createExercise(input: string): InputExercise {
 function startDrill(input: string, search: DrillSearch = {}, exercise: Partial<InputExercise> = {}, game: Partial<DrillGame> = {}, seed?: number) {
   const options = resolveDrillOptions({ reps: 1, ...search }, resolveTrainerSettings(undefined, {}), {})
   const drill = createDrill({ exercise: { ...createExercise(input), ...exercise }, scheme: SCHEME, game: { inputReader: TEST_INPUT_READER, ...game }, options })
-  const session = drill.createSession(seed)
+  const session = drill.createSession({ seed })
   const toInput = createFrameInputSource()
   const context = { i18n: DEFAULT_I18N, drill, notation: NOTATION }
   return {
@@ -114,6 +117,20 @@ describe('createDrill', () => {
     expect(session.isFinished()).toBe(true)
   })
 
+  it('ends the run and keeps partial results when stopped early', () => {
+    const shortPauseSeconds = 0.5
+    const framesUntilNextAttempt = 45
+    const { session, run } = startDrill(FIREBALL_INPUT, { reps: 3, pause: shortPauseSeconds })
+    run(`${COUNTDOWN}2 3 6+LP ${RELEASE_LP_FRAME} ${NEUTRAL_FRAME}*${framesUntilNextAttempt} 2`)
+    session.stop()
+    expect(session.isFinished()).toBe(true)
+    const stopped = session.getSnapshot()
+    expect(stopped).toMatchObject({ phase: INPUT_EXERCISE_PHASE.COMPLETE, side: DRILL_SIDE.P1, timeLeft: undefined, report: undefined, successes: 1, streak: 1 })
+    expect(stopped.attempts).toHaveLength(1)
+    expect(stopped.endedAttempt).toBe(stopped.attempts[0])
+    expect(stopped.attemptRuns, 'aborted live input is not kept as the settled attempt').toEqual(stopped.attempts[0]!.runs)
+  })
+
   it('counts down the time for each move', () => {
     const chain = startDrill('LP > MP', { timeout: 1 })
     expect(chain.run(`${COUNTDOWN}5*20`).timeLeft).toEqual({ frames: 60, remainingFrames: 40 })
@@ -128,6 +145,21 @@ describe('createDrill', () => {
     expect(countdown).toEqual({ frames: 60, remainingFrames: 60 })
     expect(run(`${COUNTDOWN}5*20`).timeLeft).toEqual({ frames: 60, remainingFrames: 40 })
     expect(run('5+LP 5-LP 5').timeLeft, 'the second move also starts when the button is pressed').toEqual({ frames: 60, remainingFrames: 58 })
+  })
+
+  it('runs each session on the side it was started with, so a retry can switch sides', () => {
+    const { drill, run } = startDrill(FIREBALL_INPUT, { side: DRILL_SIDE.P1 })
+    expect(run(CLEAN_FIREBALL_FRAMES)).toMatchObject({ side: DRILL_SIDE.P1, attempts: [{ result: { success: true } }] })
+    const enterOnScreen = (side: DrillSide, facing: SignFacing) => {
+      const session = drill.createSession({ side })
+      const toInput = createFrameInputSource()
+      for (const frame of parseFrames(CLEAN_FIREBALL_FRAMES)) session.step(toInput(frame, facing))
+      return session.getSnapshot()
+    }
+    const { facing: playerOneFacing } = DRILL_SIDES[DRILL_SIDE.P1]
+    const { facing: playerTwoFacing } = DRILL_SIDES[DRILL_SIDE.P2]
+    expect(enterOnScreen(DRILL_SIDE.P2, playerTwoFacing)).toMatchObject({ side: DRILL_SIDE.P2, attempts: [{ result: { success: true } }] })
+    expect(enterOnScreen(DRILL_SIDE.P2, playerOneFacing), 'the same keys face the other way').toMatchObject({ side: DRILL_SIDE.P2, attempts: [{ result: { success: false } }] })
   })
 
   it('keeps the same snapshot while nothing changes', () => {
@@ -514,7 +546,7 @@ describe('createDrill', () => {
 describe('attempt feedback', () => {
   it('grades a success and shows its length', () => {
     const { run, getFeedback } = startDrill('236P')
-    run(`${COUNTDOWN}2 3 6+LP 5*8`)
+    run(CLEAN_FIREBALL_FRAMES)
     expect(getFeedback()).toEqual({ tone: 'success', title: 'Perfect', meta: '3 frames' })
   })
 

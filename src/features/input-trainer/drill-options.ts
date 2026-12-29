@@ -8,9 +8,9 @@ import { getDefaultDrillViews, isDrillView, type DrillView } from './drill-views
 export const DRILL_SIDE = { P1: 'p1', P2: 'p2' } as const
 export type DrillSide = typeof DRILL_SIDE[keyof typeof DRILL_SIDE]
 
-export const DRILL_SIDES: Readonly<Record<DrillSide, { player: PlayerSide; facing: SignFacing }>> = {
-  [DRILL_SIDE.P1]: { player: PLAYER_SIDE.playerOne, facing: AXIS_POSITIVE },
-  [DRILL_SIDE.P2]: { player: PLAYER_SIDE.playerTwo, facing: AXIS_NEGATIVE },
+export const DRILL_SIDES: Readonly<Record<DrillSide, { player: PlayerSide; facing: SignFacing; other: DrillSide }>> = {
+  [DRILL_SIDE.P1]: { player: PLAYER_SIDE.playerOne, facing: AXIS_POSITIVE, other: DRILL_SIDE.P2 },
+  [DRILL_SIDE.P2]: { player: PLAYER_SIDE.playerTwo, facing: AXIS_NEGATIVE, other: DRILL_SIDE.P1 },
 }
 
 export const MAX_REPS = 999

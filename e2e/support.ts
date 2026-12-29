@@ -82,11 +82,25 @@ export const INPUT_TRAINER_PATHS = {
 } as const
 
 export const DRILL_KEY_HOLD_MS = 35
+export const DOWN_KEY = 's'
+export const LIGHT_PUNCH_KEY = 't'
+export const FIREBALL_FORWARD_KEYS = { left: 'a', right: 'd' } as const
+export const TWO_ATTEMPT_DRILL_PATH = `${INPUT_TRAINER_PATHS.drill}?reps=2&pause=1.5`
+export const DRILL_COMPLETE_LABEL = 'Drill complete'
+export const DRILL_FIRST_SUCCESS_LABEL = 'Attempt 1: success'
 export const DRILL_GO_LABEL = 'Go!'
 export const DRILL_KEYS_LABEL = 'Keys and buttons'
 export const DRILL_START_LABEL = 'Start drill'
 export const DRILL_STATS_LABEL = 'Timing and press statistics'
+export const DRILL_STATUS_LABEL = 'Drill status'
+export const DRILL_STOP_LABEL = 'Stop'
+export const DRILL_STOPPED_LABEL = 'Drill stopped'
 export const DRILL_SUMMARY_LABEL = 'Drill summary'
+export const DRILL_RETRY_LABELS = {
+  withEnter: /^Retry Enter$/,
+  asPlayerOne: 'Retry as Player 1',
+  asPlayerTwo: 'Retry as Player 2',
+} as const
 export const DRILL_PAUSE_LABELS = {
   mode: 'Time between attempts',
   fixed: 'Time between attempts (seconds)',
@@ -107,14 +121,14 @@ export async function startDrill(page: Page) {
   await expect(page.getByText(DRILL_GO_LABEL, { exact: true })).toBeVisible()
 }
 
-export async function enterFireball(page: Page, attackKey = 't') {
-  await page.keyboard.down('s')
+export async function enterFireball(page: Page, attackKey = LIGHT_PUNCH_KEY, forwardKey: string = FIREBALL_FORWARD_KEYS.right) {
+  await page.keyboard.down(DOWN_KEY)
   await page.waitForTimeout(DRILL_KEY_HOLD_MS)
-  await page.keyboard.down('d')
+  await page.keyboard.down(forwardKey)
   await page.waitForTimeout(DRILL_KEY_HOLD_MS)
-  await page.keyboard.up('s')
+  await page.keyboard.up(DOWN_KEY)
   await page.keyboard.press(attackKey, { delay: DRILL_KEY_HOLD_MS })
-  await page.keyboard.up('d')
+  await page.keyboard.up(forwardKey)
 }
 
 export const APP_SETTINGS_PATH = '/settings'

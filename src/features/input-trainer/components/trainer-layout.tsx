@@ -1,11 +1,12 @@
 import { Trans, useLingui } from '@lingui/react'
 import { Link } from '@tanstack/react-router'
-import type { ReactNode } from 'react'
+import { memo, type ReactNode } from 'react'
 import { BackLink, PageNavigation } from '@/components/page-navigation'
+import { DETAIL_SEPARATOR } from '@/i18n/format'
 import { usePageTitle } from '@/lib/use-page-title'
 import { useInputTrainer } from './input-trainer-context'
 
-type TrainerLayoutProps = {
+type TrainerHeaderProps = {
   title: string
   message: string
   isPicker?: boolean
@@ -13,13 +14,13 @@ type TrainerLayoutProps = {
   showsSettingsLink?: boolean
   drillId?: string
   headerAction?: ReactNode
-  children: ReactNode
 }
 
-export function TrainerLayout({ title, message, isPicker = false, isCustomize = false, showsSettingsLink = true, drillId, headerAction, children }: TrainerLayoutProps) {
+// Skip header renders on each drill frame.
+const TrainerHeader = memo(function TrainerHeader({ title, message, isPicker = false, isCustomize = false, showsSettingsLink = true, drillId, headerAction }: TrainerHeaderProps) {
   const { game, exercises, search } = useInputTrainer()
   const { i18n } = useLingui()
-  usePageTitle(`${title} · ${game.shortName}`)
+  usePageTitle([title, game.shortName].join(DETAIL_SEPARATOR))
   const { returnDrill, returnToOptions, ...drillSearch } = search
 
   const getBackLink = () => {
@@ -32,7 +33,7 @@ export function TrainerLayout({ title, message, isPicker = false, isCustomize = 
     return <BackLink to={to} params={{ gameId: game.id, exerciseId }} search={drillSearch}>{backToOptions ? i18n.t('inputTrainer.navigation.backToOptions') : i18n.t('inputTrainer.navigation.backToDrill')}</BackLink>
   }
 
-  return <main className="dojo training-page trainer-page">
+  return <>
     <PageNavigation>
       {getBackLink()}
       {showsSettingsLink && <div className="trainer-nav-actions">
@@ -49,6 +50,12 @@ export function TrainerLayout({ title, message, isPicker = false, isCustomize = 
       <h1>{title}</h1>
       <p className="message">{message}</p>
     </header>
+  </>
+})
+
+export function TrainerLayout({ children, ...header }: TrainerHeaderProps & { children: ReactNode }) {
+  return <main className="dojo training-page trainer-page">
+    <TrainerHeader {...header} />
     {children}
   </main>
 }

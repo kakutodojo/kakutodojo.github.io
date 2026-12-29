@@ -11,9 +11,15 @@ import {
   BINDING_GROUP_CLASSES,
   BROWSER_LOCALES,
   CONTROLLER_LAYOUT_BY_ID,
+  DRILL_FIRST_SUCCESS_LABEL,
   DRILL_KEYS_LABEL,
   DRILL_PAUSE_LABELS,
+  DRILL_RETRY_LABELS,
+  DRILL_START_LABEL,
   DRILL_STATS_LABEL,
+  DRILL_STATUS_LABEL,
+  DRILL_STOP_LABEL,
+  DRILL_STOPPED_LABEL,
   DRILL_SUMMARY_LABEL,
   E2E_LABELS,
   GAME_CASES,
@@ -27,6 +33,7 @@ import {
   SF6_PATH,
   SF6_SCHEME_CASES,
   SF6_SETTINGS_PATH,
+  TWO_ATTEMPT_DRILL_PATH,
   enterFireball,
   openPlaybackFile,
   openSf6Generator,
@@ -236,15 +243,27 @@ for (const viewport of TRAINER_VIEWPORTS) {
     await page.getByRole('button', { name: 'Pad', exact: true }).click()
     await page.goto(`${INPUT_TRAINER_PATHS.drill}?reps=1&pause=0.5`)
     await startDrill(page)
+    const statusRegion = page.getByRole('region', { name: DRILL_STATUS_LABEL })
+    await expect(statusRegion.getByRole('button')).toHaveText([DRILL_STOP_LABEL])
     await expectNoElementOverflow(page.getByRole('region', { name: 'Live controller' }), 'live pad')
     await enterFireball(page)
     const summary = page.getByRole('region', { name: DRILL_SUMMARY_LABEL })
     await expect(summary).toContainText('1 of 1')
-    const result = page.getByRole('region', { name: 'Drill status' }).getByRole('status')
+    const result = statusRegion.getByRole('status')
     await expect(result).toContainText('1 of 1 successful')
     await expect(result).toContainText(/(Perfect|Near-perfect|Good|Fair)/)
+    const retry = statusRegion.getByRole('button', { name: DRILL_RETRY_LABELS.withEnter })
+    const retryOther = statusRegion.getByRole('button', { name: DRILL_RETRY_LABELS.asPlayerTwo, exact: true })
+    await expect(retry).toBeVisible()
+    await expect(retryOther).toBeInViewport()
+    const grade = result.locator(DRILL_FEEDBACK_SELECTOR)
+    expectBelow((await retry.boundingBox())!, (await grade.boundingBox())!, 'Retry stays above the grade')
+    expectBelow((await retryOther.boundingBox())!, (await grade.boundingBox())!, 'Opposite-side retry stays above the grade')
+    await expect(statusRegion.getByRole('button')).toHaveCount(2)
+    await expectNoElementOverflow(summary, 'completed drill summary')
+    await expectNoElementOverflow(statusRegion, 'completed drill status')
     await expectNoElementOverflow(result, 'completed drill feedback')
-    await expectNoElementOverflow(result.locator(DRILL_FEEDBACK_SELECTOR), 'completed drill badge')
+    await expectNoElementOverflow(grade, 'completed drill badge')
     if (viewport.width >= VIEWPORTS.desktop.width) {
       await expect(summary).toBeInViewport()
       await expect(page.getByRole('region', { name: 'Attempt inspector' })).toBeInViewport()
@@ -264,6 +283,36 @@ for (const viewport of TRAINER_VIEWPORTS) {
     await expect(page.getByLabel(DRILL_PAUSE_LABELS.min, { exact: true })).toBeVisible()
     await expect(page.getByLabel(DRILL_PAUSE_LABELS.max, { exact: true })).toBeVisible()
     await expectNoHorizontalOverflow(page)
+  })
+}
+
+test('keeps Stop in view after starting a drill on a short screen', async ({ page }) => {
+  await page.setViewportSize({ width: VIEWPORTS.narrowMobile.width, height: 480 })
+  await page.goto(`${INPUT_TRAINER_PATHS.drill}?reps=1`)
+  const status = page.getByRole('region', { name: DRILL_STATUS_LABEL })
+  await status.getByRole('button', { name: DRILL_START_LABEL }).evaluate((button) => {
+    const control = button as unknown as { scrollIntoView: (options: { block: 'start' }) => void }
+    control.scrollIntoView({ block: 'start' })
+  })
+  await startDrill(page)
+  await expect(status.getByRole('button', { name: DRILL_STOP_LABEL, exact: true })).toBeInViewport({ ratio: 1 })
+  await enterFireball(page)
+  await expect(status.getByRole('button', { name: DRILL_RETRY_LABELS.withEnter })).toBeInViewport()
+  await expect(status.getByRole('button', { name: DRILL_RETRY_LABELS.asPlayerTwo, exact: true })).toBeInViewport()
+})
+
+for (const viewport of TRAINER_VIEWPORTS) {
+  test(`keeps the results when Stop is clicked twice at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await page.goto(TWO_ATTEMPT_DRILL_PATH)
+    await startDrill(page)
+    await enterFireball(page)
+    await expect(page.getByRole('button', { name: DRILL_FIRST_SUCCESS_LABEL })).toBeVisible()
+    const stop = page.getByRole('button', { name: DRILL_STOP_LABEL, exact: true })
+    await stop.dblclick()
+    await expect(page.getByText(DRILL_STOPPED_LABEL)).toBeVisible()
+    await expect(stop).toBeHidden()
+    await expect(page.getByRole('region', { name: DRILL_SUMMARY_LABEL })).toContainText('1 of 1')
   })
 }
 

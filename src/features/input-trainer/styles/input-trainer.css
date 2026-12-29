@@ -46,7 +46,7 @@
 }
 
 .trainer-options > div { display: flex; min-width: 0; flex-wrap: wrap; gap: 0.35rem; }
-.trainer-options .side-option, .drill-actions button { min-width: 0; min-height: var(--training-min-control-height); }
+.trainer-options .side-option, .drill-actions button { min-width: 0; max-width: 100%; min-height: var(--training-min-control-height); }
 .trainer-options[data-multiple="false"] .side-option { flex: 1 1 auto; }
 .trainer-options[data-multiple="false"] .selected { color: var(--color-text); background: color-mix(in srgb, var(--color-accent) 14%, var(--color-background)); }
 .trainer-options[data-multiple="true"] .side-option { display: inline-flex; align-items: center; gap: 0.45rem; text-align: left; }
@@ -123,8 +123,8 @@
 }
 .drill-status { display: grid; gap: 0.8rem; }
 .drill-status p, .drill-status dl { margin: 0; }
-.drill-status-header, .drill-status-footer { display: flex; min-width: 0; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.65rem; }
-.drill-status-header { min-height: 2.5rem; }
+.drill-status-header { display: flex; min-width: 0; min-height: 2.5rem; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.65rem; }
+.drill-status-footer { display: grid; min-width: 0; gap: 0.65rem; }
 .drill-config { color: var(--color-text-muted); font-size: 0.85rem; font-weight: 700; }
 .drill-prompt { display: grid; min-width: 0; min-height: 10.5rem; align-content: center; justify-items: center; gap: 0.55rem; padding: 0.75rem; border: 1px solid var(--color-border-subtle); border-radius: 0.65rem; background: var(--color-surface-inset); text-align: center; }
 .drill-prompt:is([data-phase="listening"], [data-phase="reading"]) { border-color: color-mix(in srgb, var(--color-success) 45%, var(--color-border)); }
@@ -145,9 +145,8 @@
 .drill-counters dt { color: var(--color-text-subtle); font-size: 0.75rem; }
 .drill-counters dd { margin: 0; font-size: 1.1rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 
-.drill-live-feedback { flex: 1 1 12rem; min-width: 0; color: var(--color-text-muted); font-size: 0.9rem; }
-.drill-status[data-running="false"] .drill-live-feedback:empty { position: absolute; }
-.drill-status[data-running="false"] .drill-live-feedback:empty + .drill-actions { margin-inline: auto; }
+.drill-live-feedback { min-width: 0; color: var(--color-text-muted); font-size: 0.9rem; }
+.drill-live-feedback:empty { position: absolute; }
 .drill-feedback { display: grid; min-width: 0; align-content: center; gap: 0.2rem; border-left: 0.2rem solid transparent; overflow-wrap: anywhere; }
 .drill-feedback[data-tone] { padding: 0.55rem 0.75rem; border-radius: 0.45rem; background: var(--color-surface-raised); }
 .drill-live-feedback .drill-feedback[data-tone] { padding-block: 0.25rem; background: transparent; }
@@ -162,7 +161,18 @@
 .drill-feedback[data-tone="warning"] strong { color: var(--color-accent); }
 .drill-feedback[data-tone="failure"] { border-color: var(--color-danger); }
 .drill-feedback[data-tone="failure"] strong { color: var(--color-danger); }
-.drill-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-left: auto; }
+.drill-actions {
+  --drill-stop-width: 4.25rem;
+  --drill-action-gap: 0.5rem;
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--drill-action-gap);
+}
+.drill-stop { inline-size: var(--drill-stop-width); overflow-wrap: anywhere; }
+/* Keep both retry buttons clear of the former Stop target on a double-click. */
+.drill-actions[data-results="true"] { padding-inline-end: calc(var(--drill-stop-width) + var(--drill-action-gap)); }
 .drill-actions kbd { display: inline-block; margin-left: 0.25rem; padding: 0.08rem 0.32rem; border: 1px solid currentColor; border-radius: 0.25rem; font: inherit; font-size: 0.75em; }
 
 .attempt-inspector { display: grid; gap: 0.75rem; }
@@ -205,7 +215,10 @@
 .stage-results > li > span { color: var(--color-text-subtle); font-size: 0.85rem; }
 .stage-results ul { display: grid; gap: 0.15rem; margin: 0; padding: 0; color: var(--color-text-muted); font-size: 0.9rem; list-style: none; }
 
-.drill-summary dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(6.5rem, 100%), 1fr)); gap: 0.75rem; margin: 0.75rem 0 0; }
+.drill-summary { --drill-summary-gap: 0.75rem; }
+.drill-summary-header { display: flex; min-width: 0; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.35rem var(--drill-summary-gap); }
+.drill-summary-header p { margin: 0; }
+.drill-summary dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(6.5rem, 100%), 1fr)); gap: var(--drill-summary-gap); margin: var(--drill-summary-gap) 0 0; }
 .drill-summary dt { color: var(--color-text-subtle); font-size: 0.8rem; }
 .drill-summary dd { margin: 0; font-size: 1.2rem; font-weight: 800; }
 
@@ -237,9 +250,6 @@
   .trainer-panel, .drill-status, .attempt-inspector, .drill-summary, .live-input-history { padding: 0.75rem; }
   .drill-option-groups { grid-template-columns: minmax(0, 1fr); }
   .drill-prompt { min-height: 8.75rem; }
-  .drill-status-footer { align-items: start; }
-  .drill-actions { margin-left: 0; }
-  .drill-live-feedback:empty { position: absolute; }
   .length-stats table { font-size: 0.8rem; }
   .length-stats-total ~ tr:not(.length-stats-total) th { padding-left: 0.65rem; }
 }

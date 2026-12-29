@@ -346,8 +346,16 @@ msgid "inputTrainer.drill.inputDelay"
 msgstr "Задержка ввода {frameCount}F"
 
 #: src/features/input-trainer/components/drill-runner.tsx
-msgid "inputTrainer.drill.restart"
-msgstr "Начать заново"
+msgid "inputTrainer.drill.retry"
+msgstr "Повторить"
+
+#: src/features/input-trainer/components/drill-runner.tsx
+msgid "inputTrainer.drill.retryAsPlayerOne"
+msgstr "Повторить за игрока 1"
+
+#: src/features/input-trainer/components/drill-runner.tsx
+msgid "inputTrainer.drill.retryAsPlayerTwo"
+msgstr "Повторить за игрока 2"
 
 #: src/features/input-trainer/components/drill-runner.tsx
 msgid "inputTrainer.drill.start"
@@ -1306,6 +1314,10 @@ msgstr "Самая быстрая попытка"
 #: src/features/input-trainer/components/drill-summary.tsx
 msgid "inputTrainer.summary.statistics"
 msgstr "Статистика тайминга и нажатий"
+
+#: src/features/input-trainer/components/drill-summary.tsx
+msgid "inputTrainer.summary.stopped"
+msgstr "Остановлено"
 
 #: src/features/input-trainer/components/drill-summary.tsx
 msgid "inputTrainer.summary.successCount"

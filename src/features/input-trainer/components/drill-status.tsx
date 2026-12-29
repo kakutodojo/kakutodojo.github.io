@@ -38,13 +38,13 @@ export function DrillStatus({ snapshot, status, stages, reps, configuration, fee
   const completedStages = status === SESSION_STATUS.IDLE ? 0 : countCompletedStages(snapshot, stages.length)
   const timeLeft = isRunning ? snapshot.timeLeft : undefined
   const isStopped = status === SESSION_STATUS.STOPPED
-  const isComplete = status === SESSION_STATUS.FINISHED
+  const showResults = isStopped || status === SESSION_STATUS.FINISHED
   const nextRep = snapshot.phase === INPUT_EXERCISE_PHASE.FEEDBACK ? 0 : 1
   const currentRep = isStopped ? snapshot.attempts.length : Math.min(snapshot.attempts.length + nextRep, reps)
   const activePhaseLabel = isStopped ? i18n.t('inputTrainer.status.stopped') : i18n.t(PHASE_LABELS[snapshot.phase])
   const phaseLabel = status === SESSION_STATUS.IDLE ? i18n.t('inputTrainer.status.ready') : activePhaseLabel
 
-  return <section className="drill-status" aria-label={i18n.t('inputTrainer.status.title')} data-running={isRunning}>
+  return <section className="drill-status" aria-label={i18n.t('inputTrainer.status.title')}>
     <div className="drill-status-header">
       <p className="drill-config">{configuration}</p>
       <dl className="drill-counters">
@@ -72,11 +72,11 @@ export function DrillStatus({ snapshot, status, stages, reps, configuration, fee
       />
     </div>
     <div className="drill-status-footer">
+      {actions}
       <div className="drill-live-feedback" role="status">
         {feedback && <DrillFeedbackBadge feedback={feedback} />}
-        {(isComplete || isStopped) && <p>{i18n.t('inputTrainer.status.successCount', { successes: snapshot.successes, attempts: snapshot.attempts.length })}</p>}
+        {showResults && <p>{i18n.t('inputTrainer.status.successCount', { successes: snapshot.successes, attempts: snapshot.attempts.length })}</p>}
       </div>
-      {actions}
     </div>
   </section>
 }

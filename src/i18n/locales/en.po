@@ -346,8 +346,16 @@ msgid "inputTrainer.drill.inputDelay"
 msgstr "{frameCount}F input delay"
 
 #: src/features/input-trainer/components/drill-runner.tsx
-msgid "inputTrainer.drill.restart"
-msgstr "Restart drill"
+msgid "inputTrainer.drill.retry"
+msgstr "Retry"
+
+#: src/features/input-trainer/components/drill-runner.tsx
+msgid "inputTrainer.drill.retryAsPlayerOne"
+msgstr "Retry as Player 1"
+
+#: src/features/input-trainer/components/drill-runner.tsx
+msgid "inputTrainer.drill.retryAsPlayerTwo"
+msgstr "Retry as Player 2"
 
 #: src/features/input-trainer/components/drill-runner.tsx
 msgid "inputTrainer.drill.start"
@@ -1306,6 +1314,10 @@ msgstr "Fastest"
 #: src/features/input-trainer/components/drill-summary.tsx
 msgid "inputTrainer.summary.statistics"
 msgstr "Timing and press statistics"
+
+#: src/features/input-trainer/components/drill-summary.tsx
+msgid "inputTrainer.summary.stopped"
+msgstr "Stopped"
 
 #: src/features/input-trainer/components/drill-summary.tsx
 msgid "inputTrainer.summary.successCount"

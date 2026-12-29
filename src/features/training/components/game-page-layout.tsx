@@ -13,7 +13,7 @@ export function GamePageLayout({ settingsOnly = false, children }: GamePageLayou
   const { i18n } = useLingui()
 
   return (
-    <main className={settingsOnly ? 'dojo training-page settings-page' : 'dojo training-page'}>
+    <main className="dojo training-page">
       <TrainingHeader game={game} settingsOnly={settingsOnly} />
       <section className="generator" aria-label={settingsOnly ? i18n.t('training.gameSettings.gameTitle', { game: game.name }) : i18n.t('training.setup.gameTitle', { game: game.name })}>
         {children}

@@ -1,26 +1,20 @@
-.default-press-length { justify-self: start; }
-
-.game-setting-control, .controller-notation-setting { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; justify-self: start; }
-
 .binding-layout-toggle { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 
 .binding-layout-option { border: 1px solid var(--color-border); border-radius: 0.4rem; padding: 0.35rem 0.6rem; color: var(--color-text-muted); background: var(--color-surface-raised); cursor: pointer; font: inherit; font-weight: 700; }
 
-.binding-layout-option.selected { border-color: var(--color-accent); color: var(--color-accent); }
+.binding-layout-option.selected { border-color: var(--color-emphasis-border); color: var(--color-emphasis-text); background: var(--color-emphasis-bg); }
 
 .binding-layout-option:disabled { border-color: var(--color-border); color: var(--color-border-muted); cursor: not-allowed; opacity: 0.7; }
-
-.game-setting-control select { width: auto; min-width: 7.5rem; padding: 0.4rem 0.5rem; }
 
 .checkbox-setting { display: inline-flex; align-items: center; gap: 0.3rem; justify-self: start; color: var(--color-text-muted); cursor: pointer; font-size: 0.875rem; font-weight: 700; }
 
 .checkbox-setting:hover { color: var(--color-text); }
 
-.checkbox-setting input { width: 1rem; height: 1rem; margin: 0; accent-color: var(--color-accent); }
+.checkbox-setting input { width: 1rem; height: 1rem; margin: 0; accent-color: var(--color-primary); }
 
 .preview-settings .checkbox-setting { min-height: var(--training-min-control-height); max-width: 100%; }
 
-.default-press-length { display: flex; align-items: center; gap: 0.5rem; color: var(--color-text-muted); font-size: 0.875rem; }
+.default-press-length { color: var(--color-text-muted); font-size: 0.875rem; }
 
 .default-press-length input { width: 3.5rem; border: 1px solid var(--color-border); border-radius: 0.4rem; padding: 0.4rem; color: var(--color-text); background: var(--color-background); font: inherit; }
 
@@ -32,13 +26,13 @@
 
 .collapsible-summary .duration-summary { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 
-.collapsible-summary:hover { color: var(--color-accent); }
+.collapsible-summary:hover { color: var(--color-emphasis-text); }
 
 .collapsible-content { min-width: 0; max-width: 100%; }
 
 .collapsible-content[hidden] { display: none; }
 
-.path-probability { color: var(--color-accent); font-size: 0.875rem; }
+.path-probability { color: var(--color-emphasis-text); font-size: 0.875rem; }
 
 .playback-selections-content { display: grid; gap: 0.75rem; min-width: 0; max-width: 100%; }
 
@@ -66,9 +60,9 @@
 
 .segmented-option:hover { border-color: var(--color-border-muted); color: var(--color-text); }
 
-.segmented-option:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 0.15rem; }
+.segmented-option:focus-visible { outline: 2px solid var(--color-primary-border); outline-offset: 0.15rem; }
 
-.segmented-option[aria-pressed="true"] { border-color: var(--color-accent); color: var(--color-background); background: var(--color-accent); }
+.segmented-option[aria-pressed="true"] { border-color: var(--color-primary-border); color: var(--color-primary-text); background: var(--color-primary); }
 
 .preview-mode { justify-self: start; }
 
@@ -99,16 +93,16 @@
 
 .mixup-option:hover { border-color: var(--color-border-muted); color: var(--color-text); }
 
-.mixup-option.selected { color: var(--color-accent); }
+.mixup-option.selected { color: var(--color-emphasis-text); }
 
 .mixup-select-control { display: grid; min-width: 0; gap: 0.35rem; }
 
-.mixup-select-control select { width: 100%; min-width: 0; min-height: var(--training-min-control-height); padding: 0.55rem 0.65rem; border: 1px solid var(--color-border); border-radius: 0.5rem; color: var(--color-accent); background: var(--color-background); font: inherit; }
+.mixup-select-control select { width: 100%; min-width: 0; min-height: var(--training-min-control-height); padding: 0.55rem 0.65rem; border: 1px solid var(--color-border); border-radius: 0.5rem; color: var(--color-emphasis-text); background: var(--color-background); font: inherit; }
 
 .mixup-selection-description { color: var(--color-text-subtle); font-size: 0.8rem; font-weight: 400; overflow-wrap: anywhere; }
 
 .mixup-option:focus-visible,
-.mixup-select-control select:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+.mixup-select-control select:focus-visible { outline: 2px solid var(--color-primary-border); outline-offset: 3px; }
 
 .playback-preview .input-history,
 .sequence-preview .input-history { padding-top: 0.25rem; border-top: 1px solid var(--color-border-subtle); }
@@ -126,11 +120,9 @@
   .game-settings-label { display: none; }
 }
 
-.settings-page .generator > :not(.game-config):not(.game-setting-control):not(.language-setting) { display: none; }
-
 .configurable-macros { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; gap: 0.4rem; min-height: 7rem; padding: 0.4rem 0 0.5rem; font-size: 1rem; }
 
-.game-config > fieldset > legend { color: var(--color-accent); font-size: 0.8rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
+.game-config > fieldset > legend { color: var(--color-emphasis-text); font-size: 0.8rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
 
 .configurable-macro { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; max-width: 100%; }
 
@@ -140,7 +132,7 @@
 
 .configurable-macros .keep-macro { color: var(--color-text-muted); font-weight: 400; cursor: pointer; }
 
-.configurable-macros .keep-macro input { width: 1rem; height: 1rem; margin: 0; accent-color: var(--color-accent); }
+.configurable-macros .keep-macro input { width: 1rem; height: 1rem; margin: 0; accent-color: var(--color-primary); }
 
 .no-configurable-macros { margin: 0; color: var(--color-text-subtle); font-weight: 400; }
 
@@ -156,7 +148,7 @@
 
 .reset-shortcut-modifier { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--color-text); font-weight: 700; }
 
-.reset-shortcut-modifier input { width: 1rem; height: 1rem; margin: 0; accent-color: var(--color-accent); }
+.reset-shortcut-modifier input { width: 1rem; height: 1rem; margin: 0; accent-color: var(--color-primary); }
 
 .reset-shortcut-plus { color: var(--color-text-muted); font-weight: 700; }
 
@@ -168,13 +160,13 @@
 
 .restore-scheme-settings { border: 1px solid var(--color-border-muted); border-radius: 0.4rem; padding: 0.45rem 0.7rem; color: var(--color-text-muted); background: var(--color-surface-raised); cursor: pointer; font: inherit; font-weight: 700; }
 
-.restore-scheme-settings:hover { border-color: var(--color-accent); color: var(--color-accent); }
+.restore-scheme-settings:hover { border-color: var(--color-emphasis-border); color: var(--color-emphasis-text); }
 
-.playback-config textarea { min-height: 0; color: var(--color-accent); overflow: hidden; resize: none; }
+.playback-config textarea { min-height: 0; color: var(--color-emphasis-text); overflow: hidden; resize: none; }
 
-.save-config { justify-self: start; border: 1px solid var(--color-border); border-radius: 0.5rem; padding: 0.55rem 0.75rem; color: var(--color-accent); background: transparent; cursor: pointer; font: inherit; font-weight: 700; }
+.save-config { justify-self: start; border: 1px solid var(--color-border); border-radius: 0.5rem; padding: 0.55rem 0.75rem; color: var(--color-emphasis-text); background: transparent; cursor: pointer; font: inherit; font-weight: 700; }
 
-.save-config:hover { border-color: var(--color-accent); background: var(--color-background); }
+.save-config:hover { border-color: var(--color-emphasis-border); background: var(--color-emphasis-bg); }
 
 .playback-actions { display: flex; align-items: flex-start; gap: 0.65rem; flex-wrap: wrap; }
 
@@ -190,5 +182,5 @@
 
 @media (max-width: 43rem) {
   .segmented-label { flex-basis: 100%; }
-  .binding-remap-controls .game-setting-control, .binding-remap-controls .controller-notation-setting { flex-direction: column; align-items: flex-start; gap: 0.25rem; }
+  .binding-remap-controls .setting-row { flex-direction: column; align-items: flex-start; gap: 0.25rem; }
 }

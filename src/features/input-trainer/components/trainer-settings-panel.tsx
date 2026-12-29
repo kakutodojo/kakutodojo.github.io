@@ -1,6 +1,7 @@
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react'
 import { LanguageSetting } from '@/components/language-setting'
+import { ThemeSetting } from '@/components/theme-setting'
 import { NOTATION_PROFILE_ID, NOTATION_PROFILES } from '@/lib/notation-profiles'
 import { MAX_DELAY_FRAMES, MIN_DELAY_FRAMES } from '../drill-options'
 import { HISTORY_ROWS, type TrainerSettings } from '../trainer-settings'
@@ -37,6 +38,7 @@ export function TrainerSettingsPanel() {
   return <div className="trainer-settings-grid" aria-label={i18n.t('inputTrainer.settings.gameTitle', { game: game.name })}>
     <section className="trainer-panel trainer-language">
       <LanguageSetting />
+      <ThemeSetting />
     </section>
     <section className="trainer-panel trainer-defaults" aria-labelledby="drill-defaults-title">
       <h2 id="drill-defaults-title"><Trans id="inputTrainer.settings.drillDefaults" /></h2>

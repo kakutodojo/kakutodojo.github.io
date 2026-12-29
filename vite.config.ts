@@ -5,6 +5,7 @@ import { defineConfig } from 'vitest/config'
 import { lingui } from '@lingui/vite-plugin'
 import react from '@vitejs/plugin-react'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
+import { LIGHT_MEDIA_QUERY, RESOLVED_THEME, THEME_ATTRIBUTE, THEME_META_COLORS, THEME_META_SELECTOR, THEME_STORAGE_KEY } from './src/theme/theme.ts'
 
 const repository = process.env.GITHUB_REPOSITORY?.split('/')[1]
 const isUserSite = repository?.endsWith('.github.io')
@@ -41,12 +42,29 @@ function gameDataPlugin(): Plugin {
   }
 }
 
+function themeScriptPlugin(): Plugin {
+  const theme = JSON.stringify({
+    storageKey: THEME_STORAGE_KEY,
+    lightQuery: LIGHT_MEDIA_QUERY,
+    colors: THEME_META_COLORS,
+    attribute: THEME_ATTRIBUTE,
+    metaSelector: THEME_META_SELECTOR,
+    resolvedThemes: RESOLVED_THEME,
+  })
+  return {
+    name: 'theme-script',
+    transformIndexHtml: (html) => html
+      .replace('__THEME__', () => theme)
+      .replace('__DEFAULT_THEME_COLOR__', THEME_META_COLORS[RESOLVED_THEME.DARK]),
+  }
+}
+
 export default defineConfig({
   base: repository && !isUserSite ? `/${repository}/` : '/',
   define: {
     __GAME_DATA_VERSION__: JSON.stringify(gameDataVersion),
   },
-  plugins: [gameDataPlugin(), tanstackRouter({ autoCodeSplitting: true }), react(), lingui({ macroTransform: true, failOnCompileError: true })],
+  plugins: [gameDataPlugin(), themeScriptPlugin(), tanstackRouter({ autoCodeSplitting: true }), react(), lingui({ macroTransform: true, failOnCompileError: true })],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

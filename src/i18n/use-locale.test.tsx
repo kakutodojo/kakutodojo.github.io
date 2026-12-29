@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { stubBrowser } from '@tests/browser'
 import { LOCALE } from './locale'
 
 vi.mock('zustand', () => import('@tests/zustand'))
@@ -10,9 +11,8 @@ const RUSSIAN_TITLE = 'Язык<select>'
 const LOAD_ERROR = 'Русский could not be loaded.'
 const SELECTED_ENGLISH = `<option value="${LOCALE.EN}" lang="${LOCALE.EN}" selected="">`
 
-async function openApp({ languages = ['en-US'], setItem = () => undefined }: { languages?: string[]; setItem?: () => void } = {}) {
-  vi.resetModules()
-  vi.stubGlobal('window', { navigator: { languages }, localStorage: { getItem: () => null, setItem, removeItem: () => undefined } })
+async function openApp(browser: { languages?: string[]; setItem?: () => void } = {}) {
+  stubBrowser(browser)
   const { chooseLocale, showWantedLocale, useLanguageError, useLocale } = await import('./use-locale')
   const { ShownI18nProvider } = await import('./shown-i18n-provider')
   const { LanguageSetting } = await import('@/components/language-setting')

@@ -4,17 +4,16 @@
   gap: 1.4rem;
   padding-inline: clamp(1rem, 4vw, 3rem);
   padding-bottom: 2.5rem;
-  color-scheme: dark;
   text-align: left;
 }
 .trainer-title { display: grid; min-width: 0; gap: 0.5rem; }
 .trainer-nav-actions { display: flex; flex-shrink: 0; align-items: center; gap: 0.5rem; }
 .trainer-header-link { display: inline-flex; min-height: var(--training-min-control-height); align-items: center; gap: 0.4rem; padding: 0.45rem 0.7rem; border: 1px solid var(--color-border); border-radius: 0.5rem; color: var(--color-text-muted); background: var(--color-surface-raised); font-size: 0.875rem; font-weight: 700; text-decoration: none; }
-.trainer-header-link:hover { border-color: var(--color-accent); color: var(--color-accent); }
+.trainer-header-link:hover { border-color: var(--color-emphasis-border); color: var(--color-emphasis-text); background: var(--color-emphasis-bg); }
 .trainer-title .eyebrow { font-size: 0.75rem; }
 .trainer-page h1 { margin: 0; font-size: clamp(2rem, 5vw, 3.25rem); line-height: 1.08; overflow-wrap: anywhere; }
 .trainer-title .message { max-width: 52rem; margin: 0; font-size: 1rem; line-height: 1.5; }
-.trainer-page :is(a, button, input, select, summary, [tabindex]):focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+.trainer-page :is(a, button, input, select, summary, [tabindex]):focus-visible { outline: 2px solid var(--color-primary-border); outline-offset: 3px; }
 
 .trainer-panel { display: grid; min-width: 0; align-content: start; gap: 1rem; padding: 1.25rem; border: 1px solid var(--color-border-subtle); border-radius: 0.85rem; background: var(--color-surface); }
 .trainer-panel h2, .drill-workspace h2, .drill-review h2 { margin: 0; font-size: 1.1rem; }
@@ -48,10 +47,9 @@
 .trainer-options > div { display: flex; min-width: 0; flex-wrap: wrap; gap: 0.35rem; }
 .trainer-options .side-option, .drill-actions button { min-width: 0; max-width: 100%; min-height: var(--training-min-control-height); }
 .trainer-options[data-multiple="false"] .side-option { flex: 1 1 auto; }
-.trainer-options[data-multiple="false"] .selected { color: var(--color-text); background: color-mix(in srgb, var(--color-accent) 14%, var(--color-background)); }
 .trainer-options[data-multiple="true"] .side-option { display: inline-flex; align-items: center; gap: 0.45rem; text-align: left; }
 .option-check { display: grid; width: 1em; min-width: 1em; aspect-ratio: 1; place-content: center; border: 1px solid var(--color-border-muted); border-radius: 0.2rem; font-size: 0.8rem; }
-.selected .option-check { border-color: var(--color-accent); color: var(--color-background); background: var(--color-accent); }
+.selected .option-check { border-color: var(--color-primary-border); color: var(--color-primary-text); background: var(--color-primary); }
 .trainer-number { display: grid; min-width: 0; align-content: end; gap: 0.35rem; font-weight: 700; }
 .trainer-number > div { display: flex; min-width: 0; gap: 0.4rem; }
 .trainer-number .number-reset { flex: none; min-width: var(--training-min-control-height); min-height: var(--training-min-control-height); padding: 0.4rem; font-size: 1.15rem; }
@@ -90,16 +88,16 @@
   border: 1px solid var(--color-border);
   border-radius: 0.5rem;
   background: var(--color-background);
-  box-shadow: 0 0.75rem 1.5rem rgb(0 0 0 / 40%);
+  box-shadow: 0 0.75rem 1.5rem var(--color-shadow);
   list-style: none;
 }
 .search-select li { padding: 0.65rem 0.75rem; border-radius: 0.35rem; cursor: pointer; }
-.search-select li[data-active="true"] { background: var(--color-border); }
-.search-select li[aria-selected="true"] { color: var(--color-accent); }
+.search-select li[data-active="true"] { background: var(--color-highlight-bg); }
+.search-select li[aria-selected="true"] { color: var(--color-emphasis-text); }
 .search-select .search-select-empty { margin: 0; color: var(--color-text-muted); font-weight: 400; }
 .search-select .search-select-empty:not(:empty) { padding: 0.9rem 1rem; }
 .exercise-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); gap: 0.75rem; }
-.exercise-list strong { color: var(--color-accent); }
+.exercise-list strong { color: var(--color-emphasis-text); }
 .exercise-list .game-card { align-content: start; }
 .exercise-description { color: var(--color-text-subtle); font-size: 0.875rem; }
 .drill-input { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 0.2rem; }
@@ -130,16 +128,16 @@
 .drill-prompt:is([data-phase="listening"], [data-phase="reading"]) { border-color: color-mix(in srgb, var(--color-success) 45%, var(--color-border)); }
 .drill-stages { display: flex; max-width: 100%; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
 .drill-stages li { display: grid; min-width: 0; align-items: center; padding: 0.35rem 0.8rem; border: 1px solid var(--color-border); border-radius: 0.55rem; background: var(--color-surface-raised); font-size: clamp(1.6rem, 4vw, 2.65rem); font-weight: 800; overflow-wrap: anywhere; }
-.drill-stages [aria-current] { border-color: var(--color-accent); }
+.drill-stages [aria-current] { border-color: var(--color-primary-border); }
 .drill-stages .is-done { border-color: var(--color-success); color: var(--color-success); }
 .drill-phase { min-height: 1.9rem; color: var(--color-text-muted); font-size: 1.2rem; line-height: 1.35; font-weight: 800; }
-.drill-prompt[data-phase="countdown"] .drill-phase { color: var(--color-accent); }
+.drill-prompt[data-phase="countdown"] .drill-phase { color: var(--color-emphasis-text); }
 .drill-prompt:is([data-phase="listening"], [data-phase="reading"]) .drill-phase { color: var(--color-success); font-size: 1.5rem; line-height: 1.25; }
 .drill-time-left { --timer-color: var(--color-success); width: min(100%, 21rem); height: 0.375rem; overflow: hidden; border: 0; border-radius: var(--radius-pill); color: var(--timer-color); background: var(--color-border-subtle); }
 .drill-time-left::-webkit-progress-bar { background: var(--color-border-subtle); }
 .drill-time-left::-webkit-progress-value { background: var(--timer-color); }
 .drill-time-left::-moz-progress-bar { background: var(--timer-color); }
-.drill-time-left[data-phase="countdown"] { --timer-color: var(--color-accent); }
+.drill-time-left[data-phase="countdown"] { --timer-color: var(--color-primary); }
 .drill-time-left[data-active="false"] { visibility: hidden; }
 .drill-counters { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; text-align: left; }
 .drill-counters dt { color: var(--color-text-subtle); font-size: 0.75rem; }
@@ -159,8 +157,8 @@
 .attempt-feedback-details { display: grid; min-width: 0; gap: 0.2rem; margin: 0; padding: 0; color: var(--color-text-muted); font-size: 0.9rem; list-style: none; overflow-wrap: anywhere; }
 .drill-feedback[data-tone="success"], .drill-diagnosis[data-tone="success"] { border-color: var(--color-success); }
 .drill-feedback[data-tone="success"] strong { color: var(--color-success); }
-.drill-feedback[data-tone="warning"], .drill-diagnosis[data-tone="warning"] { border-color: var(--color-accent); }
-.drill-feedback[data-tone="warning"] strong { color: var(--color-accent); }
+.drill-feedback[data-tone="warning"], .drill-diagnosis[data-tone="warning"] { border-color: var(--color-warning); background: var(--color-warning-bg); }
+.drill-feedback[data-tone="warning"] strong { color: var(--color-warning-text); }
 .drill-feedback[data-tone="failure"], .drill-diagnosis[data-tone="failure"] { border-color: var(--color-danger); }
 .drill-feedback[data-tone="failure"] strong { color: var(--color-danger); }
 .drill-actions {
@@ -193,7 +191,7 @@
 .attempt-list button[data-success="true"] .attempt-mark { color: var(--color-success); }
 .attempt-list button .attempt-grade { color: var(--color-text-muted); font-size: 0.78rem; font-weight: 600; }
 .attempt-list button[data-grade="perfect"] .attempt-grade { color: var(--color-success); }
-.attempt-list button[aria-pressed="true"] { border-color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 14%, var(--color-surface-inset)); }
+.attempt-list button[aria-pressed="true"] { border-color: var(--color-emphasis-border); background: var(--color-emphasis-bg); }
 .attempt-trace { display: grid; min-width: 0; gap: 0.4rem; }
 .attempt-trace h3, .raw-inputs h3 { margin: 0; color: var(--color-text-muted); font-size: 0.85rem; font-weight: 700; }
 .raw-inputs { display: grid; min-width: 0; gap: 0.4rem; }
@@ -203,22 +201,22 @@
 .raw-inputs-scroll { --timeline-label: 5rem; min-width: 0; overflow-x: auto; scrollbar-color: var(--color-border-muted) var(--color-surface-inset); }
 .raw-inputs dl { --column-width: 1.75rem; display: grid; width: max-content; min-width: 100%; margin: 0; }
 .raw-inputs dl > div { display: grid; grid-template-columns: var(--timeline-label) calc(var(--columns) * var(--column-width)); border-top: 1px solid var(--color-border-subtle); }
-.raw-inputs dt { position: sticky; left: 0; z-index: 1; display: flex; min-width: 0; align-items: center; padding-right: 0.5rem; overflow-wrap: anywhere; background: var(--color-surface); box-shadow: 0.25rem 0 0.35rem -0.25rem var(--color-background); font-size: 0.85rem; font-weight: 700; }
+.raw-inputs dt { position: sticky; left: 0; z-index: 1; display: flex; min-width: 0; align-items: center; padding-right: 0.5rem; overflow-wrap: anywhere; background: var(--color-surface); box-shadow: 0.25rem 0 0.35rem -0.25rem var(--color-shadow); font-size: 0.85rem; font-weight: 700; }
 .raw-inputs dd { position: relative; min-height: 1.75rem; margin: 0; background: repeating-linear-gradient(to right, var(--color-border-subtle) 0 1px, transparent 1px var(--column-width)); }
 .raw-inputs dl > div:first-child dd { isolation: isolate; display: grid; grid-template-rows: minmax(1.75rem, auto) auto; grid-template-columns: repeat(var(--columns), var(--column-width)); }
 .raw-inputs-frame, .raw-inputs-read, .raw-inputs-marker { grid-column: calc(var(--start) + 1) / span var(--length); min-width: 0; }
 .raw-inputs-marker { --marker-color: var(--color-danger); grid-row: 1 / -1; z-index: 0; border-top: 3px solid var(--marker-color); background: color-mix(in srgb, var(--marker-color) 20%, transparent); }
-.raw-inputs-marker[data-tone="warning"] { --marker-color: var(--color-accent); }
+.raw-inputs-marker[data-tone="warning"] { --marker-color: var(--color-warning); }
 .raw-inputs-frame { position: relative; z-index: 1; grid-row: 2; color: var(--color-text-subtle); font-size: 0.7rem; text-align: center; pointer-events: none; }
 .raw-inputs-read { position: relative; z-index: 1; grid-row: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 0.1rem; padding: 0.15rem 0.1rem; border-left: 2px solid var(--color-border-muted); font-weight: 700; pointer-events: none; }
 .raw-inputs-read > * { pointer-events: auto; }
 .raw-inputs-read:last-child { border-right: 2px solid var(--color-border-muted); }
 .raw-inputs-read .action { min-width: 0; padding: 0.05rem 0.2rem; font-size: 0.65rem; }
-.raw-inputs-bar { position: absolute; inset-block: 0.3rem; left: calc(var(--start) * var(--column-width)); width: calc(var(--length) * var(--column-width)); min-width: 2px; overflow: clip; container-type: inline-size; border-radius: 0.2rem; background: var(--bar-fill); --bar-fill: color-mix(in srgb, var(--color-accent) 45%, transparent); }
+.raw-inputs-bar { position: absolute; inset-block: 0.3rem; left: calc(var(--start) * var(--column-width)); width: calc(var(--length) * var(--column-width)); min-width: 2px; overflow: clip; container-type: inline-size; border-radius: 0.2rem; background: var(--bar-fill); --bar-fill: color-mix(in srgb, var(--color-primary) 45%, transparent); }
 .raw-inputs-bar[data-after="true"] { background: transparent; }
 .raw-inputs-bar[data-after="true"]::before { position: absolute; inset-block: 0; left: 0; width: calc(var(--active-length) * var(--column-width)); background: var(--bar-fill); content: ''; }
-.raw-inputs-after { --stripe-width: 4px; position: absolute; inset-block: 0; left: calc(var(--active-length) * var(--column-width)); right: 0; border-left: 1px solid color-mix(in srgb, var(--color-accent) 70%, transparent); background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--color-accent) 26%, transparent) 0 var(--stripe-width), color-mix(in srgb, var(--color-accent) 8%, transparent) var(--stripe-width) calc(2 * var(--stripe-width))); }
-.raw-inputs-bar[data-limit="true"] .raw-inputs-after { border-right: 2px dashed color-mix(in srgb, var(--color-accent) 80%, transparent); }
+.raw-inputs-after { --stripe-width: 4px; position: absolute; inset-block: 0; left: calc(var(--active-length) * var(--column-width)); right: 0; border-left: 1px solid color-mix(in srgb, var(--color-primary-border) 70%, transparent); background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--color-primary) 26%, transparent) 0 var(--stripe-width), color-mix(in srgb, var(--color-primary) 8%, transparent) var(--stripe-width) calc(2 * var(--stripe-width))); }
+.raw-inputs-bar[data-limit="true"] .raw-inputs-after { border-right: 2px dashed color-mix(in srgb, var(--color-primary-border) 80%, transparent); }
 .raw-inputs-duration { position: sticky; left: calc(var(--timeline-label) + 0.2rem); display: inline-block; margin-left: 0.25rem; color: var(--color-text); font-size: 0.7rem; line-height: 1.15rem; white-space: nowrap; }
 @container (max-width: 3rem) {
   .raw-inputs-duration { clip-path: inset(50%); }
@@ -238,8 +236,8 @@
 .drill-diagnosis p { margin: 0; }
 .drill-diagnosis-headline { color: var(--color-text); font-size: 1rem; font-weight: 700; }
 .drill-diagnosis-cue { color: var(--color-text); font-size: 0.9rem; font-weight: 600; }
-.drill-diagnosis-link { justify-self: start; min-height: var(--training-min-control-height); max-width: 100%; padding: 0.35rem 0.7rem; border: 1px solid var(--color-border); border-radius: 0.4rem; color: var(--color-accent); background: var(--color-surface-inset); cursor: pointer; font-size: 0.85rem; font-weight: 700; text-align: left; }
-.drill-diagnosis-link:hover { border-color: var(--color-accent); }
+.drill-diagnosis-link { justify-self: start; min-height: var(--training-min-control-height); max-width: 100%; padding: 0.35rem 0.7rem; border: 1px solid var(--color-border); border-radius: 0.4rem; color: var(--color-emphasis-text); background: var(--color-surface-inset); cursor: pointer; font-size: 0.85rem; font-weight: 700; text-align: left; }
+.drill-diagnosis-link:hover { border-color: var(--color-emphasis-border); background: var(--color-emphasis-bg); }
 .drill-diagnosis-others { display: grid; min-width: 0; gap: 0.35rem; padding-top: 0.35rem; border-top: 1px solid var(--color-border-subtle); }
 .drill-diagnosis-subheading { color: var(--color-text-subtle); font-size: 0.8rem; font-weight: 700; }
 .drill-diagnosis-others ul { display: grid; min-width: 0; gap: 0.35rem; margin: 0; padding: 0; list-style: none; }

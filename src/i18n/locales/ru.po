@@ -1745,6 +1745,22 @@ msgstr "Запись неожиданно закончилась."
 msgid "playbackConfig.error.unexpectedKeyword"
 msgstr "Неожиданное управляющее слово."
 
+#: src/components/theme-setting.tsx
+msgid "theme.option.dark"
+msgstr "Тёмная"
+
+#: src/components/theme-setting.tsx
+msgid "theme.option.light"
+msgstr "Светлая"
+
+#: src/components/theme-setting.tsx
+msgid "theme.option.system"
+msgstr "Системная"
+
+#: src/components/theme-setting.tsx
+msgid "theme.title"
+msgstr "Тема"
+
 #: src/features/training/components/action-input-builder.tsx
 msgid "training.actions.addActionInput"
 msgstr "Добавить действие"

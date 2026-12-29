@@ -59,7 +59,7 @@ export function BindingSettings({ game, scheme, actions, bindings, layout, notat
     <fieldset className="binding-remap" aria-labelledby={headingId}>
       {headingId === undefined && <legend><Trans id="training.bindings.title" /></legend>}
       <div className="binding-remap-controls">
-        {(game.inputSchemes?.length ?? 0) > 1 && <div className="game-setting-control">
+        {(game.inputSchemes?.length ?? 0) > 1 && <div className="setting-row">
           <span><Trans id="common.controlScheme" /></span>
           <ToggleGroup
             label={i18n.t('common.controlScheme')}
@@ -68,7 +68,7 @@ export function BindingSettings({ game, scheme, actions, bindings, layout, notat
             onChange={onSchemeChange}
           />
         </div>}
-        {layout !== BINDING_LAYOUT.keyboard && <div className="controller-notation-setting">
+        {layout !== BINDING_LAYOUT.keyboard && <div className="setting-row">
           <span><Trans id="training.bindings.gamepadLabels" /></span>
           <ToggleGroup label={i18n.t('training.bindings.gamepadLabels')} options={CONTROLLER_NOTATIONS.map((id) => ({ id, label: CONTROLLER_NOTATION_LABELS[id] }))} selected={notation} onChange={onNotationChange} />
         </div>}

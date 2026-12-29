@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from 'playwright/test'
+import { expect, test, type Locator, type Page } from 'playwright/test'
 import { RESPONSIVE_VIEWPORTS, VIEWPORTS, expectNoHorizontalOverflow } from './responsive-assertions'
 import { GAME_CASES, PLAYBACK_SELECTORS, PLAYBACK_TEXT_MIME_TYPE, PREVIEW_MODE_LABELS, SF6_PATH, openSf6Generator } from './support'
 
@@ -42,8 +42,7 @@ async function expectPreviewHighlighting(preview: Locator, enabled: boolean, inp
   }
 }
 
-test('persists mixup highlighting across preview modes, reloads, and games', async ({ page }) => {
-  test.slow()
+async function uploadMixup(page: Page) {
   await openSf6Generator(page)
   await page.locator(PLAYBACK_SELECTORS.upload).setInputFiles({
     name: 'mixup-highlighting.txt',
@@ -52,6 +51,19 @@ test('persists mixup highlighting across preview modes, reloads, and games', asy
   })
   const preview = page.locator(PLAYBACK_SELECTORS.preview)
   await openPreview(preview)
+  return preview
+}
+
+test('marks mixup rows with a border in forced-colors mode', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' })
+  const preview = await uploadMixup(page)
+  await preview.getByRole('button', { name: PREVIEW_MODE_LABELS.full, exact: true }).click()
+  await expect(preview.locator(HIGHLIGHT_SELECTORS[PREVIEW_MODE_LABELS.full]).first()).toHaveCSS('border-left-style', 'solid')
+})
+
+test('persists mixup highlighting across preview modes, reloads, and games', async ({ page }) => {
+  test.slow()
+  const preview = await uploadMixup(page)
   await preview.getByRole('button', { name: PREVIEW_MODE_LABELS.compact, exact: true }).click()
   const inputColor = await preview.locator('.compact-input-action').filter({ hasText: /^MP$/ }).evaluate((element) => globalThis.getComputedStyle(element).backgroundColor)
   await expectPreviewHighlighting(preview, true, inputColor)

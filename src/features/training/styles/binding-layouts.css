@@ -12,27 +12,27 @@
 
 .control-scheme-icon { margin-right: 0.3rem; }
 
-.controller-button { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.4rem; padding: 0.4rem; border: 1px solid var(--color-border); border-radius: 0.4rem; background: var(--color-surface-raised); color: var(--color-accent); }
+.controller-button { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.4rem; padding: 0.4rem; border: 1px solid var(--color-control-border); border-radius: 0.4rem; background: var(--color-control-surface); color: var(--color-control-text); }
 
 .controller-button:has(.binding-select[open]) { z-index: 3; }
 
 .controller-button select { min-width: 0; padding: 0.35rem; }
 
-.controller-button[class*="binding-action-"] select, .controller-button[class*="binding-action-"] .binding-select summary { color: var(--binding-color, var(--color-text)); }
+.controller-button[class*="binding-action-"] select, .controller-button[class*="binding-action-"] .binding-select summary { color: var(--binding-color, var(--color-control-text)); }
 
 .binding-select { position: relative; width: 100%; min-width: 0; padding: 0; }
 
-.binding-select summary { display: block; width: 100%; min-width: 0; height: 100%; padding: 0.2rem 0.1rem; overflow: hidden; border: 1px solid var(--color-border); border-radius: 0.3rem; color: var(--color-text); background: var(--color-background); cursor: pointer; list-style: none; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.binding-select summary { display: block; width: 100%; min-width: 0; height: 100%; padding: 0.2rem 0.1rem; overflow: hidden; border: 1px solid var(--color-control-border); border-radius: 0.3rem; color: var(--color-control-text); background: var(--color-control-well); cursor: pointer; list-style: none; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
 
 .binding-select summary::-webkit-details-marker { display: none; }
 
-.binding-select-options { --binding-color: initial; position: absolute; z-index: 2; right: 0; display: grid; width: max-content; min-width: min(6.5rem, calc(100vw - 2rem)); max-width: calc(100vw - 2rem); max-height: 12rem; overflow-x: hidden; overflow-y: auto; border: 1px solid var(--color-border); border-radius: 0.3rem; background: var(--color-background); box-shadow: 0 0.5rem 1rem rgb(0 0 0 / 35%); }
+.binding-select-options { --binding-color: initial; position: absolute; z-index: 2; right: 0; display: grid; width: max-content; min-width: min(6.5rem, calc(100vw - 2rem)); max-width: calc(100vw - 2rem); max-height: 12rem; overflow-x: hidden; overflow-y: auto; border: 1px solid var(--color-control-border); border-radius: 0.3rem; background: var(--color-control-well); box-shadow: 0 0.5rem 1rem var(--color-shadow); }
 
-.binding-select-options button { padding: 0.35rem; border: 0; color: var(--binding-color, var(--color-text)); background: transparent; cursor: pointer; font: inherit; text-align: left; white-space: nowrap; }
+.binding-select-options button { padding: 0.35rem; border: 0; color: var(--binding-color, var(--color-control-text)); background: transparent; cursor: pointer; font: inherit; text-align: left; white-space: nowrap; }
 
-.binding-select-options button:hover { background: var(--color-surface); }
+.binding-select-options button:hover { background: var(--color-control-well-hover); }
 
-.binding-select-disabled { width: 100%; min-width: 4rem; appearance: none; color: var(--color-text-subtle); background: var(--color-background); opacity: 0.65; text-align: center; }
+.binding-select-disabled { width: 100%; min-width: 4rem; appearance: none; border-color: var(--color-control-border); color: var(--color-control-text-subtle); background: var(--color-control-well); opacity: 0.65; text-align: center; }
 .gamepad-binding-layout .controller-button, .leverless-binding-layout .controller-button, .wasd-binding-layout .controller-button, .stick-binding-layout .controller-button { min-width: 0; grid-template-columns: 1fr; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 0.2rem; padding: 0.35rem; }
 
 .gamepad-binding-layout .controller-platform-label, .leverless-binding-layout .controller-platform-label, .wasd-binding-layout .controller-platform-label, .stick-binding-layout .controller-platform-label { align-self: end; justify-content: center; }
@@ -40,14 +40,10 @@
 .gamepad-binding-layout .controller-button select, .leverless-binding-layout .controller-button select, .wasd-binding-layout .controller-button select, .stick-binding-layout .controller-button select { align-self: start; height: 100%; padding: 0.2rem; font-size: 0.8rem; }
 
 .gamepad-binding-layout .binding-select, .leverless-binding-layout .binding-select, .wasd-binding-layout .binding-select, .stick-binding-layout .binding-select { align-self: start; height: 100%; font-size: 0.8rem; }
-.gamepad-direction, .leverless-direction, .wasd-direction { display: grid; place-items: center; min-width: 0; border: 1px solid var(--color-border); border-radius: 0.4rem; color: var(--color-text-muted); background: var(--color-surface-raised); font-size: 1.1rem; font-weight: 700; }
+.gamepad-direction, .leverless-direction, .wasd-direction { display: grid; place-items: center; min-width: 0; border: 1px solid var(--color-control-border); border-radius: 0.4rem; color: var(--color-control-text-subtle); background: var(--color-control-surface); font-size: 1.1rem; font-weight: 700; }
 
 .leverless-direction, .wasd-direction { transform: translateX(calc(50% + 0.25rem)); }
-.controller-platform-label { display: inline-flex; align-items: center; gap: 0.2rem; color: var(--color-text); white-space: nowrap; }
-
-.controller-label-divider { color: var(--color-text-subtle); }
-
-.controller-notation-label { color: var(--color-text); }
+.controller-platform-label { display: inline-flex; align-items: center; gap: 0.2rem; white-space: nowrap; }
 
 .controller-notation-label.blue { color: #60a5fa; }
 

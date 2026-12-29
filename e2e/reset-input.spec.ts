@@ -1,9 +1,8 @@
 import { expect, test } from 'playwright/test'
 import { MINIMUM_TOUCH_TARGET_PX, VIEWPORTS, expectNoHorizontalOverflow } from './responsive-assertions'
-import { E2E_LABELS, GAME_CASES, PLAYBACK_SELECTORS, PREVIEW_MODE_LABELS, SF6_PATH, openPlaybackFile } from './support'
+import { E2E_LABELS, GAME_CASES, PLAYBACK_SELECTORS, PREVIEW_MODE_LABELS, SF6_PATH, openPlaybackFile, readTokenColor } from './support'
 
 const RESET_SHORTCUT_BUTTON = 'BtnShoulderR'
-const SELECTED_PREVIEW_BACKGROUND = 'rgb(251, 191, 36)'
 
 for (const game of Object.values(GAME_CASES)) {
   test(`previews and generates RESET for ${game.name}`, async ({ page }) => {
@@ -62,16 +61,19 @@ test('styles preview mode controls across viewport widths', async ({ page }) => 
     page.locator(PLAYBACK_SELECTORS.preview),
   ]
 
+  const selectedBackground = await readTokenColor(page, '--color-primary')
+  const unselectedBackground = await readTokenColor(page, '--color-surface')
+
   for (const preview of previews) {
     await preview.locator(PLAYBACK_SELECTORS.toggle).click()
     const tabs = preview.getByRole('group', { name: 'Preview mode', exact: true })
     await expect(tabs).toHaveCSS('display', 'flex')
     const full = tabs.getByRole('button', { name: PREVIEW_MODE_LABELS.full, exact: true })
-    await expect(full).toHaveCSS('background-color', SELECTED_PREVIEW_BACKGROUND)
+    await expect(full).toHaveCSS('background-color', selectedBackground)
     const compact = tabs.getByRole('button', { name: PREVIEW_MODE_LABELS.compact, exact: true })
     await compact.click()
-    await expect(compact).toHaveCSS('background-color', SELECTED_PREVIEW_BACKGROUND)
-    await expect(full).toHaveCSS('background-color', 'rgb(30, 41, 59)')
+    await expect(compact).toHaveCSS('background-color', selectedBackground)
+    await expect(full).toHaveCSS('background-color', unselectedBackground)
     for (const viewport of [VIEWPORTS.narrowMobile, VIEWPORTS.mobile, VIEWPORTS.desktop]) {
       await page.setViewportSize(viewport)
       await expect(full).toHaveCSS('min-height', `${MINIMUM_TOUCH_TARGET_PX}px`)

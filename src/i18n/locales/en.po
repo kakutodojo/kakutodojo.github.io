@@ -1745,6 +1745,22 @@ msgstr "Unexpected end of playback."
 msgid "playbackConfig.error.unexpectedKeyword"
 msgstr "Unexpected control keyword."
 
+#: src/components/theme-setting.tsx
+msgid "theme.option.dark"
+msgstr "Dark"
+
+#: src/components/theme-setting.tsx
+msgid "theme.option.light"
+msgstr "Light"
+
+#: src/components/theme-setting.tsx
+msgid "theme.option.system"
+msgstr "System"
+
+#: src/components/theme-setting.tsx
+msgid "theme.title"
+msgstr "Theme"
+
 #: src/features/training/components/action-input-builder.tsx
 msgid "training.actions.addActionInput"
 msgstr "Add action input"

@@ -1,5 +1,5 @@
 .input-graph {
-  --input-graph-highlight-background: var(--color-mixup-highlight-background);
+  --input-graph-highlight-background: var(--color-highlight-bg);
 }
 
 .input-graph,
@@ -250,9 +250,9 @@
   top: -0.6rem;
   right: 0.5rem;
   padding: 0.05rem 0.4rem;
-  border: 1px solid var(--color-accent);
+  border: 1px solid var(--color-emphasis-border);
   border-radius: var(--radius-pill);
-  color: var(--color-accent);
+  color: var(--color-emphasis-text);
   background: var(--color-surface);
   font-size: 0.72rem;
   font-weight: 800;
@@ -430,7 +430,7 @@
 
 .input-schema-lane.is-selected .input-schema-lane-selection,
 .input-schema-lane.is-selected .input-schema-lane-label {
-  color: var(--color-accent);
+  color: var(--color-emphasis-text);
 }
 
 .input-schema-lane-tag b {
@@ -445,7 +445,7 @@
 }
 
 .input-schema-lane.is-selected .input-schema-lane-tag b {
-  color: var(--color-accent);
+  color: var(--color-emphasis-text);
 }
 
 .input-schema-loop > .input-graph,

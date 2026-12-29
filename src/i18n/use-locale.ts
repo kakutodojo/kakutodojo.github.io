@@ -2,6 +2,7 @@ import type { I18n } from '@lingui/core'
 import { useLingui } from '@lingui/react'
 import { create } from 'zustand'
 import { useLocaleStore } from '@/store/locale-store'
+import { saveChoice } from '@/store/save-choice'
 import { DEFAULT_LOCALE, detectLocale, LOCALE_NAMES, type Locale } from './locale'
 import { DEFAULT_I18N, loadI18n } from './messages'
 
@@ -26,12 +27,7 @@ export async function showWantedLocale(): Promise<void> {
 }
 
 export function chooseLocale(locale: Locale) {
-  try {
-    useLocaleStore.getState().setLocale(locale)
-  } catch (error) {
-    // Zustand updates state before saving.
-    console.error(error)
-  }
+  saveChoice(() => useLocaleStore.getState().setLocale(locale))
   void showWantedLocale()
 }
 

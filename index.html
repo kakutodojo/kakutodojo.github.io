@@ -3,7 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0f172a" />
+    <meta name="theme-color" content="__DEFAULT_THEME_COLOR__" />
+    <script>
+      (() => {
+        const { storageKey, lightQuery, colors, attribute, metaSelector, resolvedThemes: { DARK, LIGHT } } = __THEME__
+        let theme
+        try {
+          theme = JSON.parse(localStorage.getItem(storageKey))?.state?.theme
+        } catch {}
+        if (theme !== LIGHT && theme !== DARK) theme = matchMedia(lightQuery).matches ? LIGHT : DARK
+        document.documentElement.setAttribute(attribute, theme)
+        document.querySelector(metaSelector)?.setAttribute('content', colors[theme])
+      })()
+    </script>
     <title>Kakuto Dojo</title>
   </head>
   <body>

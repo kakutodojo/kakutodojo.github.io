@@ -1,5 +1,6 @@
 import { Trans, useLingui } from '@lingui/react'
 import { LanguageSetting } from '@/components/language-setting'
+import { ThemeSetting } from '@/components/theme-setting'
 import { formatFrameUnit } from '@/i18n/format'
 import { BindingSettings } from './binding-settings'
 import { ConfigurableMacros } from './configurable-macros'
@@ -48,7 +49,8 @@ export function GameSettingsPanel({ game, settings, actions }: GameSettingsPanel
   const { i18n } = useLingui()
   return <>
     <LanguageSetting />
-    <label className="default-press-length game-setting-control">
+    <ThemeSetting />
+    <label className="default-press-length setting-row">
       <Trans id="training.gameSettings.defaultPressLength" />
       <input type="number" min={MIN_PRESS_LENGTH_FRAMES} max={MAX_PRESS_LENGTH_FRAMES} value={settings.defaultPressLength} onWheel={preventNumberInputScroll} onChange={(event) => actions.setDefaultPressLength(getPositiveInteger(event.target.value))} />
       <span>{formatFrameUnit(i18n, settings.defaultPressLength)}</span>

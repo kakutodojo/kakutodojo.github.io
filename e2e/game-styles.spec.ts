@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from 'playwright/test'
-import { BINDING_SELECTORS, E2E_LABELS, GAME_CASES, MARVEL_TOKON_PATH, SF6_SCHEME_CASES, selectSf6Scheme } from './support'
+import { BINDING_SELECTORS, E2E_LABELS, GAME_CASES, MARVEL_TOKON_PATH, SF6_SCHEME_CASES, readTokenColor, selectSf6Scheme } from './support'
 
 const STYLE_CASES = Object.values(GAME_CASES)
 
@@ -65,9 +65,9 @@ test('applies SF6 Modern-specific action and binding colors', async ({ page }) =
 
 test('uses direct Marvel colors in bindings and picker options while keeping compounds neutral', async ({ page }) => {
   const lightColor = 'rgb(232, 121, 249)'
-  const genericTextColor = 'rgb(248, 250, 252)'
 
   await page.goto(MARVEL_TOKON_PATH)
+  const genericTextColor = await readTokenColor(page, '--color-control-text')
   const sequence = page.getByLabel('Eddienput sequence')
   await sequence.fill('L')
   await sequence.blur()

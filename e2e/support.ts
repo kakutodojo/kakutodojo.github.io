@@ -219,6 +219,17 @@ export const MOBILE_BINDING_LAYOUTS = [
   { ...CONTROLLER_LAYOUT_BY_ID.stick, groups: [BINDING_GROUP_CLASSES.center, BINDING_GROUP_CLASSES.direction, BINDING_GROUP_CLASSES.actions, BINDING_GROUP_CLASSES.other] },
 ] as const
 
+export async function readTokenColor(page: Page, token: string) {
+  return page.evaluate((name) => {
+    const probe = globalThis.document.createElement('div')
+    probe.style.color = `var(${name})`
+    globalThis.document.body.append(probe)
+    const color = globalThis.getComputedStyle(probe).color
+    probe.remove()
+    return color
+  }, token)
+}
+
 export async function openSf6Generator(page: Page) {
   await page.goto(SF6_PATH)
   await expect(page.getByRole('heading', { name: E2E_LABELS.eddieinputGenerator })).toBeVisible()

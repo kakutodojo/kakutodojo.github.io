@@ -160,6 +160,7 @@ interface MessageValues {
   'inputTrainer.summary.successCount': { successes: string | number; attempts: string | number }
   'inputTrainer.timeline.addInputDelay': { delay: string | number }
   'inputTrainer.timeline.barHelp': { delay: string | number }
+  'inputTrainer.timeline.buttonWindow': { start: string | number; end: string | number }
   'inputTrainer.timeline.delayedBarHelp': { delay: string | number }
   'inputTrainer.timeline.heldOverLimit': { seconds: string | number }
   'inputTrainer.timeline.heldOverLimitHelp': { seconds: number }
@@ -446,6 +447,7 @@ declare module '@lingui/core' {
       | 'inputTrainer.summary.successOnlyNote'
       | 'inputTrainer.summary.title'
       | 'inputTrainer.timeline.afterMoveHelp'
+      | 'inputTrainer.timeline.buttonWindowHelp'
       | 'inputTrainer.timeline.columnHelp'
       | 'inputTrainer.timeline.evidenceMarkerHelp'
       | 'inputTrainer.timeline.fadedBarHelp'

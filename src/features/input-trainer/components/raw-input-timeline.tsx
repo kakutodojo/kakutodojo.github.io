@@ -2,6 +2,7 @@ import type { I18n } from '@lingui/core'
 import { Trans, useLingui } from '@lingui/react'
 import { useCallback, useRef, type CSSProperties } from 'react'
 import type { SignFacing } from '@/engine/implementations/2d/directions'
+import type { ButtonWindow } from '@/engine/observers/input-analysis'
 import { getSourceLabel } from '@/features/controller/bindings'
 import { getDirectionDisplay } from '@/features/controller/direction-notation'
 import type { ControllerNotation, InputScheme } from '@/features/training/types'
@@ -23,6 +24,7 @@ type RawInputTimelineViewProps = {
   inputDelayFrames: number
   addsInputDelay: boolean
   onInputDelayChange: (addsInputDelay: boolean) => void
+  buttonWindows?: readonly ButtonWindow[]
   evidenceMarker?: TimelineMarker
 }
 
@@ -30,6 +32,7 @@ const RULER_STEP_FRAMES = 5
 const POST_MOVE_VIEW_SHARE = 0.4
 const SCROLL_TOLERANCE_PX = 1
 const EVIDENCE_CONTEXT_COLUMNS = 1
+const FIRST_TIMELINE_FRAME = 1
 
 function getSpanStyle({ start, length }: { start: number; length: number }): CSSProperties {
   return { '--start': start, '--length': length } as CSSProperties
@@ -49,14 +52,20 @@ function getBarLabels({ durationMs, isCarriedOver, isHeldPastLimit }: TimelineBa
 }
 
 function isAtPosition(element: HTMLElement, left: number): boolean {
-  // Browsers clamp the scroll offset when content shrinks.
+  // Browsers clamp scrolling as content shrinks.
   const reachableLeft = Math.min(left, element.scrollWidth - element.clientWidth)
   return Math.abs(element.scrollLeft - reachableLeft) <= SCROLL_TOLERANCE_PX
 }
 
-export function RawInputTimelineView({ gameId, scheme, facing, timeline, attemptStartMs, controllerNotation, timing, inputDelayFrames, addsInputDelay, onInputDelayChange, evidenceMarker }: RawInputTimelineViewProps) {
-  const { startTick, frameCount, moveFrameCount, reads, sources, hasPolledSource } = timeline
+export function RawInputTimelineView({ gameId, scheme, facing, timeline, attemptStartMs, controllerNotation, timing, inputDelayFrames, addsInputDelay, onInputDelayChange, buttonWindows = [], evidenceMarker }: RawInputTimelineViewProps) {
+  const { startTick, moveFrameCount, reads, sources, hasPolledSource } = timeline
   const { i18n } = useLingui()
+  const windows = buttonWindows.flatMap(({ stage, referenceTick, minOffset, maxOffset }) => {
+    const start = Math.max(0, referenceTick + minOffset - startTick)
+    const endFrame = referenceTick + maxOffset - startTick + FIRST_TIMELINE_FRAME
+    return endFrame > start ? [{ stage, start, endFrame, length: endFrame - start }] : []
+  })
+  const frameCount = Math.max(timeline.frameCount, ...windows.map(({ endFrame }) => endFrame))
   const evidenceStart = evidenceMarker && evidenceMarker.startTick - startTick
   const lastAutoScroll = useRef<{ element: HTMLElement; left: number } | null>(null)
   const scrollToMove = useCallback((element: HTMLDivElement | null) => {
@@ -73,7 +82,7 @@ export function RawInputTimelineView({ gameId, scheme, facing, timeline, attempt
     lastAutoScroll.current = { element, left: element.scrollLeft }
   }, [evidenceStart, frameCount, moveFrameCount])
 
-  if (sources.length === 0) return null
+  if (sources.length === 0 && windows.length === 0) return null
   const allBars = sources.flatMap(({ bars }) => bars)
   const hasCarriedBars = allBars.some(({ isCarriedOver }) => isCarriedOver)
   const hasAfterMoveBars = allBars.some(({ afterLength }) => afterLength > 0)
@@ -84,6 +93,7 @@ export function RawInputTimelineView({ gameId, scheme, facing, timeline, attempt
     : i18n.t('inputTrainer.timeline.barHelp', { delay })
   const notes = [
     i18n.t('inputTrainer.timeline.columnHelp'),
+    ...(windows.length > 0 ? [i18n.t('inputTrainer.timeline.buttonWindowHelp')] : []),
     ...(evidenceMarker ? [i18n.t('inputTrainer.timeline.evidenceMarkerHelp')] : []),
     ...(inputDelayFrames > 0 ? [delayNote] : []),
     ...(hasCarriedBars ? [i18n.t('inputTrainer.timeline.fadedBarHelp')] : []),
@@ -102,6 +112,10 @@ export function RawInputTimelineView({ gameId, scheme, facing, timeline, attempt
         <div>
           <dt><Trans id="inputTrainer.timeline.gameRow" /></dt>
           <dd>
+            {windows.map(({ stage, start, endFrame, length }) => {
+              const label = i18n.t('inputTrainer.timeline.buttonWindow', { start: start + FIRST_TIMELINE_FRAME, end: endFrame })
+              return <span key={stage} className="raw-inputs-button-window" style={getSpanStyle({ start, length })} role="img" aria-label={label} title={label} />
+            })}
             {evidenceMarker && <span
               className="raw-inputs-marker"
               data-tone={evidenceMarker.tone}
@@ -110,7 +124,7 @@ export function RawInputTimelineView({ gameId, scheme, facing, timeline, attempt
               aria-label={evidenceMarker.label}
               title={evidenceMarker.label}
             />}
-            {Array.from({ length: Math.floor(frameCount / RULER_STEP_FRAMES) }, (_, index) => (index + 1) * RULER_STEP_FRAMES).map((frame) => <span key={frame} className="raw-inputs-frame" style={getSpanStyle({ start: frame - 1, length: 1 })}>{frame}</span>)}
+            {Array.from({ length: Math.floor(frameCount / RULER_STEP_FRAMES) }, (_, index) => (index + FIRST_TIMELINE_FRAME) * RULER_STEP_FRAMES).map((frame) => <span key={frame} className="raw-inputs-frame" style={getSpanStyle({ start: frame - FIRST_TIMELINE_FRAME, length: 1 })}>{frame}</span>)}
             {reads.map(({ startTick, direction, pressed, ...span }) => {
               const display = direction && getDirectionDisplay(direction, facing, scheme.directionNotation)
               return <span key={startTick} className="raw-inputs-read" style={getSpanStyle(span)}>

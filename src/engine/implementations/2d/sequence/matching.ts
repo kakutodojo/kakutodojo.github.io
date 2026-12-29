@@ -145,8 +145,8 @@ function getStagePartial(
   const isNewer = partial && latest && getFirstTick(partial.matched) > latest.startTick && !isPartOf(partial.matched, latest.matched)
   if (partial && (!latest || isNewer)) return partial
   if (!latest || other.matches.length > 0) return undefined
-  const { matched, startsAtButton } = latest
-  return { matched, isFinished: true, startTick: startsAtButton ? undefined : Math.min(...matches.map((match) => match.startTick)) }
+  const { matched, startsAtButton, heldUntilTick } = latest
+  return { matched, heldUntilTick, isFinished: true, startTick: startsAtButton ? undefined : Math.min(...matches.map((match) => match.startTick)) }
 }
 
 function combineStageResults(
@@ -182,6 +182,7 @@ function combineStageResults(
       matched: sortMatched([...(firstPartial?.matched ?? []), ...(secondPartial?.matched ?? [])]),
       startTick: getEarliestTick([firstPartial?.startTick, secondPartial?.startTick]),
       isFinished: firstPartial?.isFinished && secondPartial === undefined,
+      heldUntilTick: firstPartial?.heldUntilTick,
       readerData: mergeReaderData(firstPartial?.readerData, secondPartial?.readerData),
     },
   }
@@ -322,7 +323,7 @@ export function searchCommand(
       const context = makeStageContext(command, stageIndex, prefix, run)
       const stageCandidates = getStageCandidates(stage, context, run, requiredEndTick)
       const originTick = getTimingOriginTick(run.extensions, command, stageIndex, context)
-      const addMiss = (miss: StageMiss) => misses.push({ ...miss, stage: stageIndex, prefix })
+      const addMiss = (miss: StageMiss, stageMatch?: StageMatch) => misses.push({ ...miss, stage: stageIndex, prefix, stageMatch })
       for (const miss of stageCandidates.misses) addMiss(miss)
       let earlyInputs = prefix?.earlyInputs ?? []
       for (const rawStageMatch of stageCandidates.matches) {
@@ -343,7 +344,7 @@ export function searchCommand(
               tick: candidate.endTick,
               matched: stageMatch.matched,
               readerData: stageMatch.readerData,
-            })
+            }, stageMatch)
           }
           continue
         }

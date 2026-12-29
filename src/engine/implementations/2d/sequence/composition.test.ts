@@ -31,7 +31,7 @@ import {
 } from './composition'
 import type { ButtonEventMatcher, CandidateResolver, DirectionPatternMatcher, ReplacementRule, TimingOrigin } from './types'
 import { readSequenceReaderConfig } from './reader-config'
-import { TEST_READER_CONFIG } from './test-harness'
+import { createSequenceHarness, parseFrames, TEST_READER_CONFIG } from './test-harness'
 import { readFrames } from './validation'
 import { DIRECTION_AXIS, DIRECTION_STEP, type SignFacing } from '../directions'
 
@@ -81,6 +81,68 @@ const LONG_CHARGE: SequenceCommand = {
     },
   }],
 }
+
+describe('sequence reader button window analysis', () => {
+  const firstStage = 0
+  const punchPresses = '+LP+MP+HP'
+  const cancelCommand = { ...QCF_PUNCH, cancelledMove: { minFrames: 1, activeFrames: 3, maxFrames: 5 } }
+  const heldCancelWindow = { stage: firstStage, referenceTick: 5, minOffset: -4, maxOffset: 0 }
+  const analyze = (frames: string, command = QCF_PUNCH) => (
+    createSequenceHarness({ commands: [command] }).run(parseFrames(frames)).at(-1)!.analysis
+  )
+
+  it('keeps the same inclusive window for an on-time button, a late button, and a missing button', () => {
+    const window = { stage: firstStage, referenceTick: 3, minOffset: 0, maxOffset: TEST_READER_CONFIG.lateButtonFrames }
+    expect(analyze(`2 3 6*3 6${punchPresses}`)).toMatchObject({ completed: true, buttonWindows: [{ ...window, buttonTick: 6 }] })
+    expect(analyze(`2 3 6*4 6${punchPresses}`)).toMatchObject({ completed: false, buttonWindows: [{ ...window, buttonTick: 7 }] })
+    expect(analyze('2 3 6 5*5').buttonWindows).toEqual([window])
+    expect(analyze('2 3 5+LP').buttonWindows).toBeUndefined()
+  })
+
+  it('uses the last held frame and the stage override for a single direction', () => {
+    const lateButtonFrames = 1
+    const command: SequenceCommand = {
+      ...QCF_PUNCH,
+      stages: [{
+        ...QCF_PUNCH.stages[firstStage],
+        directions: { kind: DIRECTION_PATTERN_KIND.SEQUENCE, steps: [{ accepts: [DIRECTION_STEP.DOWN] }] },
+        lateButtonFrames,
+      }],
+    }
+    const window = { stage: firstStage, referenceTick: 4, minOffset: -3, maxOffset: lateButtonFrames }
+    expect(analyze(`2*4 5${punchPresses}`, command)).toMatchObject({ completed: true, buttonWindows: [{ ...window, buttonTick: 5 }] })
+    expect(analyze('2*4 5', command).buttonWindows).toEqual([window])
+  })
+
+  it('uses the charge deadline when it closes the window sooner', () => {
+    const chargeToButtonFrames = 3
+    const command: SequenceCommand = {
+      ...QCF_PUNCH,
+      stages: [{
+        ...LONG_CHARGE.stages[firstStage],
+        directions: { kind: DIRECTION_PATTERN_KIND.SEQUENCE, steps: [{ accepts: DIRECTION_REGION.BACK, minHoldFrames: 3 }, { accepts: [DIRECTION_STEP.FORWARD] }] },
+        buttons: QCF_PUNCH.stages[firstStage]!.buttons,
+        chargeToButtonFrames,
+      }],
+    }
+    const window = { stage: firstStage, referenceTick: 3, minOffset: 2, maxOffset: chargeToButtonFrames }
+    expect(analyze(`4*3 5 6 6${punchPresses}`, command)).toMatchObject({ completed: true, buttonWindows: [{ ...window, buttonTick: 6 }] })
+    expect(analyze(`4*3 5 6*2 6${punchPresses}`, command)).toMatchObject({ completed: false, buttonWindows: [{ ...window, buttonTick: 7 }] })
+  })
+
+  it('uses the appropriate cancel window for a held or released chord', () => {
+    const window = { ...heldCancelWindow, buttonTick: 1 }
+    expect(analyze(`5${punchPresses} 5 2 3 6`, cancelCommand)).toMatchObject({ completed: true, buttonWindows: [window] })
+    expect(analyze(`5${punchPresses} 5-LP-MP-HP 2 3 6`, cancelCommand)).toMatchObject({ completed: false, buttonWindows: [{ ...window, minOffset: -2 }] })
+  })
+
+  it('uses the longest cancel window when the chord is missing or incomplete', () => {
+    for (const frames of ['5*2 2 3 6 5', '5+LP 5 2 3 6 5', '5*2 2 3 6+LP 5']) {
+      const { completed, buttonWindows } = analyze(frames, cancelCommand)
+      expect({ completed, buttonWindows }, frames).toEqual({ completed: false, buttonWindows: [heldCancelWindow] })
+    }
+  })
+})
 
 describe('sequence reader metadata', () => {
   it('describes commands semantically without display symbols', () => {

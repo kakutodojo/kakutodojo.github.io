@@ -1553,6 +1553,14 @@ msgid "inputTrainer.timeline.barHelp"
 msgstr "Each bar starts when you pressed. The game reads it {delay} later."
 
 #: src/features/input-trainer/components/raw-input-timeline.tsx
+msgid "inputTrainer.timeline.buttonWindow"
+msgstr "Allowed button window (frames {start}–{end})"
+
+#: src/features/input-trainer/components/raw-input-timeline.tsx
+msgid "inputTrainer.timeline.buttonWindowHelp"
+msgstr "The shaded band on the Game row shows the frames that count for button timing."
+
+#: src/features/input-trainer/components/raw-input-timeline.tsx
 msgid "inputTrainer.timeline.columnHelp"
 msgstr "One column is one frame."
 

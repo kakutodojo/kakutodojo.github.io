@@ -8,7 +8,7 @@ import type {
   RecognizedCommand,
 } from '@/engine'
 import type { ButtonEvent, ButtonTrigger, DirectionPattern } from './command'
-import type { EarlyInput, MeasuredInputs, StageTiming, TickSpan } from '@/engine/observers/input-analysis'
+import type { ButtonWindow, EarlyInput, MeasuredInputs, StageTiming, TickSpan } from '@/engine/observers/input-analysis'
 import type { SequenceReaderConfig } from './reader-config'
 import type { HoldRule } from './hold-rules'
 import type { RawKinded } from './validation'
@@ -59,6 +59,7 @@ export type StagePartial = {
   matched: MatchedInput[]
   startTick?: number
   isFinished?: boolean
+  heldUntilTick?: number
   readerData?: Record<string, unknown>
 }
 
@@ -110,6 +111,7 @@ export type CandidateMatch = {
 export type StageMissCandidate = StageMiss & {
   stage: number
   prefix: CandidateMatch | undefined
+  stageMatch?: StageMatch
 }
 
 export type CommandFeature<TFields = unknown> = {
@@ -156,6 +158,12 @@ export type MatchConstraint = {
   id: string
   appliesTo(command: CompiledCommand): boolean
   check(candidate: CandidateMatch, context: MatchContext): ConstraintResult
+  measureButtonWindow?(
+    command: CompiledCommand,
+    stage: number,
+    match: Pick<StageMatch, 'matched' | 'heldUntilTick'>,
+    context: Pick<MatchContext, 'config' | 'player'>,
+  ): ButtonWindow | undefined
   opensAt?(command: CompiledCommand, stage: number, originTick: number): number | undefined
   // Keep separate candidates when later checks distinguish them.
   getVariant?(candidate: CandidateMatch): string

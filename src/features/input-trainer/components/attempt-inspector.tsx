@@ -90,6 +90,7 @@ function AttemptDetails({ gameId, scheme, side, attempt, context, stages, contro
       inputDelayFrames={times.inputDelayFrames}
       addsInputDelay={addsInputDelay}
       onInputDelayChange={onInputDelayChange}
+      buttonWindows={result.report?.analysis.buttonWindows}
       evidenceMarker={evidenceMarker}
     />
     {result.report && <StageResults report={result.report} context={context} stages={stages} />}

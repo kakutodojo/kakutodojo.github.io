@@ -1553,6 +1553,14 @@ msgid "inputTrainer.timeline.barHelp"
 msgstr "Каждая полоса начинается в момент нажатия. Игра читает его через {delay}."
 
 #: src/features/input-trainer/components/raw-input-timeline.tsx
+msgid "inputTrainer.timeline.buttonWindow"
+msgstr "Допустимое окно для кнопки (кадры {start}–{end})"
+
+#: src/features/input-trainer/components/raw-input-timeline.tsx
+msgid "inputTrainer.timeline.buttonWindowHelp"
+msgstr "Цветная полоса в строке «Игра» показывает допустимые кадры для ввода кнопки."
+
+#: src/features/input-trainer/components/raw-input-timeline.tsx
 msgid "inputTrainer.timeline.columnHelp"
 msgstr "Один столбец — один кадр."
 

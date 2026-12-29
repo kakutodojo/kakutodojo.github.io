@@ -50,6 +50,7 @@ const LIVE_CONTROLLER_LABEL = 'Live controller'
 const HELD_BUTTON_SELECTOR = '.live-button.is-held'
 const DRILL_CUE_SELECTOR = '.drill-feedback-cue'
 const START_WITH_DOWN_CUE = 'Start with down (2).'
+const ALLOWED_BUTTON_WINDOW_LABEL = /^Allowed button window/
 const TIME_LIMIT = 'Time for each move (seconds)'
 const COPY_DRILL_LINK_LABEL = 'Copy shareable link'
 const COPIED_STATUS = 'Copied'
@@ -174,6 +175,8 @@ test('runs a drill with the keyboard and explains both attempts', async ({ page 
   await expect(inspector).toContainText('You got LP')
   await expect(inspector).toContainText(START_WITH_DOWN_CUE)
   await expect(inspector.getByRole('button', { name: SECOND_FAILED_ATTEMPT_LABEL })).toHaveAttribute('aria-pressed', 'true')
+  const buttonWindow = inspector.getByRole('img', { name: ALLOWED_BUTTON_WINDOW_LABEL })
+  await expect(buttonWindow).toHaveCount(0)
   const down = history.getByRole('img', { name: DOWN_DIRECTION_LABEL, exact: true })
   await expect(history).toContainText(HISTORY_ATTEMPT_LABELS.second)
   await expect(down).toHaveCount(0)
@@ -188,6 +191,7 @@ test('runs a drill with the keyboard and explains both attempts', async ({ page 
   await expect(inspector.getByLabel('What you entered')).toContainText('LP')
   await expect(inspector.getByLabel('Frame by frame')).toContainText('LP')
   const keys = inspector.getByRole('region', { name: DRILL_KEYS_LABEL })
+  await expect(buttonWindow).toBeVisible()
   await expect(keys.getByRole('term')).toHaveText(['Game', 'S', 'D', 'T'])
   await expect(keys.locator(RAW_INPUT_SELECTORS.bar).first()).toHaveText(PRESS_DURATION_PATTERN)
   await expect(keys.getByLabel('Timing between inputs')).toContainText(/Down \+ Right were held together for \d+ ms/)

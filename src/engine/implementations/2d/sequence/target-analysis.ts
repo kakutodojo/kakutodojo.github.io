@@ -7,7 +7,7 @@ import { getDirections, getFirstTick, getHoldSpan, getMatchedEntryTick, MIN_TRY_
 import { findPreviousSample, findSampleIndex, getDirectionStep } from './samples'
 import { DIRECTION_STEP, type SignFacing } from '../directions'
 import { getIdealGap, pickGapBounds } from './stage-metadata'
-import type { CandidateMatch, CompiledCommand, SequenceEngineExtensions, StageMissCandidate } from './types'
+import type { CandidateMatch, CompiledCommand, SequenceEngineExtensions, StageMatch, StageMissCandidate, StagePartial } from './types'
 
 const SINGLE_SKIPPED_STEP = 1
 
@@ -138,6 +138,14 @@ function toStageTimings(candidate: CandidateMatch | undefined, extensions: Seque
   })
 }
 
+function toButtonWindows(command: CompiledCommand, run: MatchRun, prefix?: CandidateMatch, current?: StageMatch | StagePartial): Pick<TargetAnalysis, 'buttonWindows'> {
+  const stages = [...(prefix?.stages ?? []), ...(current ? [current] : [])]
+  const buttonWindows = stages.flatMap((match, stage) => (
+    run.extensions.constraints.flatMap((constraint) => constraint.measureButtonWindow?.(command, stage, match, run) ?? [])
+  ))
+  return buttonWindows.length > 0 ? { buttonWindows } : {}
+}
+
 function isTry(matched: readonly MatchedInput[]): boolean {
   return getDirections(matched).length >= MIN_TRY_DIRECTIONS
 }
@@ -210,6 +218,7 @@ function analyzeLatestTry(command: CompiledCommand, run: MatchRun, getHistoryFra
       stageCount,
       matched: best.matched,
       stageTimings: toStageTimings(best, run.extensions),
+      ...toButtonWindows(command, run, best),
       startTick: firstTick,
       totalFrames: best.endTick - firstTick + 1,
       earlyInputs: best.earlyInputs.length > 0 ? best.earlyInputs : undefined,
@@ -224,7 +233,7 @@ function analyzeLatestTry(command: CompiledCommand, run: MatchRun, getHistoryFra
       matched: sortMatched([...(prefix?.matched ?? []), ...(partial?.matched ?? [])]),
       prefix,
       earlyInputs,
-      isFinished: partial?.isFinished === true,
+      partial,
     }))
     .sort((left, right) => right.matched.length - left.matched.length)
   const progress = furthest?.matched ?? []
@@ -235,7 +244,10 @@ function analyzeLatestTry(command: CompiledCommand, run: MatchRun, getHistoryFra
   const isNewTry = lastMiss === undefined || (isTry(progress) && startsNewTry(progressTick, lastMiss))
   const hasMoreDirections = lastMiss !== undefined && isMissingDirection(lastMiss) && getDirections(missedInputs).length >= getDirections(progress).length
   const usesMiss = !isNewTry && (missedInputs.length > progress.length || hasMoreDirections)
-  const directionsComplete = !usesMiss && furthest?.isFinished === true
+  const directionsComplete = !usesMiss && furthest?.partial?.isFinished === true
+  const prefix = usesMiss ? lastMiss?.prefix : furthest?.prefix
+  const finishedDirections = directionsComplete ? furthest.partial : undefined
+  const current = usesMiss ? lastMiss?.stageMatch : finishedDirections
   const analysis: TargetAnalysis = {
     commandId: command.id,
     completed: false,
@@ -243,7 +255,8 @@ function analyzeLatestTry(command: CompiledCommand, run: MatchRun, getHistoryFra
     ...(directionsComplete ? { directionsComplete } : {}),
     stageCount,
     matched: usesMiss ? missedInputs : progress,
-    stageTimings: toStageTimings(usesMiss ? lastMiss?.prefix : furthest?.prefix, run.extensions),
+    stageTimings: toStageTimings(prefix, run.extensions),
+    ...toButtonWindows(command, run, prefix, current),
     startTick,
     earlyInputs: furthest && furthest.earlyInputs.length > 0 ? furthest.earlyInputs : undefined,
     missed: isNewTry ? undefined : missed.map((miss) => toMissedCheck(miss)),

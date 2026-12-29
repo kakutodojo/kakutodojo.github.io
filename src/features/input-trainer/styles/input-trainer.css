@@ -204,7 +204,8 @@
 .raw-inputs dt { position: sticky; left: 0; z-index: 1; display: flex; min-width: 0; align-items: center; padding-right: 0.5rem; overflow-wrap: anywhere; background: var(--color-surface); box-shadow: 0.25rem 0 0.35rem -0.25rem var(--color-shadow); font-size: 0.85rem; font-weight: 700; }
 .raw-inputs dd { position: relative; min-height: 1.75rem; margin: 0; background: repeating-linear-gradient(to right, var(--color-border-subtle) 0 1px, transparent 1px var(--column-width)); }
 .raw-inputs dl > div:first-child dd { isolation: isolate; display: grid; grid-template-rows: minmax(1.75rem, auto) auto; grid-template-columns: repeat(var(--columns), var(--column-width)); }
-.raw-inputs-frame, .raw-inputs-read, .raw-inputs-marker { grid-column: calc(var(--start) + 1) / span var(--length); min-width: 0; }
+.raw-inputs-frame, .raw-inputs-read, .raw-inputs-marker, .raw-inputs-button-window { grid-column: calc(var(--start) + 1) / span var(--length); min-width: 0; }
+.raw-inputs-button-window { --button-window-fill-opacity: 16%; grid-row: 1 / -1; border-inline: 1px dashed var(--color-primary-border); background: color-mix(in srgb, var(--color-primary) var(--button-window-fill-opacity), transparent); }
 .raw-inputs-marker { --marker-color: var(--color-danger); grid-row: 1 / -1; z-index: 0; border-top: 3px solid var(--marker-color); background: color-mix(in srgb, var(--marker-color) 20%, transparent); }
 .raw-inputs-marker[data-tone="warning"] { --marker-color: var(--color-warning); }
 .raw-inputs-frame { position: relative; z-index: 1; grid-row: 2; color: var(--color-text-subtle); font-size: 0.7rem; text-align: center; pointer-events: none; }

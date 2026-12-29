@@ -119,6 +119,24 @@ describe('raw input timeline', () => {
     expect(getText(markup)).toContain('The highlighted frame on the Game row marks what drove this result.')
   })
 
+  it('shows the entire button window even when the timeline recording ends earlier', () => {
+    const windowStartTick = 10
+    const windowEndTick = 14
+    const markup = renderTimeline({
+      buttonWindows: [{
+        stage: 0,
+        referenceTick: windowStartTick,
+        minOffset: 0,
+        maxOffset: windowEndTick - windowStartTick,
+        buttonTick: windowStartTick,
+      }],
+    })
+    expect(markup).toContain('class="raw-inputs-button-window" style="--start:10;--length:5"')
+    expect(markup).toContain('aria-label="Allowed button window (frames 11–15)"')
+    expect(markup).toContain('style="--columns:15"')
+    expect(getText(markup)).toContain('The shaded band on the Game row shows the frames that count for button timing.')
+  })
+
   it('stays hidden without a key', () => {
     const frameCount = 5
     expect(render({ timeline: { startTick: 0, frameCount, moveFrameCount: frameCount, hasPolledSource: false, reads: [], sources: [] } })).toBe('')

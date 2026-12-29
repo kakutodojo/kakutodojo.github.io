@@ -33,6 +33,14 @@ export type MissedCheck = {
   span?: TickSpan
 }
 
+export type ButtonWindow = {
+  stage: number
+  referenceTick: number
+  minOffset: number
+  maxOffset: number
+  buttonTick?: number
+}
+
 type StageHold = {
   input: string
   heldFrames: number
@@ -64,6 +72,7 @@ export type TargetAnalysis = {
   stageCount: number
   matched: MatchedInput[]
   stageTimings: StageTiming[]
+  buttonWindows?: ButtonWindow[]
   startTick?: number
   totalFrames?: number
   earlyInputs?: EarlyInput[]

@@ -20,6 +20,24 @@ interface MessageValues {
   'format.frames': { count: number }
   'format.milliseconds': { value: string | number }
   'gameSelection.noInputPractice': { game: string | number }
+  'inputTrainer.diagnosis.causeCount': { cause: string | number; count: string | number }
+  'inputTrainer.diagnosis.consistency.buttonAfterLastDirection': { button: string | number; average: string | number; min: string | number; max: string | number; count: string | number }
+  'inputTrainer.diagnosis.consistency.buttonAfterNamedDirection': { button: string | number; average: string | number; direction: string | number; min: string | number; max: string | number; count: string | number }
+  'inputTrainer.diagnosis.consistency.buttonBeforeLastDirection': { button: string | number; average: string | number; min: string | number; max: string | number; count: string | number }
+  'inputTrainer.diagnosis.consistency.buttonBeforeNamedDirection': { button: string | number; average: string | number; direction: string | number; min: string | number; max: string | number; count: string | number }
+  'inputTrainer.diagnosis.consistency.buttonGap': { average: string | number; min: string | number; max: string | number; count: string | number }
+  'inputTrainer.diagnosis.consistency.cancelLength': { move: string | number; average: string | number; min: string | number; max: string | number; count: string | number }
+  'inputTrainer.diagnosis.consistency.chargeHold': { input: string | number; average: string | number; min: string | number; max: string | number; count: string | number }
+  'inputTrainer.diagnosis.consistency.followUpGap': { average: string | number; min: string | number; max: string | number; count: string | number }
+  'inputTrainer.diagnosis.consistency.framesAfter': { count: number }
+  'inputTrainer.diagnosis.consistency.framesBefore': { count: number }
+  'inputTrainer.diagnosis.consistency.motionLength': { average: string | number; min: string | number; max: string | number; count: string | number }
+  'inputTrainer.diagnosis.inspectAttempt': { number: string | number }
+  'inputTrainer.diagnosis.noRecurringIssue': { total: number }
+  'inputTrainer.diagnosis.noRecurringMiss': { total: string | number }
+  'inputTrainer.diagnosis.recurringMissCause': { cause: string | number; count: string | number; total: string | number }
+  'inputTrainer.diagnosis.recurringSuccessIssue': { cause: string | number; count: string | number; total: string | number }
+  'inputTrainer.diagnosis.singleMissCause': { cause: string | number }
   'inputTrainer.drill.inputDelay': { frameCount: string | number }
   'inputTrainer.exercise.chargeTime': { duration: string | number }
   'inputTrainer.exercise.chargeTimeByCharacter': { duration: string | number }
@@ -113,6 +131,7 @@ interface MessageValues {
   'inputTrainer.feedback.wrongInput': { used: string | number; counted: string | number }
   'inputTrainer.inspector.attemptFailed': { number: string | number }
   'inputTrainer.inspector.attemptSucceeded': { number: string | number }
+  'inputTrainer.inspector.attemptSucceededWithGrade': { number: string | number; grade: string | number }
   'inputTrainer.options.attemptIntervalRangeError': { min: string | number; max: string | number }
   'inputTrainer.options.moveTimeTooShort': { seconds: number }
   'inputTrainer.options.resetOption': { option: string | number }
@@ -146,14 +165,14 @@ interface MessageValues {
   'inputTrainer.timeline.heldOverLimitTitle': { seconds: number }
   'inputTrainer.timing.buttonAfterDirection': { delay: string | number }
   'inputTrainer.timing.buttonBeforeDirection': { delay: string | number }
-  'inputTrainer.timing.buttonBeforeDirectionCount': { count: number }
+  'inputTrainer.timing.buttonBeforeDirectionCount': { earlyCount: string | number; count: number }
   'inputTrainer.timing.buttonGapResults': { results: string | number }
-  'inputTrainer.timing.firstButtonCount': { button: string | number; firstCount: number; count: string | number }
+  'inputTrainer.timing.firstButtonCount': { button: string | number; firstCount: string | number; count: string | number }
   'inputTrainer.timing.gap': { second: string | number; gap: string | number; first: string | number }
   'inputTrainer.timing.gapWithResult': { second: string | number; gap: string | number; first: string | number; result: string | number }
   'inputTrainer.timing.heldTogether': { controls: string | number; duration: string | number }
   'inputTrainer.timing.neverHeldTogether': { controls: string | number; gap: string | number }
-  'inputTrainer.timing.noOverlapCount': { controls: string | number; count: number }
+  'inputTrainer.timing.noOverlapCount': { controls: string | number; missedCount: string | number; count: number }
   'inputTrainer.timing.releasedOnPress': { controls: string | number }
   'inputTrainer.timingStats.heldTogether': { controls: string | number }
   'language.loadFailed': { language: string | number }
@@ -265,6 +284,34 @@ declare module '@lingui/core' {
       | 'inputTrainer.controllerSettings.directionStyle.stick'
       | 'inputTrainer.controllerSettings.displayTitle'
       | 'inputTrainer.controllerSettings.resetBindings'
+      | 'inputTrainer.diagnosis.cause.buttonReleasedTooEarly'
+      | 'inputTrainer.diagnosis.cause.chordSpread'
+      | 'inputTrainer.diagnosis.cause.doubleTapHoldTooLong'
+      | 'inputTrainer.diagnosis.cause.doubleTapStrayDirection'
+      | 'inputTrainer.diagnosis.cause.earlyButton'
+      | 'inputTrainer.diagnosis.cause.earlyPress'
+      | 'inputTrainer.diagnosis.cause.earlySecondTap'
+      | 'inputTrainer.diagnosis.cause.earlyTransition'
+      | 'inputTrainer.diagnosis.cause.followUpTooLate'
+      | 'inputTrainer.diagnosis.cause.holdTooLong'
+      | 'inputTrainer.diagnosis.cause.holdTooShort'
+      | 'inputTrainer.diagnosis.cause.incompleteMotion'
+      | 'inputTrainer.diagnosis.cause.inputNotCompleted'
+      | 'inputTrainer.diagnosis.cause.inputTooShort'
+      | 'inputTrainer.diagnosis.cause.lateButton'
+      | 'inputTrainer.diagnosis.cause.lateCancel'
+      | 'inputTrainer.diagnosis.cause.lateSecondTap'
+      | 'inputTrainer.diagnosis.cause.missingButton'
+      | 'inputTrainer.diagnosis.cause.movePriorityClash'
+      | 'inputTrainer.diagnosis.cause.neededRetry'
+      | 'inputTrainer.diagnosis.cause.noInput'
+      | 'inputTrainer.diagnosis.cause.skippedDirection'
+      | 'inputTrainer.diagnosis.cause.slowMotion'
+      | 'inputTrainer.diagnosis.cause.startedBeforeGo'
+      | 'inputTrainer.diagnosis.cause.wrongChosenInput'
+      | 'inputTrainer.diagnosis.causesList'
+      | 'inputTrainer.diagnosis.otherCauses'
+      | 'inputTrainer.diagnosis.timingNotes'
       | 'inputTrainer.drill.gamepadStartButton'
       | 'inputTrainer.drill.retry'
       | 'inputTrainer.drill.retryAsPlayerOne'
@@ -348,6 +395,7 @@ declare module '@lingui/core' {
       | 'inputTrainer.picker.search'
       | 'inputTrainer.picker.searchPlaceholder'
       | 'inputTrainer.picker.title'
+      | 'inputTrainer.pressStats.allAttemptsNote'
       | 'inputTrainer.pressStats.allButtons'
       | 'inputTrainer.pressStats.allDirections'
       | 'inputTrainer.pressStats.input'
@@ -391,9 +439,11 @@ declare module '@lingui/core' {
       | 'inputTrainer.summary.fastest'
       | 'inputTrainer.summary.statistics'
       | 'inputTrainer.summary.stopped'
+      | 'inputTrainer.summary.successOnlyNote'
       | 'inputTrainer.summary.title'
       | 'inputTrainer.timeline.afterMoveHelp'
       | 'inputTrainer.timeline.columnHelp'
+      | 'inputTrainer.timeline.evidenceMarkerHelp'
       | 'inputTrainer.timeline.fadedBarHelp'
       | 'inputTrainer.timeline.gameRow'
       | 'inputTrainer.timeline.gamepadPrecisionHelp'
@@ -402,6 +452,7 @@ declare module '@lingui/core' {
       | 'inputTrainer.timing.alwaysWorks'
       | 'inputTrainer.timing.sometimesWorks'
       | 'inputTrainer.timing.tooLate'
+      | 'inputTrainer.timingStats.allAttemptsNote'
       | 'inputTrainer.timingStats.betweenButtons'
       | 'inputTrainer.timingStats.directionToButton'
       | 'inputTrainer.timingStats.inputs'

@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_I18N } from '@/i18n/messages'
 import { createFrameInputSource, parseFrames } from '@/engine/implementations/2d/sequence/test-harness'
 import { INPUT_EXERCISE_PHASE } from '@/engine/implementations/game-modes/input-exercise'
+import { INPUT_GRADE } from '@/engine/observers/input-quality'
 import { BUTTON_EDGE, INPUT_EDGE_KIND, INPUT_EDGE_SOURCE } from '@/engine'
 import type { SignFacing } from '@/engine/implementations/2d/directions'
-import { createInputRecorder } from '@/features/controller/input-recorder'
+import { createInputRecorder, type InputRuns } from '@/features/controller/input-recorder'
 import { FRAME_MILLISECONDS } from '@/features/controller/frame-clock'
 import { DEFAULT_FRAMES_PER_SECOND } from '@/features/training/constants'
 import type { InputExercise } from '@/features/training/types'
@@ -13,7 +14,7 @@ import { isNotationProfileId, NOTATION_PROFILES, type NotationProfileId } from '
 import { getAttemptInputs } from './attempt-inputs'
 import { getEarlyPresses } from './attempt-cause'
 import { getAttemptFeedback, getAttemptReview, getLiveFeedback } from './drill-feedback'
-import { DRILL_SIDE, DRILL_SIDES, resolveDrillOptions, type DrillSearch, type DrillSide } from './drill-options'
+import { DRILL_SIDE, DRILL_SIDES, PAUSE_SECONDS, resolveDrillOptions, type DrillSearch, type DrillSide } from './drill-options'
 import { createDrill, describeExercise, type DrillAttempt, type DrillGame } from './drill-session'
 import { isExerciseAvailable } from './exercises'
 import { isDrillView } from './drill-views'
@@ -21,12 +22,12 @@ import { getStageInputs, joinTaps } from './input-tokens'
 import { getPresses } from './press-stats'
 import { getRawInputTimeline, PRESS_RECORDING_LIMIT_FRAMES } from './raw-inputs'
 import { resolveTrainerSettings } from './trainer-settings'
+import { COUNTDOWN, startTestDrill } from '@tests/drill'
 import { GAMES, getPracticeGame, SF6_GAME_ID, TEST_INPUT_READER } from '@tests/games'
 
 const SF6 = getPracticeGame(SF6_GAME_ID)
 const SCHEME = { actions: ['LP', 'MP', 'LK', 'MK'], buttonAliases: { P: ['LP', 'MP'], K: ['LK', 'MK'] }, buttonPriority: [['MP', 'MK'], ['LP', 'LK']] }
 const NOTATION = createCommandNotation(NOTATION_PROFILES.numpad, SCHEME)
-const COUNTDOWN = '5*60 '
 const FIREBALL_INPUT = '236P'
 const CLEAN_FIREBALL_FRAMES = `${COUNTDOWN}2 3 6+LP 5*8`
 const IGNORED_INPUT_LABEL = 'Ignored'
@@ -44,26 +45,12 @@ function createExercise(input: string): InputExercise {
 
 function startDrill(input: string, search: DrillSearch = {}, exercise: Partial<InputExercise> = {}, game: Partial<DrillGame> = {}, seed?: number) {
   const options = resolveDrillOptions({ reps: 1, ...search }, resolveTrainerSettings(undefined, {}), {})
-  const drill = createDrill({ exercise: { ...createExercise(input), ...exercise }, scheme: SCHEME, game: { inputReader: TEST_INPUT_READER, ...game }, options })
-  const session = drill.createSession({ seed })
-  const toInput = createFrameInputSource()
-  const context = { i18n: DEFAULT_I18N, drill, notation: NOTATION }
+  const started = startTestDrill({ exercise: { ...createExercise(input), ...exercise }, scheme: SCHEME, game: { inputReader: TEST_INPUT_READER, ...game }, options, seed })
   return {
-    drill,
-    session,
-    run(frames: string) {
-      for (const frame of parseFrames(frames)) session.step(toInput(frame, DRILL_SIDES[options.side].facing))
-      return session.getSnapshot()
-    },
+    ...started,
     getLiveHint(frames: string) {
-      const { report } = this.run(frames)
-      return getLiveFeedback(report, context)
-    },
-    getFeedback() {
-      return getAttemptFeedback(session.getSnapshot().attempts.at(-1)!.result, context)
-    },
-    getReview() {
-      return getAttemptReview(session.getSnapshot().attempts.at(-1)!.result, context)
+      started.run(frames)
+      return started.getLiveHint()
     },
   }
 }
@@ -288,7 +275,7 @@ describe('createDrill', () => {
       press()
       const moveTick = stepUntilAttempt()
       session.stop()
-      expect([session.isFinished(), session.isAwaitingRelease()]).toEqual([true, true])
+      expect([session.isFinished(), session.isRecording()]).toEqual([true, true])
       if (releaseAfterMoveFrames !== undefined) {
         stepTo(moveTick + releaseAfterMoveFrames - 1)
         return { session, releasedAt: release() }
@@ -298,13 +285,13 @@ describe('createDrill', () => {
     }
 
     const released = runStopped(5)
-    expect(released.session.isAwaitingRelease()).toBe(false)
+    expect(released.session.isRecording(), 'more inputs can follow').toBe(true)
     expect(released.session.getSnapshot().attempts, 'no new attempt starts').toHaveLength(1)
     expect(released.session.getSnapshot().attempts[0]?.holds.at(-1)?.endMs).toBe(released.releasedAt)
     expect(getPresses(released.session.getSnapshot().attempts)).toHaveLength(1)
 
     const held = runStopped()
-    expect(held.session.isAwaitingRelease()).toBe(false)
+    expect(held.session.isRecording()).toBe(false)
     expect(held.session.getSnapshot().attempts, 'no new attempt starts').toHaveLength(1)
     const attempt = held.session.getSnapshot().attempts[0]!
     expect(attempt.holds.at(-1)?.endMs).toBeUndefined()
@@ -374,7 +361,7 @@ describe('createDrill', () => {
 
   it('keeps the inputs of each attempt', () => {
     const { run } = startDrill('236P')
-    const [attempt] = run(`${COUNTDOWN}2 3*2 6+LP 5*8`).attempts
+    const [attempt] = run(`${COUNTDOWN}2 3*2 6+LP 5-LP 5*8`).attempts
     expect(attempt?.runs.map(({ frames, held }) => ({ frames, held }))).toEqual([{ frames: 1, held: [] }, { frames: 2, held: [] }, { frames: 1, held: ['LP'] }])
   })
 
@@ -425,11 +412,11 @@ describe('createDrill', () => {
     const pressStartMs = listeningAtMs + FRAME_MILLISECONDS * 0.5
     press(pressStartMs)
     const moveTick = stepUntilAttempt()
-    expect([session.isFinished(), session.isAwaitingRelease()]).toEqual([true, true])
+    expect([session.isFinished(), session.isRecording()]).toEqual([true, true])
     stepTo(moveTick + pressLengthFrames - 1)
     const pressLengthMs = pressLengthFrames * FRAME_MILLISECONDS
     const releaseMs = release(pressStartMs + pressLengthMs)
-    expect(session.isAwaitingRelease()).toBe(false)
+    expect(session.isRecording(), 'more inputs can follow').toBe(true)
     const attempt = session.getSnapshot().attempts[0]!
     expect(attempt.result).toMatchObject({ success: true, frames: 1, report: { grade: 'perfect' } })
     expect(attempt.holds).toMatchObject([{ sourceId: RECORDED_KEY, startMs: pressStartMs, endMs: releaseMs }])
@@ -445,10 +432,10 @@ describe('createDrill', () => {
       const { session, stepTo, stepUntilAttempt, press, release } = startRecordedDrill()
       press()
       stepTo(stepUntilAttempt() + afterMoveFrames - 1)
-      const awaitingBefore = session.isAwaitingRelease()
+      const awaitingBefore = session.isRecording()
       release()
       const attempt = session.getSnapshot().attempts[0]!
-      return { awaitingBefore, awaitingAfter: session.isAwaitingRelease(), bar: getFirstBar(attempt), presses: getPresses([attempt]) }
+      return { awaitingBefore, awaitingAfter: session.isRecording(), bar: getFirstBar(attempt), presses: getPresses([attempt]) }
     }
 
     const onLastFrame = releaseAtOffset(PRESS_RECORDING_LIMIT_FRAMES)
@@ -476,7 +463,7 @@ describe('createDrill', () => {
       press()
       step()
       release()
-      while (!session.isFinished() || session.isAwaitingRelease()) step()
+      while (!session.isFinished() || session.isRecording()) step()
       return { secondOpenedAt, attempts: session.getSnapshot().attempts }
     }
 
@@ -502,9 +489,89 @@ describe('createDrill', () => {
     run('6+LP')
     expect(getFrames()).toEqual([[1], [2], [1, 'LP']])
     run('6 5-LP 5+MK*3 5-MK*116')
-    expect(getFrames(), 'nothing after the move').toEqual([[1], [2], [1, 'LP']])
+    expect(getFrames(), 'the last input to its end, and what came after it').toEqual([[1], [2], [2, 'LP'], [1], [3, 'MK']])
     run('2')
     expect(getFrames()).toEqual([[1]])
+  })
+
+  it('counts the last input until its buttons are let go, for up to 1 second after the move', () => {
+    const enter = (lastInput: string, search?: DrillSearch) => {
+      const { session, run } = startDrill(FIREBALL_INPUT, search)
+      const { attempts, attemptRuns } = run(`${COUNTDOWN}2 3 ${lastInput}`)
+      expect(attempts[0]?.result).toMatchObject({ success: true, frames: 3, report: { grade: INPUT_GRADE.PERFECT } })
+      const getPressFrames = (runs: InputRuns = []) => runs.filter((entry) => entry.held.length > 0).at(-1)?.frames
+      return { frames: getPressFrames(attemptRuns), savedFrames: getPressFrames(attempts[0]?.runs), isRecording: session.isRecording() }
+    }
+    const held = { frames: 5, savedFrames: 5, isRecording: true }
+    expect(enter('6+LP 6*4 5-LP')).toEqual(held)
+    expect(enter('6+LP 6*4 6-LP 6*9'), 'only the button is let go').toEqual(held)
+    expect(enter('6+LP 6*4 5-LP 5*2', { delay: 2 }), 'the game reads the release 2 frames later').toEqual(held)
+    expect(enter(`6+LP 6*${PRESS_RECORDING_LIMIT_FRAMES - 1}`), 'counts while held').toMatchObject({ frames: PRESS_RECORDING_LIMIT_FRAMES, isRecording: true })
+    const heldPastLimit = PRESS_RECORDING_LIMIT_FRAMES + 1
+    const framesHeldAfterMove = 90
+    expect(enter(`6+LP 6*${framesHeldAfterMove}`)).toEqual({ frames: heldPastLimit, savedFrames: heldPastLimit, isRecording: false })
+  })
+
+  it('keeps counting a held button after the direction is let go', () => {
+    const { session, run } = startDrill(FIREBALL_INPUT)
+    const getInputs = () => session.getSnapshot().attemptRuns.slice(2).map(({ frames, direction, held }) => [frames, direction.horizontal ?? 0, ...held])
+    run(`${COUNTDOWN}2 3 6+LP 6*3 5*20`)
+    expect(getInputs(), 'the button is still down').toEqual([[4, 1, 'LP'], [20, 0, 'LP']])
+    run('4*5 5-LP 5*40')
+    expect(getInputs()).toEqual([[4, 1, 'LP'], [20, 0, 'LP'], [5, -1, 'LP']])
+    expect(session.getSnapshot().attempts[0]?.runs.slice(2).map(({ frames }) => frames)).toEqual([4, 20, 5])
+    expect(session.isRecording()).toBe(false)
+  })
+
+  it.each([
+    ['after the first button is let go', '6+LP 5-LP 5*2 5+MP 5*2 5-MP', [[1, 'LP'], [3], [3, 'MP']]],
+    ['while the first button is held', '6+LP 6+MP 6*2 6-LP-MP', [[1, 'LP'], [3, 'LP', 'MP'], [1]]],
+  ])('shows a button pressed after a correct input, %s, without changing the result', (_, frames, inputs) => {
+    const { session, run, drill } = startDrill(FIREBALL_INPUT, {}, {}, { inputReader: { ...TEST_INPUT_READER, simultaneousButtonWindow: 0 } })
+    run(`${COUNTDOWN}2 3 ${frames} ${NEUTRAL_FRAME}*${PRESS_RECORDING_LIMIT_FRAMES}`)
+    const { attempts, attemptRuns } = session.getSnapshot()
+    const [attempt] = attempts
+    expect(attempts).toHaveLength(1)
+    expect(attempt!.result).toMatchObject({ success: true, frames: 3, report: { grade: INPUT_GRADE.PERFECT } })
+    for (const runs of [attempt!.runs, attemptRuns]) expect(runs.slice(2).map(({ frames: count, held }) => [count, ...held])).toEqual(inputs)
+    const { groups } = getAttemptInputs({ ignoredLabel: IGNORED_INPUT_LABEL, runs: attempt!.runs, facing: 1, goal: drill.goal, ignoredTicks: [] })
+    expect(groups.at(-1)).toMatchObject({ tokens: [{ kind: 'action', id: 'MP' }] })
+  })
+
+  it('leaves the inputs of the next attempt out of the one before', () => {
+    const { session, run } = startDrill(FIREBALL_INPUT, { reps: 2, pause: PAUSE_SECONDS.MIN })
+    run(`${COUNTDOWN}2 3 6+LP 5-LP 5*40 2 3 6+LP 5-LP 5*70`)
+    const { attempts } = session.getSnapshot()
+    expect(attempts.map(({ result }) => result.success)).toEqual([true, true])
+    expect(attempts.map(({ runs }) => runs.at(-1)?.held)).toEqual([['LP'], ['LP']])
+    expect(attempts.map(({ runs }) => runs.filter(({ held }) => held.length > 0).length)).toEqual([1, 1])
+  })
+
+  it('counts a last input held into the next attempt without adding it there', () => {
+    const { session, run } = startDrill(FIREBALL_INPUT, { reps: 2, pause: PAUSE_SECONDS.MIN })
+    run(`${COUNTDOWN}2 3 6+LP 6*40`)
+    expect(session.getSnapshot(), 'the second attempt is open').toMatchObject({ phase: INPUT_EXERCISE_PHASE.READING, attempts: [{ result: { success: true } }] })
+    run('5-LP 2 3 6+LP 5-LP 5*9')
+    expect(session.getSnapshot().attempts.map(({ runs }) => runs.at(-1))).toMatchObject([{ frames: 41, held: ['LP'] }, { frames: 1, held: ['LP'] }])
+  })
+
+  it('counts the last input after Stop without starting another attempt', () => {
+    const { session, run } = startDrill(FIREBALL_INPUT, { reps: 2, pause: PAUSE_SECONDS.MIN })
+    run(`${COUNTDOWN}2 3 6+LP 6*8`)
+    session.stop()
+    expect(run('6*41 5-LP')).toMatchObject({ successes: 1, streak: 1, attempts: [{ result: { success: true } }] })
+    expect(session.getSnapshot().attempts[0]?.runs.at(-1)?.frames).toBe(50)
+    run('5*20')
+    expect(session.isRecording()).toBe(false)
+  })
+
+  it('ends with the time limit when nothing is entered', () => {
+    const timeoutSeconds = 1
+    const timeoutFrames = timeoutSeconds * DEFAULT_FRAMES_PER_SECOND
+    const { session, run } = startDrill(RECORDED_BUTTON, { timeout: timeoutSeconds })
+    run(`${COUNTDOWN}${NEUTRAL_FRAME}*${timeoutFrames + PRESS_RECORDING_LIMIT_FRAMES + 1}`)
+    expect(session.getSnapshot().attempts[0]?.runs.map(({ frames }) => frames)).toEqual([timeoutFrames])
+    expect(session.isRecording()).toBe(false)
   })
 
   it('shows neutral until the first input can arrive', () => {
@@ -658,7 +725,7 @@ describe('attempt feedback', () => {
 describe('getAttemptInputs', () => {
   it('turns the recorded inputs into the groups and graph of the training views', () => {
     const { run, drill } = startDrill('236P', { side: 'p1' })
-    const [attempt] = run(`${COUNTDOWN}2 3*2 6+LP 5*8`).attempts
+    const [attempt] = run(`${COUNTDOWN}2 3*2 6+LP 5-LP 5*8`).attempts
     expect(getAttemptInputs({ ignoredLabel: IGNORED_INPUT_LABEL, runs: attempt!.runs, facing: 1, goal: drill.goal, ignoredTicks: [] })).toEqual({
       groups: [{ tokens: [{ kind: 'direction', id: '2' }, { kind: 'direction', id: '3' }, { kind: 'direction', id: '6' }, { kind: 'action', id: 'LP' }] }],
       items: [

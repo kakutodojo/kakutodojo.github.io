@@ -1,6 +1,8 @@
 import { BUTTON_EDGE, getButtonInput, getPresses, MATCHED_INPUT_KIND } from '@/engine'
+import { toTickSpan } from '@/engine/observers/input-analysis'
 import { SEQUENCE_CHECK } from '../checks'
 import { BUTTON_TRIGGER_KIND, type ButtonEvent } from '../command'
+import { getMatchedEntryTick } from '../matched-inputs'
 import type { CompiledCommand, CompiledStage, MatchConstraint } from '../types'
 
 function getReleasedButtons({ buttons = [] }: CompiledStage): string[] {
@@ -44,14 +46,14 @@ export const heldButtonsConstraint: MatchConstraint = {
         const release = releaseStage === currentStage && presses.length > 0 ? stages[currentStage]?.matched.find((entry) => (
           entry.kind === MATCHED_INPUT_KIND.BUTTON && entry.trigger === BUTTON_EDGE.RELEASE && entry.button === button
         )) : undefined
-        if (release) return { ok: false, actual: 0, allowed: endTick - (stages[pressStage]?.endTick ?? endTick) }
+        if (release) return { ok: false, actual: 0, allowed: endTick - (stages[pressStage]?.endTick ?? endTick), span: toTickSpan(getMatchedEntryTick(release)) }
         continue
       }
       const inputs = stages[currentStage]?.matched.flatMap((entry) => getButtonInput(entry) ?? []) ?? []
       const releaseTick = inputs.find((input) => input.button === button)?.tick ?? endTick + 1
       const droppedTick = player.inputHistory.find(({ tick, held }) => tick > press.tick && !held.includes(button))?.tick
       if (droppedTick !== undefined && droppedTick < releaseTick) {
-        return { ok: false, actual: droppedTick - press.tick, allowed: releaseTick - press.tick }
+        return { ok: false, actual: droppedTick - press.tick, allowed: releaseTick - press.tick, span: toTickSpan(droppedTick) }
       }
     }
     return { ok: true }

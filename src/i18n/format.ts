@@ -2,6 +2,7 @@ import type { I18n } from '@lingui/core'
 
 export const DETAIL_SEPARATOR = ' · '
 const MILLISECOND_DECIMAL_PLACES = 0
+const AVERAGE_FRAME_DECIMAL_PLACES = 1
 const decimalFormats = new Map<string, Intl.NumberFormat>()
 
 export function formatDecimal({ locale }: I18n, value: number, digits: number): string {
@@ -21,6 +22,10 @@ export function formatList({ locale }: I18n, items: readonly string[]): string {
 
 export function formatFrames(i18n: I18n, count: number): string {
   return i18n.t('format.frames', { count })
+}
+
+export function formatAverageFrames(i18n: I18n, frames: number): string {
+  return formatFrames(i18n, Number(frames.toFixed(AVERAGE_FRAME_DECIMAL_PLACES)))
 }
 
 export function formatFrameUnit(i18n: I18n, count: number): string {

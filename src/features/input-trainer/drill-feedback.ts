@@ -27,7 +27,7 @@ import type { Drill, DrillResult } from './drill-session'
 import { formatChosenButtons, formatChosenInputs } from './exercises'
 import type { ButtonEvents } from './input-timing'
 
-const FEEDBACK_TONE = {
+export const FEEDBACK_TONE = {
   SUCCESS: 'success',
   WARNING: 'warning',
   FAILURE: 'failure',
@@ -90,7 +90,7 @@ function formatOffset(actual: number, allowed: number, i18n: I18n): string {
   return formatFrames(i18n, Math.abs(actual - allowed))
 }
 
-function formatDirectionRef(step: string, context: FeedbackContext): string {
+export function formatDirectionRef(step: string, context: FeedbackContext): string {
   return directionName(step, context) ?? context.notation.formatPart(step)
 }
 
@@ -105,7 +105,7 @@ function getFollowGoalCue(context: FeedbackContext): string {
 type ButtonMissCause = Extract<AttemptCause, { kind: typeof ATTEMPT_CAUSE_KIND.BUTTON_TOO_LATE | typeof ATTEMPT_CAUSE_KIND.BUTTON_TOO_EARLY }>
 
 // The cue supplies the press or release verb.
-function formatButtonNames(events: ButtonEvents, { notation }: FeedbackContext): string {
+export function formatButtonNames(events: ButtonEvents, { notation }: FeedbackContext): string {
   return notation.formatCommand({ stages: [{ buttons: events.map(({ groups }) => ({ groups, trigger: BUTTON_TRIGGER_KIND.PRESS })) }] })
 }
 
@@ -176,7 +176,7 @@ function describeMoveName(commandId: string | undefined, { notation, drill }: Fe
   return move && notation.formatCommand(move)
 }
 
-function formatCause(cause: AttemptCause, context: FeedbackContext): CauseMessage {
+export function formatCause(cause: AttemptCause, context: FeedbackContext): CauseMessage {
   const { i18n, notation, drill } = context
   switch (cause.kind) {
     case ATTEMPT_CAUSE_KIND.PERFECT: {

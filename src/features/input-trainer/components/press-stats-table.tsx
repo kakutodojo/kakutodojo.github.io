@@ -32,5 +32,6 @@ export function PressStatsTable({ presses, notation, controllerNotation }: { pre
         </Fragment>)}
       </tbody>
     </table>
+    <p className="length-stats-note"><Trans id="inputTrainer.pressStats.allAttemptsNote" /></p>
   </div>
 }

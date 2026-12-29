@@ -22,6 +22,7 @@ export const chordWindowConstraint: MatchConstraint = {
           actual: spread,
           allowed: context.config.simultaneousButtonWindow,
           inputs: { buttons: measureButtons(stage.matched, [earliestTick, latestTick]) },
+          span: { startTick: earliestTick, endTick: latestTick },
         }
       }
     }

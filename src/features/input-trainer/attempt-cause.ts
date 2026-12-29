@@ -1,18 +1,18 @@
 import { BUTTON_EDGE, getMatchedInputName, getPresses, INPUT_EDGE_KIND, MATCHED_INPUT_KIND, type ButtonEdge, type CommandDescription, type DirectionDescription, type MatchedInput } from '@/engine'
 import { SEQUENCE_CHECK, type SequenceCheck } from '@/engine/implementations/2d/sequence/checks'
 import { BUTTON_TRIGGER_EDGES, BUTTON_TRIGGER_KIND, DIRECTION_PATTERN_KIND } from '@/engine/implementations/2d/sequence/command'
-import { getMatchedEntryTick, measureButtons } from '@/engine/implementations/2d/sequence/matched-inputs'
+import { getHoldSpan, getMatchedEntryTick, measureButtons } from '@/engine/implementations/2d/sequence/matched-inputs'
 import { isStepInRegion } from '@/engine/implementations/2d/sequence/samples'
 import { isDirectionRegion } from '@/engine/implementations/2d/sequence/validation'
 import { ATTEMPT_END_REASON } from '@/engine/implementations/game-modes/input-exercise'
-import type { FailedTry, MeasuredButton, MissedCheck } from '@/engine/observers/input-analysis'
+import { toTickSpan, type FailedTry, type MeasuredButton, type MissedCheck, type TickSpan } from '@/engine/observers/input-analysis'
 import { GRADE_DRIVER, type GradeDriver, type InputQualityReport } from '@/engine/observers/input-quality'
 import { INPUT_PART, MIN_CHORD_BUTTONS, type InputPart } from '@/engine/observers/input-quality-parts'
 import type { UnseenInput } from '@/engine/observers/input-real-time'
 import type { Drill, DrillResult, InputBeforeGo } from './drill-session'
 import { countEventButtons, getMotionOptions, type ButtonEvents, type MotionSteps } from './input-timing'
 
-type CauseDrillContext = Pick<Drill, 'goal' | 'moves' | 'cancelledMoveName' | 'buttons'>
+export type CauseDrillContext = Pick<Drill, 'goal' | 'moves' | 'cancelledMoveName' | 'buttons'>
 
 const FIRST_STAGE_INDEX = 0
 const UNKNOWN_INPUT = ''
@@ -85,7 +85,7 @@ type ButtonMiss = {
   direction?: string
 }
 
-export type AttemptCause =
+export type AttemptCause = { evidence?: TickSpan } & (
   | { kind: typeof ATTEMPT_CAUSE_KIND.PERFECT; cancelledMoveFrames?: number }
   | { kind: typeof ATTEMPT_CAUSE_KIND.SLOW_TRANSITION; from: string; to: string; offsetFrames: number }
   | { kind: typeof ATTEMPT_CAUSE_KIND.LATE_REPEATED_TAP; step: string; offsetFrames: number }
@@ -124,6 +124,19 @@ export type AttemptCause =
   | { kind: typeof ATTEMPT_CAUSE_KIND.STARTED_BEFORE_GO; underlyingCause?: AttemptCause }
   | { kind: typeof ATTEMPT_CAUSE_KIND.NO_INPUT }
   | { kind: typeof ATTEMPT_CAUSE_KIND.INPUT_NOT_COMPLETED }
+)
+
+function getLastMatchedSpan(matched: readonly MatchedInput[] = []): TickSpan | undefined {
+  return matched.length === 0 ? undefined : toTickSpan(Math.max(...matched.map((entry) => getMatchedEntryTick(entry))))
+}
+
+function getMoveSpan({ command, tick }: DrillResult): TickSpan {
+  return toTickSpan(command?.tick ?? tick)
+}
+
+function getLastInputSpan({ command, report }: DrillResult): TickSpan | undefined {
+  return command ? toTickSpan(command.tick) : getLastMatchedSpan(report?.analysis.matched)
+}
 
 type EarlyPress = { tick: number; inputs: readonly string[]; framesEarly: number }
 
@@ -154,7 +167,7 @@ function getStageDirection(matched: readonly MatchedInput[], stage: number, goal
   return fromMatched ? getMatchedInputName(fromMatched) : getLastGoalDirection(goal.stages[stage]?.directions)
 }
 
-function isTapStage(goal: CommandDescription, stage: number): boolean {
+export function isTapStage(goal: CommandDescription, stage: number): boolean {
   return goal.stages[stage]?.directions?.pattern === DIRECTION_PATTERN_KIND.TAP
     && goal.stages[stage - 1]?.directions?.pattern === DIRECTION_PATTERN_KIND.TAP
 }
@@ -217,7 +230,7 @@ function getShortHold(steps: MotionSteps, matched: readonly MatchedInput[]): Att
       minHoldFrames !== undefined && (region === hold.input || accepts.includes(hold.input))
     ))?.minHoldFrames
     if (required !== undefined && hold.heldFrames < required) {
-      return { kind: ATTEMPT_CAUSE_KIND.CHARGE_TOO_SHORT, input: hold.input, held: hold.heldFrames, required }
+      return { kind: ATTEMPT_CAUSE_KIND.CHARGE_TOO_SHORT, input: hold.input, held: hold.heldFrames, required, evidence: getHoldSpan(hold) }
     }
   }
   return undefined
@@ -290,7 +303,8 @@ const MISS_CAUSE_BUILDERS: Readonly<Record<string, MissCauseBuilder>> = {
 } satisfies Record<SequenceCheck, MissCauseBuilder>
 
 export function getMissCause(miss: MissedCheck, context: MissContext): AttemptCause | undefined {
-  return MISS_CAUSE_BUILDERS[miss.check]?.(miss, context)
+  const cause = MISS_CAUSE_BUILDERS[miss.check]?.(miss, context)
+  return cause && { ...cause, evidence: miss.span ?? toTickSpan(miss.tick) }
 }
 
 function getMissingInputCause(
@@ -310,7 +324,8 @@ function getMissingInputCause(
   const { steps, entered } = getProgress(options, matched)
   const next = steps[entered]
   const step = next?.region ?? next?.accepts?.[0]
-  const stageButtons = measureButtons(allMatched.filter((entry) => entry.stage === stage))
+  const stageEntries = allMatched.filter((entry) => entry.stage === stage)
+  const stageButtons = measureButtons(stageEntries)
   const entries = hasPress(stageButtons) ? stageButtons : getPressedChordPart(command, allMatched, stage, buttons)
   const needed = getNeededButtons(entries, buttons)
   if (step === undefined) return { kind: ATTEMPT_CAUSE_KIND.INCOMPLETE_MOTION, directions, neededPresses: needed.pressed }
@@ -320,7 +335,8 @@ function getMissingInputCause(
   if (lastStep?.accepts?.includes(step)) return { kind: ATTEMPT_CAUSE_KIND.MISSING_DIRECTION, step, progress: DIRECTION_PROGRESS.REPEAT }
   const expectsDirectionBeforeButton = drill.cancelledMoveName === undefined
   if (expectsDirectionBeforeButton && entries.length > 0 && entered > 0 && entered === steps.length - 1) {
-    return { kind: ATTEMPT_CAUSE_KIND.BUTTON_BEFORE_DIRECTION, buttons: getButtonNames(entries), needed, step }
+    const lastPress = getPresses(stageEntries).at(-1)
+    return { kind: ATTEMPT_CAUSE_KIND.BUTTON_BEFORE_DIRECTION, buttons: getButtonNames(entries), needed, step, evidence: lastPress && toTickSpan(lastPress.tick) }
   }
   return { kind: ATTEMPT_CAUSE_KIND.MISSING_DIRECTION, step, progress: entered === 0 && stage === FIRST_STAGE_INDEX ? DIRECTION_PROGRESS.START : DIRECTION_PROGRESS.CONTINUE }
 }
@@ -334,22 +350,28 @@ function getTryCause(failedTry: FailedTry, drill: CauseDrillContext, options: Tr
     ?? { kind: ATTEMPT_CAUSE_KIND.INPUT_NOT_COMPLETED }
 }
 
-function getFirstTryCause(report: InputQualityReport | undefined, drill: CauseDrillContext): AttemptCause | undefined {
+function getRetryDetails(report: InputQualityReport | undefined, drill: CauseDrillContext): { firstTryCause?: AttemptCause; evidence?: TickSpan } {
   const firstTry = report?.analysis.earlierTries?.[0]
-  return firstTry && getTryCause(firstTry, drill)
+  if (!firstTry) return {}
+  const firstTryCause = getTryCause(firstTry, drill)
+  return { firstTryCause, evidence: firstTryCause.evidence ?? getLastMatchedSpan(firstTry.matched) }
 }
 
 function getPartCause(part: InputPart, stage: number, report: InputQualityReport, drill: CauseDrillContext): AttemptCause {
+  const { matched, stageTimings } = report.analysis
+  const { offsetFrames, span: evidence } = part
   switch (part.part) {
     case INPUT_PART.DIRECTION: {
       const [from = '', to = ''] = part.inputs
-      return { kind: ATTEMPT_CAUSE_KIND.SLOW_TRANSITION, from, to, offsetFrames: part.offsetFrames }
+      return { kind: ATTEMPT_CAUSE_KIND.SLOW_TRANSITION, from, to, offsetFrames, evidence }
     }
-    case INPUT_PART.REPEATED_TAP:
-      return { kind: ATTEMPT_CAUSE_KIND.LATE_REPEATED_TAP, step: part.inputs[0] ?? '', offsetFrames: part.offsetFrames }
+    case INPUT_PART.REPEATED_TAP: {
+      const [step = ''] = part.inputs
+      return { kind: ATTEMPT_CAUSE_KIND.LATE_REPEATED_TAP, step, offsetFrames, evidence }
+    }
     case INPUT_PART.BUTTON: {
       const [button = ''] = part.inputs
-      const stageButtonEntries = report.analysis.matched.filter((entry) => entry.stage === stage).filter(isButtonEntry)
+      const stageButtonEntries = matched.filter((entry) => entry.stage === stage).filter(isButtonEntry)
       const trigger = stageButtonEntries.find((entry) => entry.button === button)?.trigger ?? BUTTON_EDGE.PRESS
       const matchedCueButtons = [...new Set(stageButtonEntries.filter((entry) => entry.trigger === trigger).map((entry) => entry.button))]
       return {
@@ -357,19 +379,22 @@ function getPartCause(part: InputPart, stage: number, report: InputQualityReport
         button,
         cueButtons: matchedCueButtons.length > 0 ? matchedCueButtons : [button],
         isRelease: trigger === BUTTON_EDGE.RELEASE,
-        direction: getStageDirection(report.analysis.matched, stage, drill.goal) ?? '',
-        offsetFrames: part.offsetFrames,
+        direction: getStageDirection(matched, stage, drill.goal) ?? '',
+        offsetFrames,
+        evidence,
       }
     }
     case INPUT_PART.CHORD:
-      return { kind: ATTEMPT_CAUSE_KIND.CHORD_SPREAD, buttons: part.inputs, offsetFrames: part.offsetFrames }
-    case INPUT_PART.HOLD:
-      return { kind: ATTEMPT_CAUSE_KIND.HOLD_LENGTH, input: part.inputs[0] ?? '', offsetFrames: part.offsetFrames }
+      return { kind: ATTEMPT_CAUSE_KIND.CHORD_SPREAD, buttons: part.inputs, offsetFrames, evidence }
+    case INPUT_PART.HOLD: {
+      const [input = ''] = part.inputs
+      return { kind: ATTEMPT_CAUSE_KIND.HOLD_LENGTH, input, offsetFrames, evidence }
+    }
     case INPUT_PART.STAGE_GAP:
-      return { kind: ATTEMPT_CAUSE_KIND.FOLLOW_UP_TIMING, offsetFrames: part.offsetFrames }
+      return { kind: ATTEMPT_CAUSE_KIND.FOLLOW_UP_TIMING, offsetFrames, evidence }
     case INPUT_PART.CANCELLED_MOVE: {
-      const { frames = 0, minFrames = 0 } = report.analysis.stageTimings[stage]?.cancelledMove ?? {}
-      return { kind: ATTEMPT_CAUSE_KIND.LATE_CANCEL, buttons: part.inputs, frames, minFrames }
+      const { frames = 0, minFrames = 0 } = stageTimings[stage]?.cancelledMove ?? {}
+      return { kind: ATTEMPT_CAUSE_KIND.LATE_CANCEL, buttons: part.inputs, frames, minFrames, evidence }
     }
   }
 }
@@ -380,14 +405,16 @@ function getDriverCause(driver: GradeDriver, report: InputQualityReport, drill: 
       return getPartCause(driver.part, driver.stage, report, drill)
     case GRADE_DRIVER.EARLY_INPUT: {
       const early = getEarlyPresses(report)
+      const last = early.at(-1)
       return {
         kind: ATTEMPT_CAUSE_KIND.IGNORED_EARLY_PRESS,
-        inputs: early.at(-1)?.inputs ?? [],
+        inputs: last?.inputs ?? [],
         framesEarly: early.map(({ framesEarly }) => framesEarly),
+        evidence: last && toTickSpan(last.tick),
       }
     }
     case GRADE_DRIVER.RETRY:
-      return { kind: ATTEMPT_CAUSE_KIND.SUCCEEDED_AFTER_RETRY, failedTries: report.failedTries, firstTryCause: getFirstTryCause(report, drill) }
+      return { kind: ATTEMPT_CAUSE_KIND.SUCCEEDED_AFTER_RETRY, failedTries: report.failedTries, ...getRetryDetails(report, drill) }
   }
 }
 
@@ -396,8 +423,8 @@ function getSuccessCause({ report }: DrillResult, drill: CauseDrillContext): Att
   return { kind: ATTEMPT_CAUSE_KIND.PERFECT, cancelledMoveFrames: report?.analysis.stageTimings.at(-1)?.cancelledMove?.frames }
 }
 
-export function toEarlyPressCause({ inputs, framesEarly }: EarlyPress): AttemptCause {
-  return { kind: ATTEMPT_CAUSE_KIND.EARLY_PRESS_FAILED, inputs, framesEarly }
+export function toEarlyPressCause({ tick, inputs, framesEarly }: EarlyPress): AttemptCause {
+  return { kind: ATTEMPT_CAUSE_KIND.EARLY_PRESS_FAILED, inputs, framesEarly, evidence: toTickSpan(tick) }
 }
 
 function findMatchingUnseenInput(cause: AttemptCause, unseenInputs: readonly UnseenInput[]): UnseenInput | undefined {
@@ -418,19 +445,22 @@ function findMatchingUnseenInput(cause: AttemptCause, unseenInputs: readonly Uns
   }
 }
 
-function getFailureReportCause(
-  report: InputQualityReport | undefined,
-  drill: CauseDrillContext,
-  { isWrongMove = false, command }: Omit<TryOptions, 'subject'> = {},
-): AttemptCause {
-  if (!report) return { kind: ATTEMPT_CAUSE_KIND.INPUT_NOT_COMPLETED }
+function toUnseenInputCause(unseen: UnseenInput): AttemptCause {
+  return { kind: ATTEMPT_CAUSE_KIND.INPUT_TOO_SHORT, unseen, evidence: toTickSpan(unseen.tick) }
+}
+
+function getFailureReportCause(result: DrillResult, drill: CauseDrillContext, isWrongMove = false): AttemptCause {
+  const { report, command } = result
+  if (!report) return { kind: ATTEMPT_CAUSE_KIND.INPUT_NOT_COMPLETED, evidence: getLastInputSpan(result) }
   const { analysis, failedTries } = report
   const early = analysis.missed ? undefined : getEarlyPresses(report).at(-1)
   if (early) return toEarlyPressCause(early)
   const subject = isWrongMove && failedTries === 0 ? MISS_SUBJECT.MOVE : MISS_SUBJECT.BUTTON
-  const baseCause = getTryCause(analysis, drill, { subject, isWrongMove, command })
-  const unseen = findMatchingUnseenInput(baseCause, report.unseenInputs)
-  return unseen ? { kind: ATTEMPT_CAUSE_KIND.INPUT_TOO_SHORT, unseen } : baseCause
+  const cause = getTryCause(analysis, drill, { subject, isWrongMove, command: isWrongMove ? command : undefined })
+  const unseen = findMatchingUnseenInput(cause, report.unseenInputs)
+  if (unseen) return toUnseenInputCause(unseen)
+  // Missing inputs have no tick.
+  return { ...cause, evidence: cause.evidence ?? getLastInputSpan(result) }
 }
 
 export function getEarlierTryCauses(result: DrillResult, drill: CauseDrillContext): AttemptCause[] {
@@ -447,39 +477,38 @@ function getRawAttemptCause(result: DrillResult, drill: CauseDrillContext): Atte
         const moveDescription = moveCommandId === undefined ? undefined : drill.moves.get(moveCommandId)
         const goalButtons = countCommandButtons(drill.goal)
         const hasExtraButtons = goalButtons > 0 && countCommandButtons(moveDescription) > goalButtons
-        return { kind: ATTEMPT_CAUSE_KIND.MOVE_PRIORITY_CLASH, moveCommandId, hasExtraButtons }
+        return { kind: ATTEMPT_CAUSE_KIND.MOVE_PRIORITY_CLASH, moveCommandId, hasExtraButtons, evidence: getMoveSpan(result) }
       }
-      return getFailureReportCause(result.report, drill, { isWrongMove: true, command: result.command })
+      return getFailureReportCause(result, drill, true)
     }
-    case ATTEMPT_END_REASON.INPUT_NOT_COMPLETED:
+    case ATTEMPT_END_REASON.INPUT_NOT_COMPLETED: {
       if (result.usedInputId !== undefined) {
-        return { kind: ATTEMPT_CAUSE_KIND.WRONG_CHOSEN_INPUT, usedInputId: result.usedInputId, isButton: drill.buttons.includes(result.usedInputId) }
+        return { kind: ATTEMPT_CAUSE_KIND.WRONG_CHOSEN_INPUT, usedInputId: result.usedInputId, isButton: drill.buttons.includes(result.usedInputId), evidence: getMoveSpan(result) }
       }
-      return { kind: ATTEMPT_CAUSE_KIND.RULE_REQUIRED_INPUT, underlyingCause: getFailureReportCause(result.report, drill) }
+      const underlyingCause = getFailureReportCause(result, drill)
+      return { kind: ATTEMPT_CAUSE_KIND.RULE_REQUIRED_INPUT, underlyingCause, evidence: underlyingCause.evidence }
+    }
     case ATTEMPT_END_REASON.NOT_FIRST_TRY:
       return {
         kind: ATTEMPT_CAUSE_KIND.RULE_NOT_FIRST_TRY,
         failedTries: result.report?.failedTries ?? 0,
-        firstTryCause: getFirstTryCause(result.report, drill),
+        ...getRetryDetails(result.report, drill),
       }
     case ATTEMPT_END_REASON.GRADE_TOO_LOW: {
-      const grade = result.report?.grade
-      if (!grade) return { kind: ATTEMPT_CAUSE_KIND.INPUT_NOT_COMPLETED }
-      return {
-        kind: ATTEMPT_CAUSE_KIND.RULE_GRADE_TOO_LOW,
-        grade,
-        gradeCause: result.report?.gradeDriver ? getDriverCause(result.report.gradeDriver, result.report, drill) : undefined,
-      }
+      const { report } = result
+      if (!report?.grade) return { kind: ATTEMPT_CAUSE_KIND.INPUT_NOT_COMPLETED, evidence: getLastInputSpan(result) }
+      const gradeCause = report.gradeDriver && getDriverCause(report.gradeDriver, report, drill)
+      return { kind: ATTEMPT_CAUSE_KIND.RULE_GRADE_TOO_LOW, grade: report.grade, gradeCause, evidence: gradeCause?.evidence }
     }
     case ATTEMPT_END_REASON.EARLY_INPUT: {
       const early = result.report && getEarlyPresses(result.report).at(-1)
-      return early ? toEarlyPressCause(early) : getFailureReportCause(result.report, drill)
+      return early ? toEarlyPressCause(early) : getFailureReportCause(result, drill)
     }
     case ATTEMPT_END_REASON.INCOMPLETE:
-      return getFailureReportCause(result.report, drill)
+      return getFailureReportCause(result, drill)
     case ATTEMPT_END_REASON.NO_INPUT: {
       const unseen = result.report?.unseenInputs.at(-1)
-      return unseen ? { kind: ATTEMPT_CAUSE_KIND.INPUT_TOO_SHORT, unseen } : { kind: ATTEMPT_CAUSE_KIND.NO_INPUT }
+      return unseen ? toUnseenInputCause(unseen) : { kind: ATTEMPT_CAUSE_KIND.NO_INPUT }
     }
   }
 }

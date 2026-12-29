@@ -5,6 +5,9 @@ import { STICK_CONTROL } from '@/engine/implementations/controllers/stick'
 import { CONTROLLER_NOTATION } from '@/features/training/constants'
 import { createCommandNotation } from '@/lib/notation-format'
 import { NOTATION_PROFILES } from '@/lib/notation-profiles'
+import { toTickSpan } from '@/engine/observers/input-analysis'
+import { FEEDBACK_TONE } from '../drill-feedback'
+import { getTimingStats } from '../input-timing'
 import { PRESS_RECORDING_LIMIT_FRAMES } from '../raw-inputs'
 import { InputTrainerProvider, useInputTrainer, type InputTrainer } from './input-trainer-context'
 import { PressStatsTable } from './press-stats-table'
@@ -41,11 +44,12 @@ describe('press statistics', () => {
 })
 
 describe('timing statistics', () => {
-  const render = (timings: ComponentProps<typeof TimingStatsTable>['timings']) => renderMarkup(
-    <TimingStatsTable timings={timings} buttonWindowFrames={1} notation={NOTATION} />,
+  const buttonWindowFrames = 1
+  const render = (timings: Parameters<typeof getTimingStats>[0]) => renderMarkup(
+    <TimingStatsTable stats={getTimingStats(timings, buttonWindowFrames)} />,
   )
 
-  it('compares buttons and directions and notes what went wrong', () => {
+  it('compares buttons and directions and labels its scope', () => {
     const text = getText(render([{
       buttonGap: { gapMs: 10, first: 'LP', second: 'MP' },
       buttonDelayMs: -20,
@@ -54,8 +58,7 @@ describe('timing statistics', () => {
     expect(text).toContain('Between the two buttons 1 10 ms')
     expect(text).toContain('Last direction to button 1')
     expect(text).toContain('Down + Right together 1')
-    expect(text).toContain('The button came before the last direction once.')
-    expect(text).toContain('Down + Right had no overlap once.')
+    expect(text).toContain('Includes available measurements from successful and failed reps.')
   })
 
   it('stay hidden without a timing', () => {
@@ -66,6 +69,7 @@ describe('timing statistics', () => {
 describe('raw input timeline', () => {
   type TimelineProps = Partial<ComponentProps<typeof RawInputTimelineView>>
   const defaultFrameCount = 12
+  const firstReadTick = 3
   const renderTimeline = (props: TimelineProps = {}) => renderMarkup(<RawInputTimelineView
     gameId="test"
     scheme={SCHEME}
@@ -81,7 +85,7 @@ describe('raw input timeline', () => {
       frameCount: defaultFrameCount,
       moveFrameCount: defaultFrameCount,
       hasPolledSource: true,
-      reads: [{ startTick: 3, start: 3, length: 2, direction: { vertical: AXIS_NEGATIVE }, pressed: ['LP'] }],
+      reads: [{ startTick: firstReadTick, start: firstReadTick, length: 2, direction: { vertical: AXIS_NEGATIVE }, pressed: ['LP'] }],
       sources: [
         { sourceId: 'KeyS', bars: [{ start: 0, length: 3, afterLength: 0, isCarriedOver: true, isHeldPastLimit: false, durationMs: 400 }] },
         { sourceId: 'KeyT', bars: [{ start: 1, length: 2, afterLength: 0, isCarriedOver: false, isHeldPastLimit: false, durationMs: 35 }, { start: 9, length: 3, afterLength: 0, isCarriedOver: false, isHeldPastLimit: false }] },
@@ -103,6 +107,16 @@ describe('raw input timeline', () => {
     expect(render()).toContain('The game reads it 2 frames later.')
     expect(render({ addsInputDelay: true })).toContain('Each bar is moved 2 frames later')
     expect(render({ inputDelayFrames: 0 })).not.toMatch(/input delay|Each bar/)
+  })
+
+  it('marks the highlighted evidence frame on the Game row', () => {
+    const markup = renderTimeline({
+      evidenceMarker: { ...toTickSpan(firstReadTick), tone: FEEDBACK_TONE.FAILURE, label: 'LP came 2 frames too late.' },
+    })
+    expect(markup).toContain('class="raw-inputs-marker"')
+    expect(markup).toContain('data-tone="failure"')
+    expect(markup).toContain('aria-label="LP came 2 frames too late."')
+    expect(getText(markup)).toContain('The highlighted frame on the Game row marks what drove this result.')
   })
 
   it('stays hidden without a key', () => {

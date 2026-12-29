@@ -1,10 +1,10 @@
-import { isNeutralDirection, NEUTRAL_INPUT, type CommandDescription } from '@/engine'
+import { isNeutralDirection, NEUTRAL_INPUT, sameButtons, sameDirection, type CommandDescription } from '@/engine'
 import { createInputGame } from '@/engine/implementations/2d/input-game'
 import { createSequenceInputReader, SEQUENCE_INPUT_READER_ID } from '@/engine/implementations/2d/sequence/composition'
 import { INPUT_EXERCISE_PHASE, type InputExerciseResult } from '@/engine/implementations/game-modes/input-exercise'
 import { DEFAULT_COUNTDOWN_FRAMES, INPUT_EXERCISE_GAME_MODE_KIND, InputExerciseTimeoutError, type InputExerciseGameModeDefinition } from '@/engine/implementations/game-modes/input-exercise-goal'
 import type { SessionDefinition } from '@/engine/loading/game-definition'
-import { createSession, stepSessionDraft } from '@/engine/loading/session'
+import { createSession, recordSessionInputDraft, stepSessionDraft } from '@/engine/loading/session'
 import type { InputQualityReport } from '@/engine/observers/input-quality'
 import { GAME_MODES_SYSTEM_ID, getGameModeState } from '@/engine/systems/game-modes/dispatch'
 import { DIRECTION_STEP, type DirectionStep, type SignFacing } from '@/engine/implementations/2d/directions'
@@ -19,10 +19,11 @@ import { TranslatedError } from '@/lib/translated-error'
 import { getReadableMotions, getReadableMoves } from './character-moves'
 import { DRILL_SIDES, getShortestTimeoutSeconds, type DrillOptions, type DrillSide } from './drill-options'
 import { getChosenButtons, getChosenInputs, isExerciseAvailable, type TrainerExercise } from './exercises'
-import { createRawInputLog, type RecordedAttempt } from './raw-inputs'
+import { createRawInputLog, getRecordingTicks, type RecordedAttempt } from './raw-inputs'
 import { getAttemptTiming, type AttemptTiming } from './input-timing'
 
 const PLAYER_ID = 'p1'
+export const FIRST_ATTEMPT_NUMBER = 1
 const VALIDATION_SEED = 1
 const LARGEST_COUNTDOWN_SHARE = 0.5
 const DISPLAYED_RUNS = 12
@@ -117,6 +118,46 @@ function addUnreadFrames(runs: InputRuns, goTick: number, frames: number): Input
   return first && !hasInput(first)
     ? [{ ...first, startTick: goTick, frames: first.frames + frames }, ...others]
     : [{ direction: NEUTRAL_INPUT.direction, held: NEUTRAL_INPUT.held, startTick: goTick, frames }, ...runs]
+}
+
+function mergeEqualRuns(runs: InputRuns): InputRuns {
+  const merged: InputRuns = []
+  for (const run of runs) {
+    const previous = merged.at(-1)
+    if (previous && sameDirection(previous.direction, run.direction) && sameButtons(previous.held, run.held)) {
+      merged[merged.length - 1] = { ...previous, frames: previous.frames + run.frames }
+    } else merged.push(run)
+  }
+  return merged
+}
+
+function getLastTick(runs: InputRuns): number {
+  const last = runs.at(-1)
+  return last ? last.startTick + last.frames - 1 : 0
+}
+
+// Buttons can outlast the direction.
+function isStillHeld({ direction, held }: InputRuns[number], last: InputRuns[number]): boolean {
+  return last.held.length > 0 ? last.held.some((button) => held.includes(button)) : sameDirection(direction, last.direction)
+}
+
+type OpenInputs = { runs: InputRuns; endTick: number; limitTick: number; nextStartTick?: number }
+
+function getHeldIntoNextAttempt(last: InputRuns[number], readRuns: InputRuns, { endTick, limitTick, nextStartTick = Infinity }: OpenInputs): InputRuns {
+  const laterRuns = clipRuns(readRuns, endTick + 1, limitTick)
+  const endIndex = laterRuns.findIndex((run) => !isStillHeld(run, last))
+  return clipRuns(endIndex < 0 ? laterRuns : laterRuns.slice(0, endIndex), nextStartTick, limitTick)
+    .map((run) => ({ ...run, held: run.held.filter((button) => last.held.includes(button)) }))
+}
+
+function addLaterInputs(open: OpenInputs, readRuns: InputRuns): InputRuns {
+  const { runs, endTick, limitTick, nextStartTick = Infinity } = open
+  const last = runs.at(-1)
+  if (!last) return runs
+  const laterRuns = clipRuns(readRuns, endTick + 1, Math.min(limitTick, nextStartTick - 1))
+  const allRuns = mergeEqualRuns([...runs, ...laterRuns, ...getHeldIntoNextAttempt(last, readRuns, open)])
+  const lastInput = allRuns.filter((run) => hasInput(run))
+  return clipRuns(allRuns, 0, Math.max(endTick, getLastTick(lastInput)))
 }
 
 function isSameSnapshot(first: DrillSnapshot, second: DrillSnapshot): boolean {
@@ -237,7 +278,7 @@ function startSession(definition: DrillSessionDefinition, options: DrillSessionO
   const { facing } = DRILL_SIDES[side]
   const { state, runtime } = createSession(inputGame, addPlayer(definition, side), seed)
   const rawInputLog = createRawInputLog(options.inputDelayFrames)
-  let recordingTick = 0
+  const openInputs = new Map<number, OpenInputs>()
   let attempts: readonly DrillAttempt[] = []
   let endedRuns: InputRuns = []
   let shown: DrillSnapshot | undefined
@@ -292,39 +333,65 @@ function startSession(definition: DrillSessionDefinition, options: DrillSessionO
     })
   }
 
+  const addEndedAttempt = () => {
+    const current = getExercise()
+    const { results } = current.exercise
+    const result = results.at(-1)
+    if (!result || results.length === attempts.length) return
+    const { attemptStartedAtTick } = current.progress
+    const oldRuns = getRuns().filter(({ startTick }) => startTick < attemptStartedAtTick)
+    const countdownStart = attemptStartedAtTick - countdownFrames
+    const runs = getRunsSinceGo(current, result.tick)
+    const inputBeforeGo = result.success
+      ? undefined
+      : getInputBeforeGo(clipRuns(getRuns(), countdownStart, attemptStartedAtTick - 1), runs, attemptStartedAtTick, facing)
+    const recorded = rawInputLog.openAttempt(attempts.length, getGoTick(current), result.tick)
+    const timing = getAttemptTiming({ goal: definition.goal, attempt: recorded.times, holds: recorded.holds, facing, hasCancelledMove, analysis: result.report?.analysis })
+    const beforeGo = oldRuns.at(-1)
+    const firstRead = runs.find(({ startTick }) => startTick === attemptStartedAtTick)
+    const heldBeforeGo = firstRead?.held.some((button) => beforeGo?.held.includes(button)) === true
+    attempts = [...attempts, {
+      ...recorded,
+      result: inputBeforeGo ? { ...result, beforeGo: inputBeforeGo } : result,
+      runs,
+      timing,
+      ignoredTicks: heldBeforeGo ? [attemptStartedAtTick] : [],
+    }]
+    endedRuns = runs.slice(-DISPLAYED_RUNS)
+    openInputs.set(attempts.length - 1, { runs, endTick: result.tick, limitTick: getRecordingTicks(recorded.times).limitTick })
+  }
+
+  const addInputsAfterMoves = () => {
+    const readRuns = getRuns()
+    const { attemptStartedAtTick } = getExercise().progress
+    for (const [index, saved] of openInputs) {
+      const nextStartTick = saved.nextStartTick ?? (attemptStartedAtTick > saved.endTick ? attemptStartedAtTick : undefined)
+      const open = { ...saved, nextStartTick }
+      const runs = addLaterInputs(open, readRuns)
+      const isGrowing = getLastTick(runs) === state.tick
+      const isClosed = state.tick >= open.limitTick || (!isGrowing && nextStartTick !== undefined && state.tick >= nextStartTick)
+      const savedRuns = attempts[index]?.runs ?? []
+      const hasNewRun = runs.length !== savedRuns.length || (!isGrowing && getLastTick(runs) !== getLastTick(savedRuns))
+      if (index === attempts.length - 1 && (isGrowing || hasNewRun)) endedRuns = runs.slice(-DISPLAYED_RUNS)
+      if (isClosed || hasNewRun) attempts = attempts.map((attempt, attemptIndex) => attemptIndex === index ? { ...attempt, runs } : attempt)
+      if (isClosed) openInputs.delete(index)
+      else openInputs.set(index, open)
+    }
+  }
+
+  const isRecording = () => rawInputLog.hasOpenRecordings() || openInputs.size > 0
+
   return {
     step(input) {
       const wasFinished = isFinished()
-      if (wasFinished && !rawInputLog.hasOpenRecordings()) return
-      if (!wasFinished) stepSessionDraft(state, runtime, { [PLAYER_ID]: input })
-      // The engine clock stops before recording ends.
-      recordingTick = wasFinished ? recordingTick + 1 : state.tick
-      applyRecordingUpdates(rawInputLog.add(recordingTick, input.timing))
-      if (wasFinished) return
-      const current = getExercise()
-      const { results } = current.exercise
-      const result = results.at(-1)
-      if (!result || results.length === attempts.length) return
-      const { attemptStartedAtTick } = current.progress
-      const oldRuns = getRuns().filter(({ startTick }) => startTick < attemptStartedAtTick)
-      const countdownStart = attemptStartedAtTick - countdownFrames
-      const runs = getRunsSinceGo(current, result.tick)
-      const inputBeforeGo = result.success
-        ? undefined
-        : getInputBeforeGo(clipRuns(getRuns(), countdownStart, attemptStartedAtTick - 1), runs, attemptStartedAtTick, facing)
-      const recorded = rawInputLog.openAttempt(attempts.length, getGoTick(current), result.tick)
-      const timing = getAttemptTiming({ goal: definition.goal, attempt: recorded.times, holds: recorded.holds, facing, hasCancelledMove, analysis: result.report?.analysis })
-      const beforeGo = oldRuns.at(-1)
-      const firstRead = runs.find(({ startTick }) => startTick === attemptStartedAtTick)
-      const heldBeforeGo = firstRead?.held.some((button) => beforeGo?.held.includes(button)) === true
-      attempts = [...attempts, {
-        ...recorded,
-        result: inputBeforeGo ? { ...result, beforeGo: inputBeforeGo } : result,
-        runs,
-        timing,
-        ignoredTicks: heldBeforeGo ? [attemptStartedAtTick] : [],
-      }]
-      endedRuns = runs.slice(-DISPLAYED_RUNS)
+      if (wasFinished && !isRecording()) return
+      const inputs = { [PLAYER_ID]: input }
+      if (wasFinished) recordSessionInputDraft(state, runtime, inputs)
+      else stepSessionDraft(state, runtime, inputs)
+      if (!wasFinished && state.tick === getGoTick(getExercise())) rawInputLog.startAttempt()
+      applyRecordingUpdates(rawInputLog.add(state.tick, input.timing))
+      if (!wasFinished) addEndedAttempt()
+      addInputsAfterMoves()
     },
     stop() {
       isStopped = true
@@ -349,7 +416,7 @@ function startSession(definition: DrillSessionDefinition, options: DrillSessionO
       return shown
     },
     isFinished,
-    isAwaitingRelease: () => rawInputLog.hasOpenRecordings(),
+    isRecording,
   }
 }
 

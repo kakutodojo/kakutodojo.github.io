@@ -337,6 +337,190 @@ msgstr "Вид контроллера"
 msgid "inputTrainer.controllerSettings.resetBindings"
 msgstr "Сбросить назначения"
 
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.buttonReleasedTooEarly"
+msgstr "Кнопка отпущена слишком рано"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.chordSpread"
+msgstr "Большой разброс между кнопками"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.doubleTapHoldTooLong"
+msgstr "Первое нажатие удерживалось слишком долго"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.doubleTapStrayDirection"
+msgstr "Лишнее направление между нажатиями"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.earlyButton"
+msgstr "Раннее нажатие кнопки"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.earlyPress"
+msgstr "Нажатие до открытия окна"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.earlySecondTap"
+msgstr "Второе нажатие пришло слишком рано"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.earlyTransition"
+msgstr "Слишком ранний переход в движении"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.followUpTooLate"
+msgstr "Позднее продолжение"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.holdTooLong"
+msgstr "Слишком долгое удержание"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.holdTooShort"
+msgstr "Слишком короткое удержание или заряд"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.incompleteMotion"
+msgstr "Незавершённое движение"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.inputNotCompleted"
+msgstr "Незавершённый ввод"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.inputTooShort"
+msgstr "Слишком короткое нажатие"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.lateButton"
+msgstr "Позднее нажатие кнопки"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.lateCancel"
+msgstr "Поздняя отмена"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.lateSecondTap"
+msgstr "Второе нажатие пришло слишком поздно"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.missingButton"
+msgstr "Пропущена кнопка"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.movePriorityClash"
+msgstr "Другой приём имел приоритет"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.neededRetry"
+msgstr "Потребовалась повторная попытка"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.noInput"
+msgstr "Ввод не выполнен"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.skippedDirection"
+msgstr "Пропущено направление"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.slowMotion"
+msgstr "Медленный ввод движения"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.startedBeforeGo"
+msgstr "Ввод начался до «Вперёд!»"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.wrongChosenInput"
+msgstr "Незасчитанный вариант ввода"
+
+#: src/features/input-trainer/components/drill-summary.tsx
+msgid "inputTrainer.diagnosis.causeCount"
+msgstr "{cause} ({count})"
+
+#: src/features/input-trainer/components/drill-summary.tsx
+msgid "inputTrainer.diagnosis.causesList"
+msgstr "Причины промахов"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.consistency.buttonAfterLastDirection"
+msgstr "{button} в среднем через {average} после последнего направления (от {min} до {max} в {count} измеренных повторениях)."
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.consistency.buttonAfterNamedDirection"
+msgstr "{button} в среднем через {average} после {direction} (от {min} до {max} в {count} измеренных повторениях)."
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.consistency.buttonBeforeLastDirection"
+msgstr "{button} в среднем за {average} до последнего направления (от {min} до {max} в {count} измеренных повторениях)."
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.consistency.buttonBeforeNamedDirection"
+msgstr "{button} в среднем за {average} до {direction} (от {min} до {max} в {count} измеренных повторениях)."
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.consistency.buttonGap"
+msgstr "Промежуток между двумя кнопками в среднем {average} (от {min} до {max} в {count} измеренных одновременных нажатиях)."
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.consistency.cancelLength"
+msgstr "{move} длился в среднем {average} (от {min} до {max} в {count} измеренных повторениях)."
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.consistency.chargeHold"
+msgstr "Заряд {input} в среднем {average} (от {min} до {max} в {count} измеренных повторениях)."
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.consistency.followUpGap"
+msgstr "Интервал продолжения в среднем {average} (от {min} до {max} в {count} измеренных повторениях)."
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.consistency.framesAfter"
+msgstr "{count, plural, one {# кадра} few {# кадров} many {# кадров} other {# кадра}} позже"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.consistency.framesBefore"
+msgstr "{count, plural, one {# кадра} few {# кадров} many {# кадров} other {# кадра}} раньше"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.consistency.motionLength"
+msgstr "Длина успешного ввода в среднем {average} (от {min} до {max} в {count} успешных повторениях)."
+
+#: src/features/input-trainer/components/drill-summary.tsx
+msgid "inputTrainer.diagnosis.inspectAttempt"
+msgstr "Открыть попытку {number}"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.noRecurringIssue"
+msgstr "Повторяющихся проблем с таймингом нет ({total, plural, one {# успешное повторение} few {# успешных повторения} many {# успешных повторений} other {# успешных повторения}})."
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.noRecurringMiss"
+msgstr "Среди {total} промахов нет одной повторяющейся причины."
+
+#: src/features/input-trainer/components/drill-summary.tsx
+msgid "inputTrainer.diagnosis.otherCauses"
+msgstr "Другие причины"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.recurringMissCause"
+msgstr "{cause} — причина {count} из {total} промахов."
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.recurringSuccessIssue"
+msgstr "{cause}: снижена оценка в {count} из {total} повторений."
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.singleMissCause"
+msgstr "{cause} — причина единственного промаха."
+
+#: src/features/input-trainer/components/drill-summary.tsx
+msgid "inputTrainer.diagnosis.timingNotes"
+msgstr "Основные наблюдения по таймингу"
+
 #: src/features/input-trainer/components/drill-runner.tsx
 msgid "inputTrainer.drill.gamepadStartButton"
 msgstr "Кнопка Start на геймпаде"
@@ -872,7 +1056,11 @@ msgstr "Попытки"
 
 #: src/features/input-trainer/components/attempt-inspector.tsx
 msgid "inputTrainer.inspector.attemptSucceeded"
-msgstr "Попытка {number}: удачно"
+msgstr "Попытка {number}: успешно"
+
+#: src/features/input-trainer/components/attempt-inspector.tsx
+msgid "inputTrainer.inspector.attemptSucceededWithGrade"
+msgstr "Попытка {number}: успешно, {grade}"
 
 #: src/features/input-trainer/components/attempt-inspector.tsx
 msgid "inputTrainer.inspector.details"
@@ -1057,6 +1245,10 @@ msgstr "Название или ввод"
 #: src/pages/exercise-picker-page.tsx
 msgid "inputTrainer.picker.title"
 msgstr "Выберите упражнение"
+
+#: src/features/input-trainer/components/press-stats-table.tsx
+msgid "inputTrainer.pressStats.allAttemptsNote"
+msgstr "Учитывает завершённые нажатия из успешных и неудачных повторений."
 
 #: src/features/input-trainer/components/press-stats-table.tsx
 msgid "inputTrainer.pressStats.allButtons"
@@ -1324,6 +1516,10 @@ msgid "inputTrainer.summary.successCount"
 msgstr "{successes} из {attempts}"
 
 #: src/features/input-trainer/components/drill-summary.tsx
+msgid "inputTrainer.summary.successOnlyNote"
+msgstr "Баллы и длина учитывают только успешные повторения."
+
+#: src/features/input-trainer/components/drill-summary.tsx
 msgid "inputTrainer.summary.title"
 msgstr "Итоги упражнения"
 
@@ -1346,6 +1542,10 @@ msgstr "Один столбец — один кадр."
 #: src/features/input-trainer/components/raw-input-timeline.tsx
 msgid "inputTrainer.timeline.delayedBarHelp"
 msgstr "Каждая полоса сдвинута на {delay} вперёд, туда, где ввод прочитала игра."
+
+#: src/features/input-trainer/components/raw-input-timeline.tsx
+msgid "inputTrainer.timeline.evidenceMarkerHelp"
+msgstr "Выделенный кадр в строке игры показывает причину результата."
 
 #: src/features/input-trainer/components/raw-input-timeline.tsx
 msgid "inputTrainer.timeline.fadedBarHelp"
@@ -1393,7 +1593,7 @@ msgstr "Кнопка нажата за {delay} до последнего нап�
 
 #: src/features/input-trainer/timing-text.ts
 msgid "inputTrainer.timing.buttonBeforeDirectionCount"
-msgstr "Кнопка нажата раньше последнего направления {count, plural, one {# раз} few {# раза} many {# раз} other {# раза}}."
+msgstr "Кнопка нажата раньше последнего направления в {earlyCount} из {count, plural, one {# измеренного повторения} few {# измеренных повторений} many {# измеренных повторений} other {# измеренного повторения}}."
 
 #: src/features/input-trainer/timing-text.ts
 msgid "inputTrainer.timing.buttonGapResults"
@@ -1401,7 +1601,7 @@ msgstr "Промежуток между двумя кнопками: {results}."
 
 #: src/features/input-trainer/timing-text.ts
 msgid "inputTrainer.timing.firstButtonCount"
-msgstr "{button} нажималась первой {firstCount, plural, one {# раз} few {# раза} many {# раз} other {# раза}} из {count}."
+msgstr "{button} нажималась первой в {firstCount} из {count} измеренных одновременных нажатий."
 
 #: src/features/input-trainer/timing-text.ts
 msgid "inputTrainer.timing.gap"
@@ -1421,7 +1621,7 @@ msgstr "{controls}: не удерживались вместе, промежут
 
 #: src/features/input-trainer/timing-text.ts
 msgid "inputTrainer.timing.noOverlapCount"
-msgstr "{controls}: без перекрытия {count, plural, one {# раз} few {# раза} many {# раз} other {# раза}}."
+msgstr "{controls}: без перекрытия в {missedCount} из {count, plural, one {# измеренного перехода} few {# измеренных переходов} many {# измеренных переходов} other {# измеренного перехода}}."
 
 #: src/features/input-trainer/timing-text.ts
 msgid "inputTrainer.timing.releasedOnPress"
@@ -1434,6 +1634,10 @@ msgstr "срабатывает не всегда"
 #: src/features/input-trainer/timing-text.ts
 msgid "inputTrainer.timing.tooLate"
 msgstr "слишком поздно"
+
+#: src/features/input-trainer/components/timing-stats-table.tsx
+msgid "inputTrainer.timingStats.allAttemptsNote"
+msgstr "Учитывает доступные измерения из успешных и неудачных повторений."
 
 #: src/features/input-trainer/components/timing-stats-table.tsx
 msgid "inputTrainer.timingStats.betweenButtons"

@@ -8,6 +8,9 @@ import type { ControllerNotation, InputScheme } from '@/features/training/types'
 import { formatFrames, formatMilliseconds } from '@/i18n/format'
 import { ACTION_STYLE_SURFACE, getActionStyleClass } from '@/lib/action-style-class'
 import { PRESS_RECORDING_LIMIT_SECONDS, type RawInputTimeline, type TimelineBar } from '../raw-inputs'
+import type { AttemptEvidence } from '../session-diagnosis'
+
+type TimelineMarker = AttemptEvidence & { label: string }
 
 type RawInputTimelineViewProps = {
   gameId: string
@@ -20,11 +23,13 @@ type RawInputTimelineViewProps = {
   inputDelayFrames: number
   addsInputDelay: boolean
   onInputDelayChange: (addsInputDelay: boolean) => void
+  evidenceMarker?: TimelineMarker
 }
 
 const RULER_STEP_FRAMES = 5
 const POST_MOVE_VIEW_SHARE = 0.4
 const SCROLL_TOLERANCE_PX = 1
+const EVIDENCE_CONTEXT_COLUMNS = 1
 
 function getSpanStyle({ start, length }: { start: number; length: number }): CSSProperties {
   return { '--start': start, '--length': length } as CSSProperties
@@ -49,9 +54,10 @@ function isAtPosition(element: HTMLElement, left: number): boolean {
   return Math.abs(element.scrollLeft - reachableLeft) <= SCROLL_TOLERANCE_PX
 }
 
-export function RawInputTimelineView({ gameId, scheme, facing, timeline, attemptStartMs, controllerNotation, timing, inputDelayFrames, addsInputDelay, onInputDelayChange }: RawInputTimelineViewProps) {
-  const { frameCount, moveFrameCount, reads, sources, hasPolledSource } = timeline
+export function RawInputTimelineView({ gameId, scheme, facing, timeline, attemptStartMs, controllerNotation, timing, inputDelayFrames, addsInputDelay, onInputDelayChange, evidenceMarker }: RawInputTimelineViewProps) {
+  const { startTick, frameCount, moveFrameCount, reads, sources, hasPolledSource } = timeline
   const { i18n } = useLingui()
+  const evidenceStart = evidenceMarker && evidenceMarker.startTick - startTick
   const lastAutoScroll = useRef<{ element: HTMLElement; left: number } | null>(null)
   const scrollToMove = useCallback((element: HTMLDivElement | null) => {
     if (!element) return
@@ -60,10 +66,12 @@ export function RawInputTimelineView({ gameId, scheme, facing, timeline, attempt
     const labelWidth = element.querySelector('dt')?.offsetWidth ?? 0
     const gridWidth = element.scrollWidth - labelWidth
     const visibleWidth = element.clientWidth - labelWidth
-    const moveEndPx = gridWidth * (moveFrameCount / frameCount)
-    element.scrollLeft = moveEndPx - visibleWidth * (1 - POST_MOVE_VIEW_SHARE)
+    const columnWidth = gridWidth / frameCount
+    const moveLeft = columnWidth * moveFrameCount - visibleWidth * (1 - POST_MOVE_VIEW_SHARE)
+    const evidenceLeft = evidenceStart === undefined ? Infinity : columnWidth * (evidenceStart - EVIDENCE_CONTEXT_COLUMNS)
+    element.scrollLeft = Math.min(moveLeft, evidenceLeft)
     lastAutoScroll.current = { element, left: element.scrollLeft }
-  }, [frameCount, moveFrameCount])
+  }, [evidenceStart, frameCount, moveFrameCount])
 
   if (sources.length === 0) return null
   const allBars = sources.flatMap(({ bars }) => bars)
@@ -76,6 +84,7 @@ export function RawInputTimelineView({ gameId, scheme, facing, timeline, attempt
     : i18n.t('inputTrainer.timeline.barHelp', { delay })
   const notes = [
     i18n.t('inputTrainer.timeline.columnHelp'),
+    ...(evidenceMarker ? [i18n.t('inputTrainer.timeline.evidenceMarkerHelp')] : []),
     ...(inputDelayFrames > 0 ? [delayNote] : []),
     ...(hasCarriedBars ? [i18n.t('inputTrainer.timeline.fadedBarHelp')] : []),
     ...(hasAfterMoveBars ? [i18n.t('inputTrainer.timeline.afterMoveHelp')] : []),
@@ -93,6 +102,14 @@ export function RawInputTimelineView({ gameId, scheme, facing, timeline, attempt
         <div>
           <dt><Trans id="inputTrainer.timeline.gameRow" /></dt>
           <dd>
+            {evidenceMarker && <span
+              className="raw-inputs-marker"
+              data-tone={evidenceMarker.tone}
+              style={getSpanStyle({ start: evidenceMarker.startTick - startTick, length: evidenceMarker.endTick - evidenceMarker.startTick + 1 })}
+              role="img"
+              aria-label={evidenceMarker.label}
+              title={evidenceMarker.label}
+            />}
             {Array.from({ length: Math.floor(frameCount / RULER_STEP_FRAMES) }, (_, index) => (index + 1) * RULER_STEP_FRAMES).map((frame) => <span key={frame} className="raw-inputs-frame" style={getSpanStyle({ start: frame - 1, length: 1 })}>{frame}</span>)}
             {reads.map(({ startTick, direction, pressed, ...span }) => {
               const display = direction && getDirectionDisplay(direction, facing, scheme.directionNotation)

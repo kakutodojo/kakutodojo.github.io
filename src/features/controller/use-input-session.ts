@@ -18,7 +18,7 @@ export type LiveSession<TSnapshot> = {
   stop: () => void
   getSnapshot: () => TSnapshot
   isFinished: () => boolean
-  isAwaitingRelease: () => boolean
+  isRecording: () => boolean
 }
 
 type InputSessionOptions<TSnapshot> = {
@@ -73,7 +73,7 @@ export function useInputSession<TSnapshot>({ recorder, pollDevices, createSessio
     const frames = boundaries.map((boundaryMs) => recorder.sample(boundaryMs))
     const current = session.current
     if (!current || frames.length === 0) return
-    const isLive = () => !current.isFinished() || current.isAwaitingRelease()
+    const isLive = () => !current.isFinished() || current.isRecording()
     for (const frame of frames) if (isLive()) current.step(frame)
     setSnapshot(current.getSnapshot())
     if (!current.isFinished()) return

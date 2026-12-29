@@ -1,6 +1,6 @@
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react'
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { INPUT_EXERCISE_PHASE } from '@/engine/implementations/game-modes/input-exercise'
 import { CONTROLLER_DEVICE, getBindingLabel, getGamepadStartLabel, START_CONTROL } from '@/features/controller/bindings'
 import { LiveInputHistory } from '@/features/controller/components/live-input-history'
@@ -11,7 +11,7 @@ import { PLAYER_SIDE_LABELS } from '@/features/training/option-labels'
 import { DETAIL_SEPARATOR } from '@/i18n/format'
 import { getAttemptFeedback, getLiveFeedback, type DrillFeedback, type FeedbackContext } from '../drill-feedback'
 import { DRILL_SIDE, DRILL_SIDES, type DrillOptions, type DrillSide } from '../drill-options'
-import type { Drill, DrillSnapshot } from '../drill-session'
+import type { Drill, DrillResult, DrillSnapshot } from '../drill-session'
 import { DRILL_VIEW } from '../drill-views'
 import type { TrainerExercise } from '../exercises'
 import { getStageInputs } from '../input-tokens'
@@ -51,7 +51,23 @@ export function DrillRunner({ exercise, drill, options }: DrillRunnerProps) {
   const { snapshot, liveInput, status, start, stop } = useInputSession({ recorder, pollDevices, createSession: drill.createSession })
   const { side } = snapshot
   const isRunning = status === SESSION_STATUS.RUNNING
-  const startRun = useCallback((runSide: DrillSide = side) => start(() => drill.createSession({ side: runSide })), [drill, side, start])
+  const [selectedResult, setSelectedResult] = useState<DrillResult>()
+  const [inspectRequests, setInspectRequests] = useState(0)
+  const inspectorRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (inspectRequests === 0) return
+    inspectorRef.current?.focus({ preventScroll: true })
+    inspectorRef.current?.scrollIntoView({ block: 'start' })
+  }, [inspectRequests])
+  const startRun = useCallback((runSide: DrillSide = side) => {
+    setInspectRequests(0)
+    setSelectedResult(undefined)
+    start(() => drill.createSession({ side: runSide }))
+  }, [drill, side, start])
+  const inspectAttempt = useCallback((result: DrillResult) => {
+    setSelectedResult(result)
+    setInspectRequests((requests) => requests + 1)
+  }, [])
   useStartControl({ gamepadIndex, bindings, onStart: isRunning ? undefined : startRun })
   const notation = useSideNotation(side)
   const context = useMemo(() => ({ i18n, notation, drill, directionNotation: scheme.directionNotation }), [drill, i18n, notation, scheme.directionNotation])
@@ -87,8 +103,19 @@ export function DrillRunner({ exercise, drill, options }: DrillRunnerProps) {
     {showController && <LiveVirtualController {...display} input={liveInput} directionStyle={directionStyle} showHeading />}
     {showHistory && <LiveInputHistory {...display} runs={snapshot.attemptRuns} />}
   </div>
-  const inspector = views.includes(DRILL_VIEW.INSPECTOR) && (showResults || snapshot.attempts.length > 0) &&
-    <AttemptInspector gameId={game.id} scheme={scheme} side={side} attempts={snapshot.attempts} context={context} stages={stages} controllerNotation={controllerNotation} />
+  const inspector = (views.includes(DRILL_VIEW.INSPECTOR) || inspectRequests > 0) && (showResults || snapshot.attempts.length > 0) &&
+    <AttemptInspector
+      gameId={game.id}
+      scheme={scheme}
+      side={side}
+      attempts={snapshot.attempts}
+      context={context}
+      stages={stages}
+      controllerNotation={controllerNotation}
+      selectedResult={selectedResult}
+      onSelectResult={setSelectedResult}
+      inspectorRef={inspectorRef}
+    />
 
   return <DrillLayout exercise={exercise} side={side}>
     <div className="drill-workspace" data-review={showResults}>
@@ -97,7 +124,7 @@ export function DrillRunner({ exercise, drill, options }: DrillRunnerProps) {
     </div>
     {(showResults || inspector) && <div className="drill-review">
       {inspector}
-      {showResults && <DrillSummary attempts={snapshot.attempts} side={side} isStopped={status === SESSION_STATUS.STOPPED} {...context} controllerNotation={controllerNotation} />}
+      {showResults && <DrillSummary attempts={snapshot.attempts} side={side} isStopped={status === SESSION_STATUS.STOPPED} {...context} controllerNotation={controllerNotation} onInspectAttempt={inspectAttempt} />}
     </div>}
   </DrillLayout>
 }

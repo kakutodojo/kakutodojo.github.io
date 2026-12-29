@@ -4,7 +4,7 @@ import { getInputLabel } from '@/features/controller/controls'
 import { formatMilliseconds } from '@/i18n/format'
 import { SIMULTANEOUS_INPUT_SEPARATOR } from '@/lib/eddieinput'
 import type { CommandNotation } from '@/lib/notation-format'
-import { BUTTON_GAP_RESULT, getButtonGapResult, isOverlap, type AttemptTiming, type getTimingStats } from './input-timing'
+import { BUTTON_GAP_RESULT, getButtonGapResult, isOverlap, type AttemptTiming, type TimingStats } from './input-timing'
 
 const HELD_CONTROL_SEPARATOR = ` ${SIMULTANEOUS_INPUT_SEPARATOR} `
 const GAP_RESULT_LABELS = {
@@ -14,7 +14,6 @@ const GAP_RESULT_LABELS = {
 }
 
 type Overlap = AttemptTiming['overlaps'][number]
-type TimingStats = ReturnType<typeof getTimingStats>
 
 const formatButton = (button: string, notation: CommandNotation | undefined) => notation?.formatPart(button) ?? button
 
@@ -49,11 +48,11 @@ export function describeAttemptTiming({ buttonGap, buttonDelayMs, overlaps }: At
 }
 
 export function describeTimingStats({ buttonGap, buttonDelay, overlaps }: TimingStats, i18n: I18n, notation?: CommandNotation): string[] {
-  const results = buttonGap?.results && Object.values(BUTTON_GAP_RESULT).filter((result) => buttonGap.results?.[result]).map((result) => `${buttonGap.results?.[result]} × ${i18n.t(GAP_RESULT_LABELS[result])}`)
+  const results = buttonGap && Object.values(BUTTON_GAP_RESULT).filter((result) => buttonGap.results[result]).map((result) => `${buttonGap.results[result]} × ${i18n.t(GAP_RESULT_LABELS[result])}`)
   return [
     ...(results ? [i18n.t('inputTrainer.timing.buttonGapResults', { results: results.join(', ') })] : []),
     ...(buttonGap && buttonGap.count > 1 ? [i18n.t('inputTrainer.timing.firstButtonCount', { button: formatButton(buttonGap.mostlyFirst, notation), firstCount: buttonGap.mostlyFirstCount, count: buttonGap.count })] : []),
-    ...(buttonDelay && buttonDelay.earlyCount > 0 ? [i18n.t('inputTrainer.timing.buttonBeforeDirectionCount', { count: buttonDelay.earlyCount })] : []),
-    ...overlaps.filter(({ missedCount }) => missedCount > 0).map(({ controls, missedCount }) => i18n.t('inputTrainer.timing.noOverlapCount', { controls: formatControls(controls, i18n), count: missedCount })),
+    ...(buttonDelay && buttonDelay.earlyCount > 0 ? [i18n.t('inputTrainer.timing.buttonBeforeDirectionCount', { earlyCount: buttonDelay.earlyCount, count: buttonDelay.count })] : []),
+    ...overlaps.filter(({ missedCount }) => missedCount > 0).map(({ controls, missedCount, count }) => i18n.t('inputTrainer.timing.noOverlapCount', { controls: formatControls(controls, i18n), missedCount, count })),
   ]
 }

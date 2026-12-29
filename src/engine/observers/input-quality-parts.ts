@@ -1,5 +1,5 @@
 import { BUTTON_EDGE, INPUT_EDGE_KIND, MATCHED_INPUT_KIND, type ButtonEdge, type MatchedInput } from '@/engine'
-import type { StageTiming } from './input-analysis'
+import { toTickSpan, type StageTiming, type TickSpan } from './input-analysis'
 import type { InputMoment } from './input-real-time'
 
 const MIN_DIRECTION_STEP_FRAMES = 1
@@ -23,6 +23,7 @@ export type InputPart = {
   inputs: readonly string[]
   // Positive is late or long. Negative is early or short.
   offsetFrames: number
+  span: TickSpan
 }
 
 type HeldDirection = { step: string; startTick: number; endTick: number; isHold: boolean; isFresh: boolean }
@@ -90,10 +91,16 @@ function getButtonOffset(tick: number, { directions }: StageInputs): number | un
   return tick - last.startTick
 }
 
-function getChordSpread({ buttons }: StageInputs): number | undefined {
+function getChordSpan({ buttons }: StageInputs): TickSpan | undefined {
   if (buttons.length < MIN_CHORD_BUTTONS) return undefined
   const ticks = buttons.map(({ tick }) => tick)
-  return Math.max(...ticks) - Math.min(...ticks)
+  return { startTick: Math.min(...ticks), endTick: Math.max(...ticks) }
+}
+
+function gradeTap(first: TickSpan, second: TickSpan, step: string, offsetFrames: number, isHoldWorse: boolean): InputPart {
+  return offsetFrames > 0 && isHoldWorse
+    ? { part: INPUT_PART.HOLD, inputs: [step], offsetFrames, span: { startTick: first.startTick, endTick: first.endTick } }
+    : { part: INPUT_PART.REPEATED_TAP, inputs: [step], offsetFrames, span: toTickSpan(second.startTick) }
 }
 
 function getLoneDirection({ directions, buttons }: StageInputs): HeldDirection | undefined {
@@ -107,8 +114,7 @@ function measureRepeatedTap(inputs: StageInputs, previous: StageInputs, gradeFir
   const offsetFrames = second.startTick - fromTick - REPEATED_TAP_FRAMES
   const holdExtra = gradeFirstHold ? first.endTick - first.startTick : 0
   const gapExtra = second.startTick - first.endTick - REPEATED_TAP_FRAMES
-  const part = offsetFrames > 0 && holdExtra > gapExtra ? INPUT_PART.HOLD : INPUT_PART.REPEATED_TAP
-  return { part, inputs: [first.step], offsetFrames }
+  return gradeTap(first, second, first.step, offsetFrames, holdExtra > gapExtra)
 }
 
 function measureMotion(inputs: StageInputs, previous: StageInputs | undefined, gradeFirstHold: boolean): InputPart[] {
@@ -124,16 +130,15 @@ function measureMotion(inputs: StageInputs, previous: StageInputs | undefined, g
     if (next.step === direction.step && next.isFresh) {
       const holdExtra = ignoresHold ? 0 : holdEnd - direction.startTick
       const gapExtra = nextTick - (holdEnd + transitionFrames)
-      const part = offsetFrames > 0 && holdExtra > gapExtra ? INPUT_PART.HOLD : INPUT_PART.REPEATED_TAP
-      return { part, inputs: [direction.step], offsetFrames }
+      return gradeTap({ startTick: direction.startTick, endTick: holdEnd }, next, direction.step, offsetFrames, holdExtra > gapExtra)
     }
-    return { part: INPUT_PART.DIRECTION, inputs: [direction.step, next.step], offsetFrames }
+    return { part: INPUT_PART.DIRECTION, inputs: [direction.step, next.step], offsetFrames, span: toTickSpan(nextTick) }
   })
   const repeatedTap = previous && measureRepeatedTap(inputs, previous, gradeFirstHold)
   if (repeatedTap) parts.push(repeatedTap)
   for (const { button, tick } of buttons) {
     const offsetFrames = getButtonOffset(tick, inputs)
-    if (offsetFrames !== undefined) parts.push({ part: INPUT_PART.BUTTON, inputs: [button], offsetFrames })
+    if (offsetFrames !== undefined) parts.push({ part: INPUT_PART.BUTTON, inputs: [button], offsetFrames, span: toTickSpan(tick) })
   }
   return parts
 }
@@ -147,17 +152,17 @@ export function measureStage(
   const buttons = inputs.buttons.map(({ button }) => button)
   const cancelledMove = timing?.cancelledMove
   const parts: InputPart[] = cancelledMove
-    ? [{ part: INPUT_PART.CANCELLED_MOVE, inputs: buttons, offsetFrames: cancelledMove.frames - cancelledMove.minFrames }]
+    ? [{ part: INPUT_PART.CANCELLED_MOVE, inputs: buttons, offsetFrames: cancelledMove.frames - cancelledMove.minFrames, span: toTickSpan(timing.inputTick) }]
     : measureMotion(inputs, previous, gradeFirstHold)
-  const spread = getChordSpread(inputs)
-  if (spread !== undefined) parts.push({ part: INPUT_PART.CHORD, inputs: buttons, offsetFrames: spread })
-  for (const { input, heldFrames, minFrames } of timing?.holds ?? []) {
-    if (minFrames !== undefined) parts.push({ part: INPUT_PART.HOLD, inputs: [input], offsetFrames: heldFrames - minFrames })
+  const chordSpan = getChordSpan(inputs)
+  if (chordSpan) parts.push({ part: INPUT_PART.CHORD, inputs: buttons, offsetFrames: chordSpan.endTick - chordSpan.startTick, span: chordSpan })
+  for (const { input, heldFrames, minFrames, span } of timing?.holds ?? []) {
+    if (minFrames !== undefined) parts.push({ part: INPUT_PART.HOLD, inputs: [input], offsetFrames: heldFrames - minFrames, span })
   }
   if (timing?.gapFromPrevious !== undefined && timing.idealGapFromPrevious !== undefined) {
     // Shorter forms can beat the ideal gap.
     const offsetFrames = Math.max(0, timing.gapFromPrevious - timing.idealGapFromPrevious)
-    parts.push({ part: INPUT_PART.STAGE_GAP, inputs: [], offsetFrames })
+    parts.push({ part: INPUT_PART.STAGE_GAP, inputs: [], offsetFrames, span: toTickSpan(timing.inputTick) })
   }
   return parts
 }

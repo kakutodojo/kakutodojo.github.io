@@ -1,4 +1,5 @@
 import { isNeutralDirection } from '@/engine'
+import { toTickSpan } from '@/engine/observers/input-analysis'
 import { DISALLOWED_INPUT_COUNTS, SEQUENCE_CHECK } from '../checks'
 import { DIRECTION_PATTERN_KIND } from '../command'
 import { getDirections } from '../matched-inputs'
@@ -34,18 +35,18 @@ function checkDoubleTap({ firstTick, secondTick, maxFrames }: DoubleTap, { playe
   const before = firstTick > minSampleTick ? findPreviousSample(inputHistory, firstTick) : undefined
   const tapStep = getDirectionStep(first.direction, first.facing)
   const neutralIndex = samples.findIndex(({ direction }) => isNeutralDirection(direction))
-  const isDirect = samples.every(({ direction, facing }, index) => (
-    index < neutralIndex ? getDirectionStep(direction, facing) === tapStep : isNeutralDirection(direction)
+  const stray = before && !isNeutralDirection(before.direction) ? before : samples.find(({ direction, facing }, index) => (
+    neutralIndex < 0 || index < neutralIndex ? getDirectionStep(direction, facing) !== tapStep : !isNeutralDirection(direction)
   ))
-  if ((before && !isNeutralDirection(before.direction)) || !isDirect) {
-    return { ok: false, check: SEQUENCE_CHECK.DOUBLE_TAP_DIRECTION, ...DISALLOWED_INPUT_COUNTS }
+  if (stray || neutralIndex < 0) {
+    return { ok: false, check: SEQUENCE_CHECK.DOUBLE_TAP_DIRECTION, ...DISALLOWED_INPUT_COUNTS, span: toTickSpan(stray?.tick ?? secondTick) }
   }
   const neutralFrames = samples.length - neutralIndex
   if (neutralIndex > maxFrames) {
-    return { ok: false, check: SEQUENCE_CHECK.DOUBLE_TAP_HOLD, actual: neutralIndex, allowed: maxFrames, inputs: { direction: tapStep } }
+    return { ok: false, check: SEQUENCE_CHECK.DOUBLE_TAP_HOLD, actual: neutralIndex, allowed: maxFrames, inputs: { direction: tapStep }, span: { startTick: firstTick, endTick: firstTick + neutralIndex - 1 } }
   }
   if (neutralFrames > maxFrames) {
-    return { ok: false, check: SEQUENCE_CHECK.DOUBLE_TAP_NEUTRAL, actual: neutralFrames, allowed: maxFrames, inputs: { direction: tapStep } }
+    return { ok: false, check: SEQUENCE_CHECK.DOUBLE_TAP_NEUTRAL, actual: neutralFrames, allowed: maxFrames, inputs: { direction: tapStep }, span: toTickSpan(secondTick) }
   }
   return { ok: true }
 }

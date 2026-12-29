@@ -3,7 +3,7 @@ import { SEQUENCE_CHECK } from './checks'
 import type { FailedTry, MissedCheck, StageTiming, TargetAnalysis } from '@/engine/observers/input-analysis'
 import { isPartOf, isPreferred, searchCommand, sortMatched, type MatchRun } from './matching'
 import { BUTTON_TRIGGER_KIND, type ButtonEvent } from './command'
-import { getDirections, getFirstTick, getMatchedEntryTick, MIN_TRY_DIRECTIONS } from './matched-inputs'
+import { getDirections, getFirstTick, getHoldSpan, getMatchedEntryTick, MIN_TRY_DIRECTIONS } from './matched-inputs'
 import { findPreviousSample, findSampleIndex, getDirectionStep } from './samples'
 import { DIRECTION_STEP, type SignFacing } from '../directions'
 import { getIdealGap, pickGapBounds } from './stage-metadata'
@@ -115,8 +115,8 @@ function getMissedInputs(miss: StageMissCandidate): MatchedInput[] {
   return sortMatched([...(miss.prefix?.matched ?? []), ...getStageInputs(miss)])
 }
 
-function toMissedCheck({ check, stage, tick, actual, allowed, inputs }: StageMissCandidate): MissedCheck {
-  return { check, stage, tick, actual, allowed, ...(inputs ? { inputs } : {}) }
+function toMissedCheck({ check, stage, tick, actual, allowed, inputs, span }: StageMissCandidate): MissedCheck {
+  return { check, stage, tick, actual, allowed, ...(inputs ? { inputs } : {}), ...(span ? { span } : {}) }
 }
 
 function toStageTimings(candidate: CandidateMatch | undefined, extensions: SequenceEngineExtensions): StageTiming[] {
@@ -132,7 +132,7 @@ function toStageTimings(candidate: CandidateMatch | undefined, extensions: Seque
       gapFromPrevious,
       ...pickGapBounds(definition ?? {}),
       idealGapFromPrevious: definition?.minGapFromPrevious === undefined ? undefined : getIdealGap(definition, definitions[index - 1], extensions),
-      holds: holdRules.map(({ input, minFrames, maxFrames, hold }) => ({ input, heldFrames: hold.heldFrames, minFrames, maxFrames })),
+      holds: holdRules.map(({ input, minFrames, maxFrames, hold }) => ({ input, heldFrames: hold.heldFrames, span: getHoldSpan(hold), minFrames, maxFrames })),
       ...extensions.features.reduce<Partial<StageTiming>>((timing, feature) => ({ ...timing, ...feature.measure?.(command, { matched }) }), {}),
     }
   })

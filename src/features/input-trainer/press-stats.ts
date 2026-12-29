@@ -1,5 +1,6 @@
 import { INPUT_EDGE_KIND, type InputSourceHold } from '@/engine'
 import { beganDuring, type AttemptWindow, type RecordedAttempt } from './raw-inputs'
+import { measureValues, type ValueStats } from './value-stats'
 
 export type KeyPress = Pick<InputSourceHold, 'sourceId' | 'inputs'> & { durationMs: number }
 
@@ -12,25 +13,14 @@ export function getPresses(attempts: readonly RecordedAttemptPresses[]): KeyPres
   }))
 }
 
-export type LengthStats = { count: number; averageMs: number; shortestMs: number; longestMs: number }
-
 type PressStatsGroup = {
   kind: typeof INPUT_EDGE_KIND[keyof typeof INPUT_EDGE_KIND]
-  total: LengthStats
-  sources: readonly (LengthStats & Pick<KeyPress, 'sourceId' | 'inputs'>)[]
+  total: ValueStats
+  sources: readonly (ValueStats & Pick<KeyPress, 'sourceId' | 'inputs'>)[]
 }
 
-export function measureLengths(lengths: readonly number[]): LengthStats {
-  return {
-    count: lengths.length,
-    averageMs: lengths.reduce((total, length) => total + length, 0) / lengths.length,
-    shortestMs: Math.min(...lengths),
-    longestMs: Math.max(...lengths),
-  }
-}
-
-function measurePresses(presses: readonly KeyPress[]): LengthStats {
-  return measureLengths(presses.map(({ durationMs }) => durationMs))
+function measurePresses(presses: readonly KeyPress[]): ValueStats {
+  return measureValues(presses.map(({ durationMs }) => durationMs))
 }
 
 export function getPressStats(presses: readonly KeyPress[]): PressStatsGroup[] {

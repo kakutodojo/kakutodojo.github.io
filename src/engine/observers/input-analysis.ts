@@ -9,9 +9,16 @@ export type MeasuredButton = { button: string; edge: ButtonEdge }
 
 export type MeasuredInputs = {
   direction?: string
+  directionTick?: number
   nextDirection?: string
   buttons?: MeasuredButton[]
   heldInput?: string
+}
+
+export type TickSpan = { startTick: number; endTick: number }
+
+export function toTickSpan(tick: number): TickSpan {
+  return { startTick: tick, endTick: tick }
 }
 
 export type MissedCheck = {
@@ -22,11 +29,14 @@ export type MissedCheck = {
   actual: number
   allowed: number
   inputs?: MeasuredInputs
+  // A hold can be checked after its measured span.
+  span?: TickSpan
 }
 
 type StageHold = {
   input: string
   heldFrames: number
+  span: TickSpan
   minFrames?: number
   maxFrames?: number
 }

@@ -119,10 +119,11 @@ describe('raw inputs', () => {
     expect(oneFrameLater.frameCount).toBe(limitTick + 1)
   })
 
-  it('closes an open recording when released or at the frame limit, even across overlapping attempts', () => {
+  it('closes a recording once the next attempt starts and its presses are released, even across overlapping attempts', () => {
     const firstId = 0
     const secondId = 1
     const firstMoveTick = 3
+    const secondGoTick = 6
     const secondMoveTick = 7
     const firstHold = hold('KeyT', 2.5, 10.5)
     const secondHold = hold('KeyY', 7.5, 9.5)
@@ -132,8 +133,11 @@ describe('raw inputs', () => {
     expect(log.hasOpenRecordings()).toBe(true)
     expect(first.holds[0]?.endMs).toBeUndefined()
 
-    for (let tick = firstMoveTick + 1; tick <= secondMoveTick; tick += 1) first = log.add(tick, getFrameTiming(holds, tick)).get(firstId) ?? first
-    let second = log.openAttempt(secondId, 6, secondMoveTick)
+    for (let tick = firstMoveTick + 1; tick <= secondMoveTick; tick += 1) {
+      if (tick === secondGoTick) log.startAttempt()
+      first = log.add(tick, getFrameTiming(holds, tick)).get(firstId) ?? first
+    }
+    let second = log.openAttempt(secondId, secondGoTick, secondMoveTick)
     expect(log.hasOpenRecordings()).toBe(true)
 
     for (let tick = secondMoveTick + 1; tick <= 11; tick += 1) {
@@ -141,7 +145,9 @@ describe('raw inputs', () => {
       first = updates.get(firstId) ?? first
       second = updates.get(secondId) ?? second
     }
+    log.startAttempt()
     expect(log.hasOpenRecordings()).toBe(false)
+    expect(first.holds.map(({ sourceId }) => sourceId), 'without a press of the next attempt').toEqual([firstHold.sourceId])
     const firstBar = drawTimeline(first).sources[0]?.bars[0]
     expect(firstBar?.length).toBeCloseTo(8)
     expect(firstBar?.durationMs).toBeCloseTo(8 * FRAME_MILLISECONDS)
@@ -186,6 +192,14 @@ describe('raw inputs', () => {
     ])
   })
 
+  it('has a column for every frame of an input that the game read after the last release', () => {
+    const { frameCount, moveFrameCount } = getTimeline(record([hold('KeyT', 1.5, 3.5)], 6, 2), 0, 3, { runs: [
+      { ...NEUTRAL, startTick: 0, frames: 3 },
+      { direction: {}, held: ['LP'], startTick: 3, frames: 3 },
+    ] })
+    expect([moveFrameCount, frameCount]).toEqual([4, 6])
+  })
+
   it('keeps a press made on the last moment of a frame in that frame', () => {
     expect(getTimeline(record([hold('KeyT', 4)], 4), 0, 3).sources[0]?.bars[0]).toMatchObject({ start: 3, length: 1 })
     expect(getTimeline(record([hold('KeyT', 6)], 8, 2), 0, 7, { addsInputDelay: true }).sources[0]?.bars[0]?.start).toBe(7)
@@ -204,10 +218,23 @@ describe('raw inputs', () => {
     expect([hold('KeyT', 5.5), hold('KeyY', 6.5)].map((entry) => beganDuring(entry, times))).toEqual([true, false])
   })
 
-  it('leaves out a press that the game would read after the attempt', () => {
-    const getSources = (addsInputDelay: boolean) => getTimeline(record([hold('KeyT', 8)], 8, 2), 0, 7, { addsInputDelay }).sources.map(({ sourceId }) => sourceId)
-    expect(getSources(false)).toEqual(['KeyT'])
-    expect(getSources(true)).toEqual([])
+  it('marks a whole press made after the move as after it, and never as held past the limit', () => {
+    const moveTick = 3
+    const limitTick = moveTick + PRESS_RECORDING_LIMIT_FRAMES
+    const recordPress = (press: InputSourceHold) => {
+      const holds = [hold('KeyT', 2.5, 4.5), press]
+      const log = record(holds, moveTick + 1)
+      let attempt = log.openAttempt(0, 0, moveTick)
+      for (let tick = moveTick + 1; log.hasOpenRecordings(); tick += 1) attempt = log.add(tick, getFrameTiming(holds, tick)).get(0) ?? attempt
+      return { attempt, bar: drawTimeline(attempt).sources.find(({ sourceId }) => sourceId === press.sourceId)?.bars[0] }
+    }
+    const { attempt, bar } = recordPress(hold('KeyY', 7.5, 10.5))
+    expect(bar).toMatchObject({ start: expect.closeTo(7.5), length: expect.closeTo(3), afterLength: expect.closeTo(3), isHeldPastLimit: false })
+    expect(attempt.holds.filter((entry) => beganDuring(entry, attempt.times)).map(({ sourceId }) => sourceId), 'stays out of the averages').toEqual(['KeyT'])
+
+    const heldAtLimit = recordPress(hold('KeyY', limitTick - 5.5)).bar
+    expect(heldAtLimit).toMatchObject({ isHeldPastLimit: false, durationMs: undefined })
+    expect(recordPress(hold('KeyY', limitTick + 1.5)).bar, 'after the limit').toBeUndefined()
   })
 
   it('draws a pad press for as many frames as the game read it', () => {
@@ -228,6 +255,7 @@ describe('raw inputs', () => {
     let attempt = log.openAttempt(0, 0, 7)
     expect(log.hasOpenRecordings()).toBe(true)
     for (let tick = 8; tick <= 12; tick += 1) attempt = log.add(tick, getFrameTiming(holds, tick)).get(0) ?? attempt
+    log.startAttempt()
     expect(log.hasOpenRecordings()).toBe(false)
     const { frameCount, sources } = drawTimeline(attempt)
     expect(frameCount).toBe(13)
@@ -270,12 +298,12 @@ describe('raw inputs', () => {
     expect(step(5, [holds[1]!]).get(0)?.holds).toEqual(holds)
   })
 
-  it('updates an open recording only when one of its own presses is released', () => {
+  it('updates an open recording only when a press starts or ends', () => {
     const holds = [hold('KeyS', -1, 5.5), hold('KeyT', 2.5, 10.5), hold('KeyX', 6.5, 8.5)]
     const log = record(holds, 4)
     log.openAttempt(0, 0, 3)
     const updatedTicks = Array.from({ length: 7 }, (_, index) => index + 4).filter((tick) => log.add(tick, getFrameTiming(holds, tick)).has(0))
-    expect(updatedTicks).toEqual([5, 10])
+    expect(updatedTicks).toEqual([5, 6, 8, 10])
   })
 
   it('tells when a pad was the source', () => {

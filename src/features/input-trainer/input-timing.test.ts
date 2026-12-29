@@ -90,7 +90,7 @@ describe('getAttemptTiming', () => {
     const timing = getTiming('236P', [['down', 10, 40], ['right', 40], ['LP', 45]])
     expect(timing.overlaps).toEqual([{ controls: ['down', 'right'], overlapMs: 0 }])
     expect(describeAttemptTiming(timing, undefined, DEFAULT_I18N)).toContain('Down + Right were never held together: one was let go as the other was pressed.')
-    expect(getTimingStats([timing], undefined).overlaps[0]?.missedCount).toBe(1)
+    expect(getTimingStats([timing], 1).overlaps[0]?.missedCount).toBe(1)
   })
 
   it('measures the diagonals of the shortcut that was entered', () => {
@@ -125,14 +125,14 @@ describe('getTimingStats', () => {
       { overlaps: [] },
     ]
     const stats = getTimingStats(timings, 1)
-    expect(stats.buttonGap).toMatchObject({ count: 2, averageMs: 20, results: { safe: 1, lucky: 1, late: 0 } })
-    expect(stats.buttonDelay).toMatchObject({ count: 2, averageMs: 2, shortestMs: -4, longestMs: 8 })
-    expect(stats.overlaps).toMatchObject([{ controls, count: 2, averageMs: 7 }])
+    expect(stats.buttonGap).toMatchObject({ count: 2, average: 20, results: { safe: 1, lucky: 1, late: 0 } })
+    expect(stats.buttonDelay).toMatchObject({ count: 2, average: 2, min: -4, max: 8 })
+    expect(stats.overlaps).toMatchObject([{ controls, count: 2, average: 7 }])
     expect(describeTimingStats(stats, DEFAULT_I18N)).toEqual([
       'Gap between the two buttons: 1 × always works, 1 × works only sometimes.',
-      'LP came first 2 of 2 times.',
-      'The button came before the last direction once.',
-      'Down + Right had no overlap once.',
+      'LP came first on 2 of 2 measured chords.',
+      'The button came before the last direction on 1 of 2 measured reps.',
+      'Down + Right had no overlap on 1 of 2 measured transitions.',
     ])
     expect(describeAttemptTiming(timings[1]!, 1, DEFAULT_I18N)).toEqual([
       'MP came 30 ms after LP: works only sometimes.',

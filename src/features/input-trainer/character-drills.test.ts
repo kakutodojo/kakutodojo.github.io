@@ -2,17 +2,16 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_I18N } from '@/i18n/messages'
 import { parse } from 'yaml'
 import { getReadableMoves } from './character-moves'
-import { DRILL_SIDES, resolveDrillOptions, type DrillSearch } from './drill-options'
-import { getAttemptFeedback, getAttemptReview, getLiveFeedback } from './drill-feedback'
+import { resolveDrillOptions, type DrillSearch } from './drill-options'
 import { createDrill } from './drill-session'
 import { findExercise, getCharacterChoices, getDrillMessage, getExerciseDescription, getPracticeSchemes, getTrainerExercises, isExerciseAvailable } from './exercises'
 import { resolveTrainerSettings } from './trainer-settings'
-import { createFrameInputSource, parseFrames } from '@/engine/implementations/2d/sequence/test-harness'
 import { NEUTRAL_NUMPAD_DIRECTION } from '@/engine/implementations/2d/directions'
 import { DEFAULT_COUNTDOWN_FRAMES, DEFAULT_TIMEOUT_FRAMES } from '@/engine/implementations/game-modes/input-exercise-goal'
 import { toSchemeId, type Character, type CharacterMove, type InputScheme } from '@/features/training/types'
 import { createCommandNotation } from '@/lib/notation-format'
 import { NOTATION_PROFILES } from '@/lib/notation-profiles'
+import { COUNTDOWN, ONE_FRAME_BEFORE_GO, startTestDrill } from '@tests/drill'
 import { getCharacters, getGame, getPracticeGame, SF6_GAME_ID } from '@tests/games'
 
 const SF6 = getPracticeGame(SF6_GAME_ID)
@@ -23,7 +22,6 @@ const [CLASSIC] = SF6.inputSchemes as [InputScheme]
 const OTHER: InputScheme = { ...CLASSIC, id: toSchemeId('other'), name: 'Other', actions: ['A', 'B'], buttonAliases: { P: ['A', 'B'] } }
 const EXERCISES = getTrainerExercises(SF6, CHARACTERS, CLASSIC)
 const NOTATION = createCommandNotation(NOTATION_PROFILES.numpad, CLASSIC)
-const COUNTDOWN = `${NEUTRAL_NUMPAD_DIRECTION}*${DEFAULT_COUNTDOWN_FRAMES} `
 
 function toMoves(...inputs: string[]): CharacterMove[] {
   return inputs.map((numpad) => ({ id: numpad, name: numpad, inputs: { numpad } }))
@@ -32,20 +30,7 @@ function toMoves(...inputs: string[]): CharacterMove[] {
 function startDrill(exerciseId: string, search: DrillSearch = {}, exercises = EXERCISES) {
   const exercise = exercises.find(({ id }) => id === exerciseId)!
   const options = resolveDrillOptions({ reps: 3, ...search }, resolveTrainerSettings({ inputDelayFrames: 0 }, SF6), exercise)
-  const drill = createDrill({ exercise, scheme: CLASSIC, game: SF6, options })
-  const session = drill.createSession()
-  const toInput = createFrameInputSource()
-  const context = { i18n: DEFAULT_I18N, drill, notation: NOTATION }
-  return {
-    drill,
-    run(frames: string) {
-      for (const frame of parseFrames(frames)) session.step(toInput(frame, DRILL_SIDES[options.side].facing))
-      return session.getSnapshot()
-    },
-    getFeedback: () => getAttemptFeedback(session.getSnapshot().attempts.at(-1)!.result, context),
-    getReview: () => getAttemptReview(session.getSnapshot().attempts.at(-1)!.result, context),
-    getLiveHint: () => getLiveFeedback(session.getSnapshot().report, context),
-  }
+  return startTestDrill({ exercise, scheme: CLASSIC, game: SF6, options })
 }
 
 describe('character moves', () => {
@@ -267,7 +252,6 @@ describe('two buttons in a drill that asks for one', () => {
 describe('the countdown', () => {
   const WAIT_FOR_GO_CUE = 'Wait for “Go!” before starting.'
   const PRESS_LP_WITH_FORWARD_CUE = 'Press LP as you reach 6.'
-  const ONE_FRAME_BEFORE_GO = `${NEUTRAL_NUMPAD_DIRECTION}*${DEFAULT_COUNTDOWN_FRAMES - 1}`
   const WAIT_THROUGH_COUNTDOWN_AND_TIMEOUT = DEFAULT_COUNTDOWN_FRAMES + DEFAULT_TIMEOUT_FRAMES
 
   it('says when a failed attempt began before “Go!”', () => {

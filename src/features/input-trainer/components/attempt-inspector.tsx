@@ -1,21 +1,22 @@
 import { Trans, useLingui } from '@lingui/react'
-import { memo, useState, type ReactNode } from 'react'
+import { memo, useState, type ReactNode, type Ref } from 'react'
 import type { InputQualityReport } from '@/engine/observers/input-quality'
 import { CompactInputView } from '@/features/training/components/compact-input-view'
 import { InputGraphView } from '@/features/training/components/input-graph-view'
 import type { ControllerNotation, InputScheme } from '@/features/training/types'
 import { getEarlyPresses } from '../attempt-cause'
 import { getAttemptInputs } from '../attempt-inputs'
-import { getAttemptReview, type FeedbackContext } from '../drill-feedback'
+import { getAttemptReview, GRADE_LABELS, type FeedbackContext } from '../drill-feedback'
 import { DRILL_SIDES, type DrillSide } from '../drill-options'
-import type { DrillAttempt, DrillResult } from '../drill-session'
+import { FIRST_ATTEMPT_NUMBER, type DrillAttempt, type DrillResult } from '../drill-session'
 import { getRawInputTimeline } from '../raw-inputs'
+import { getAttemptEvidence } from '../session-diagnosis'
 import { describeStage } from '../stage-details'
 import { describeAttemptTiming } from '../timing-text'
 import { DrillFeedbackBadge } from './drill-feedback-badge'
 import { RawInputTimelineView } from './raw-input-timeline'
 
-const FIRST_ATTEMPT_NUMBER = 1
+const PROGRAMMATIC_FOCUS_TAB_INDEX = -1
 
 type AttemptInspectorProps = {
   gameId: string
@@ -25,6 +26,9 @@ type AttemptInspectorProps = {
   context: FeedbackContext
   stages: readonly { name: string; input: ReactNode }[]
   controllerNotation: ControllerNotation
+  selectedResult?: DrillResult
+  onSelectResult: (result: DrillResult | undefined) => void
+  inspectorRef?: Ref<HTMLElement>
 }
 
 function StageResults({ report, context: { notation }, stages }: Pick<AttemptInspectorProps, 'context' | 'stages'> & { report: InputQualityReport }) {
@@ -42,13 +46,14 @@ function StageResults({ report, context: { notation }, stages }: Pick<AttemptIns
   </ol>
 }
 
-type AttemptDetailsProps = Omit<AttemptInspectorProps, 'attempts'> & {
+type AttemptDetailsProps = Omit<AttemptInspectorProps, 'attempts' | 'selectedResult' | 'onSelectResult' | 'inspectorRef'> & {
   attempt: DrillAttempt
   addsInputDelay: boolean
   onInputDelayChange: (addsInputDelay: boolean) => void
 }
 
-function AttemptDetails({ gameId, scheme, side, attempt: { result, runs, times, holds, timing, ignoredTicks: tooSoonTicks }, context, stages, controllerNotation, addsInputDelay, onInputDelayChange }: AttemptDetailsProps) {
+function AttemptDetails({ gameId, scheme, side, attempt, context, stages, controllerNotation, addsInputDelay, onInputDelayChange }: AttemptDetailsProps) {
+  const { result, runs, times, holds, timing, ignoredTicks: tooSoonTicks } = attempt
   const { i18n } = useLingui()
   const { notation, drill: { goal, buttonWindowFrames } } = context
   const { player, facing } = DRILL_SIDES[side]
@@ -57,7 +62,9 @@ function AttemptDetails({ gameId, scheme, side, attempt: { result, runs, times, 
   const { groups, items } = getAttemptInputs({ runs, facing, goal, ignoredTicks, ignoredLabel: i18n.t('inputTrainer.inspector.stageIgnored') })
   const view = { gameId, scheme, side: player }
 
-  const { badge, details } = getAttemptReview(result, context)
+  const { cause, badge, details } = getAttemptReview(result, context)
+  const evidence = getAttemptEvidence(attempt, cause)
+  const evidenceMarker = evidence && { ...evidence, label: badge.reason ?? badge.cue ?? badge.title }
 
   return <>
     <DrillFeedbackBadge feedback={badge} />
@@ -83,33 +90,43 @@ function AttemptDetails({ gameId, scheme, side, attempt: { result, runs, times, 
       inputDelayFrames={times.inputDelayFrames}
       addsInputDelay={addsInputDelay}
       onInputDelayChange={onInputDelayChange}
+      evidenceMarker={evidenceMarker}
     />
     {result.report && <StageResults report={result.report} context={context} stages={stages} />}
   </>
 }
 
-export const AttemptInspector = memo(function AttemptInspector({ attempts, ...details }: AttemptInspectorProps) {
+export const AttemptInspector = memo(function AttemptInspector({ attempts, selectedResult, onSelectResult, inspectorRef, ...details }: AttemptInspectorProps) {
   const { i18n } = useLingui()
-  const [selectedResult, setSelectedResult] = useState<DrillResult>()
   const [addsInputDelay, setAddsInputDelay] = useState(false)
   const latest = attempts.at(-1)
   const attempt = attempts.find(({ result }) => result === selectedResult) ?? latest
 
-  return <section className="attempt-inspector" aria-label={i18n.t('inputTrainer.inspector.title')}>
+  return <section ref={inspectorRef} tabIndex={PROGRAMMATIC_FOCUS_TAB_INDEX} className="attempt-inspector" aria-label={i18n.t('inputTrainer.inspector.title')}>
     <h2><Trans id="inputTrainer.inspector.title" /></h2>
     {attempt ? <>
       <div className="attempt-list" role="group" aria-label={i18n.t('inputTrainer.inspector.attempts')}>
         {attempts.map((candidate, index) => {
           const number = index + FIRST_ATTEMPT_NUMBER
-          const { success } = candidate.result
+          const { success, report } = candidate.result
+          const grade = success ? report?.grade : undefined
+          const gradeLabel = grade ? i18n.t(GRADE_LABELS[grade]) : undefined
+          let ariaLabel = i18n.t('inputTrainer.inspector.attemptFailed', { number })
+          if (success && gradeLabel !== undefined) ariaLabel = i18n.t('inputTrainer.inspector.attemptSucceededWithGrade', { number, grade: gradeLabel })
+          else if (success) ariaLabel = i18n.t('inputTrainer.inspector.attemptSucceeded', { number })
           return <button
             key={index}
             type="button"
             data-success={success}
+            data-grade={grade}
             aria-pressed={candidate === attempt}
-            aria-label={success ? i18n.t('inputTrainer.inspector.attemptSucceeded', { number }) : i18n.t('inputTrainer.inspector.attemptFailed', { number })}
-            onClick={() => setSelectedResult(candidate === latest ? undefined : candidate.result)}
-          ><span aria-hidden="true">{success ? '✓' : '×'}</span>{number}</button>
+            aria-label={ariaLabel}
+            onClick={() => onSelectResult(candidate === latest ? undefined : candidate.result)}
+          >
+            <span className="attempt-mark" aria-hidden="true">{success ? '✓' : '×'}</span>
+            <span>{number}</span>
+            {gradeLabel && <span className="attempt-grade">{gradeLabel}</span>}
+          </button>
         })}
       </div>
       <AttemptDetails {...details} attempt={attempt} addsInputDelay={addsInputDelay} onInputDelayChange={setAddsInputDelay} />

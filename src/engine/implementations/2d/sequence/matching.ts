@@ -333,11 +333,12 @@ export function searchCommand(
           const { check, result } = failure
           if ('framesEarly' in result) earlyInputs = addEarlyInput(earlyInputs, stageMatch, result.framesEarly)
           else {
-            const { actual, allowed, inputs } = result
+            const { actual, allowed, inputs, span } = result
             addMiss({
               actual,
               allowed,
               inputs,
+              span,
               check: result.check ?? check,
               tick: candidate.endTick,
               matched: stageMatch.matched,

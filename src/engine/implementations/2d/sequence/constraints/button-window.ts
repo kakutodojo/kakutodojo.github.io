@@ -1,5 +1,5 @@
 import { BUTTON_EDGE, getPresses, MATCHED_INPUT_KIND, type MatchedInput } from '@/engine'
-import type { MeasuredButton } from '@/engine/observers/input-analysis'
+import { toTickSpan, type MeasuredButton } from '@/engine/observers/input-analysis'
 import { SEQUENCE_CHECK } from '../checks'
 import { getButtonLead, getCancelledMove } from '../features/cancelled-move'
 import { INPUT_EDGE_FRAMES, type CancelledMove } from '../command'
@@ -31,7 +31,7 @@ function getEarliestButtons({ matched }: StageMatch): { tick: number; buttons: M
 
 function checkCancelStart(stage: StageMatch): ConstraintResult {
   const lead = getButtonLead(stage)
-  if (!lead) return { ok: false, actual: 0, allowed: INPUT_EDGE_FRAMES }
+  if (!lead) return { ok: false, actual: 0, allowed: INPUT_EDGE_FRAMES, span: toTickSpan(stage.endTick) }
   if (lead.frames >= INPUT_EDGE_FRAMES) return { ok: true }
   return {
     ok: false,
@@ -41,6 +41,7 @@ function checkCancelStart(stage: StageMatch): ConstraintResult {
       buttons: measureButtons(stage.matched, [lead.startTick]).filter(({ edge }) => edge === BUTTON_EDGE.PRESS),
       direction: getFinalDirection(stage)?.direction,
     },
+    span: toTickSpan(lead.startTick),
   }
 }
 
@@ -53,7 +54,7 @@ function checkCancelEnd(stage: StageMatch, { activeFrames, maxFrames }: Cancelle
     tick < startTick || tick > directionTick || buttons.every((button) => held.includes(button))
   ))
   const allowedFrames = staysHeld ? maxFrames : activeFrames
-  return frames <= allowedFrames ? { ok: true } : { ok: false, actual: directionTick - startTick, allowed: allowedFrames - INPUT_EDGE_FRAMES }
+  return frames <= allowedFrames ? { ok: true } : { ok: false, actual: directionTick - startTick, allowed: allowedFrames - INPUT_EDGE_FRAMES, span: toTickSpan(directionTick) }
 }
 
 function getChargeEndTick({ matched }: StageMatch): number | undefined {
@@ -75,7 +76,7 @@ export const chargeToButtonConstraint: MatchConstraint = {
     const buttonTick = getEarliestButtons(stage)?.tick
     if (chargeEndTick === undefined || buttonTick === undefined) return { ok: true }
     const actual = buttonTick - chargeEndTick
-    return actual <= allowed ? { ok: true } : { ok: false, actual, allowed }
+    return actual <= allowed ? { ok: true } : { ok: false, actual, allowed, span: toTickSpan(buttonTick) }
   },
 }
 
@@ -108,10 +109,10 @@ export const buttonWindowConstraint: MatchConstraint = {
     const difference = earliest.tick - finalDirection.tick
     const lateFrames = earliest.tick - (stage.heldUntilTick ?? finalDirection.tick)
     const lateButtonFrames = definition.lateButtonFrames ?? context.config.lateButtonFrames
-    const inputs = { buttons: earliest.buttons, direction: finalDirection.direction }
-    if (lateFrames > lateButtonFrames) return { ok: false, actual: lateFrames, allowed: lateButtonFrames, inputs }
+    const measured = { inputs: { buttons: earliest.buttons, direction: finalDirection.direction, directionTick: finalDirection.tick }, span: toTickSpan(earliest.tick) }
+    if (lateFrames > lateButtonFrames) return { ok: false, actual: lateFrames, allowed: lateButtonFrames, ...measured }
     return difference < MIN_BUTTON_OFFSET_FRAMES
-      ? { ok: false, actual: difference, allowed: MIN_BUTTON_OFFSET_FRAMES, inputs }
+      ? { ok: false, actual: difference, allowed: MIN_BUTTON_OFFSET_FRAMES, ...measured }
       : { ok: true }
   },
 }

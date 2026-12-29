@@ -20,12 +20,12 @@ describe('press stats', () => {
     const press = (sourceId: string, inputs: typeof LP | typeof DOWN, durationMs: number) => ({ sourceId, inputs, durationMs })
     const stats = getPressStats([press('KeyS', DOWN, 30), press('KeyT', LP, 40), press('KeyT', LP, 60), press('Space', LP, 80)])
     expect(stats).toEqual([
-      { kind: INPUT_EDGE_KIND.BUTTON, total: { count: 3, averageMs: 60, shortestMs: 40, longestMs: 80 }, sources: [
-        { sourceId: 'KeyT', inputs: LP, count: 2, averageMs: 50, shortestMs: 40, longestMs: 60 },
-        { sourceId: 'Space', inputs: LP, count: 1, averageMs: 80, shortestMs: 80, longestMs: 80 },
+      { kind: INPUT_EDGE_KIND.BUTTON, total: { count: 3, average: 60, min: 40, max: 80 }, sources: [
+        { sourceId: 'KeyT', inputs: LP, count: 2, average: 50, min: 40, max: 60 },
+        { sourceId: 'Space', inputs: LP, count: 1, average: 80, min: 80, max: 80 },
       ] },
-      { kind: INPUT_EDGE_KIND.CONTROL, total: { count: 1, averageMs: 30, shortestMs: 30, longestMs: 30 }, sources: [
-        { sourceId: 'KeyS', inputs: DOWN, count: 1, averageMs: 30, shortestMs: 30, longestMs: 30 },
+      { kind: INPUT_EDGE_KIND.CONTROL, total: { count: 1, average: 30, min: 30, max: 30 }, sources: [
+        { sourceId: 'KeyS', inputs: DOWN, count: 1, average: 30, min: 30, max: 30 },
       ] },
     ])
     expect(getPressStats([])).toEqual([])

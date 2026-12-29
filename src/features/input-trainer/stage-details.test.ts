@@ -7,16 +7,17 @@ import { NOTATION_PROFILES } from '@/lib/notation-profiles'
 import { describeStage } from './stage-details'
 
 const NOTATION = createCommandNotation(NOTATION_PROFILES.arrows, { actions: ['LP', 'LK', 'A'] })
+const SPAN = { startTick: 1, endTick: 1 }
 const STAGE = { stage: 0, completed: true, parts: [], strayDirections: [] }
 
 describe('describeStage', () => {
   it('shows frames next to real time', () => {
-    const parts = [{ part: INPUT_PART.DIRECTION, inputs: [DIRECTION_STEP.DOWN, DIRECTION_STEP.DOWN_FORWARD], offsetFrames: 0 }, { part: INPUT_PART.BUTTON, inputs: ['LP'], offsetFrames: 0 }] as const
+    const parts = [{ part: INPUT_PART.DIRECTION, inputs: [DIRECTION_STEP.DOWN, DIRECTION_STEP.DOWN_FORWARD], offsetFrames: 0, span: SPAN }, { part: INPUT_PART.BUTTON, inputs: ['LP'], offsetFrames: 0, span: SPAN }] as const
     expect(describeStage({ ...STAGE, parts: [...parts], motionFrames: 3, durationMs: 41.6 }, NOTATION, DEFAULT_I18N)).toEqual(['Took 3 frames · 42 ms', 'Every input on its ideal frame'])
   })
 
   it('measures a cancelled move', () => {
-    const describe = (offsetFrames: number) => describeStage({ ...STAGE, parts: [{ part: INPUT_PART.CANCELLED_MOVE, inputs: ['LP', 'LK'], offsetFrames }] }, NOTATION, DEFAULT_I18N)
+    const describe = (offsetFrames: number) => describeStage({ ...STAGE, parts: [{ part: INPUT_PART.CANCELLED_MOVE, inputs: ['LP', 'LK'], offsetFrames, span: SPAN }] }, NOTATION, DEFAULT_I18N)
     expect(describe(0)).toEqual(['Canceled as early as possible'])
     expect(describe(2)).toEqual(['LP+LK active 2 frames longer than needed'])
   })
@@ -25,11 +26,11 @@ describe('describeStage', () => {
     expect(describeStage({
       ...STAGE,
       parts: [
-        { part: INPUT_PART.DIRECTION, inputs: [DIRECTION_STEP.DOWN_FORWARD, DIRECTION_STEP.FORWARD], offsetFrames: 2 },
-        { part: INPUT_PART.BUTTON, inputs: ['LP'], offsetFrames: -1 },
-        { part: INPUT_PART.CHORD, inputs: ['LP', 'LK'], offsetFrames: 1 },
-        { part: INPUT_PART.HOLD, inputs: ['LP'], offsetFrames: 4 },
-        { part: INPUT_PART.STAGE_GAP, inputs: [], offsetFrames: 3 },
+        { part: INPUT_PART.DIRECTION, inputs: [DIRECTION_STEP.DOWN_FORWARD, DIRECTION_STEP.FORWARD], offsetFrames: 2, span: SPAN },
+        { part: INPUT_PART.BUTTON, inputs: ['LP'], offsetFrames: -1, span: SPAN },
+        { part: INPUT_PART.CHORD, inputs: ['LP', 'LK'], offsetFrames: 1, span: SPAN },
+        { part: INPUT_PART.HOLD, inputs: ['LP'], offsetFrames: 4, span: SPAN },
+        { part: INPUT_PART.STAGE_GAP, inputs: [], offsetFrames: 3, span: SPAN },
       ],
       firstHold: { step: DIRECTION_STEP.DOWN, frames: 8 },
       strayDirections: [{ step: DIRECTION_STEP.UP, tick: 4, frames: 1 }],
@@ -42,15 +43,15 @@ describe('describeStage', () => {
 
     expect(describeStage({
       ...STAGE,
-      parts: [{ part: INPUT_PART.REPEATED_TAP, inputs: [DIRECTION_STEP.FORWARD], offsetFrames: 2 }],
+      parts: [{ part: INPUT_PART.REPEATED_TAP, inputs: [DIRECTION_STEP.FORWARD], offsetFrames: 2, span: SPAN }],
     }, NOTATION, DEFAULT_I18N)).toEqual(['Second → 2 frames late'])
 
     expect(describeStage({
       ...STAGE,
       parts: [
-        { part: INPUT_PART.DIRECTION, inputs: [DIRECTION_STEP.DOWN, DIRECTION_STEP.DOWN_FORWARD], offsetFrames: -1 },
-        { part: INPUT_PART.DIRECTION, inputs: [DIRECTION_STEP.DOWN_FORWARD, DIRECTION_STEP.DOWN_FORWARD], offsetFrames: 2 },
-        { part: INPUT_PART.REPEATED_TAP, inputs: [DIRECTION_STEP.FORWARD], offsetFrames: -1 },
+        { part: INPUT_PART.DIRECTION, inputs: [DIRECTION_STEP.DOWN, DIRECTION_STEP.DOWN_FORWARD], offsetFrames: -1, span: SPAN },
+        { part: INPUT_PART.DIRECTION, inputs: [DIRECTION_STEP.DOWN_FORWARD, DIRECTION_STEP.DOWN_FORWARD], offsetFrames: 2, span: SPAN },
+        { part: INPUT_PART.REPEATED_TAP, inputs: [DIRECTION_STEP.FORWARD], offsetFrames: -1, span: SPAN },
       ],
     }, NOTATION, DEFAULT_I18N)).toEqual([
       '↓ to ↘ 1 frame early',

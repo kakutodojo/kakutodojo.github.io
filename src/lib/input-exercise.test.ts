@@ -446,7 +446,7 @@ describe('grading', () => {
     expect(grade('6*10 6+K', '6K')).toBe('perfect')
     expect(grade('5+LP 5+LK', 'LP+LK', { buttons: ['LP', 'LK'] })).toBe('near-perfect')
     expect(createExercise('LP+LK', { buttons: ['LP', 'LK'] }).run('5+LP 5+LK 5*2')?.report?.stages[0]?.parts)
-      .toEqual([{ part: 'chord', inputs: ['LP', 'LK'], offsetFrames: 1 }])
+      .toMatchObject([{ part: INPUT_PART.CHORD, inputs: ['LP', 'LK'], offsetFrames: 1 }])
     expect(grade('4*42 6+P', ['[4]6P', { chargeDurations: 40 }])).toBe('good')
   })
 
@@ -599,11 +599,16 @@ describe('a full exercise', () => {
 
 describe('input delay', () => {
   it('shifts every input and changes nothing else', () => {
-    const [direct, delayed] = [0, 2].map((delay) => createExercise('236P', { delay }).run('2*3 3 6+P 5*6'))
-    expect(delayed?.tick).toBe(direct!.tick + 2)
+    const delayFrames = 2
+    const [direct, delayed] = [0, delayFrames].map((delay) => createExercise('236P', { delay }).run('2*3 3 6+P 5*6'))
+    expect(delayed?.tick).toBe(direct!.tick + delayFrames)
     expect(delayed?.frames).toBe(direct?.frames)
     expect(delayed?.report?.grade).toBe(direct?.report?.grade)
-    expect(delayed?.report?.stages).toEqual(direct?.report?.stages)
+    const shiftedStages = direct?.report?.stages.map((stage) => ({
+      ...stage,
+      parts: stage.parts.map(({ span, ...part }) => ({ ...part, span: { startTick: span.startTick + delayFrames, endTick: span.endTick + delayFrames } })),
+    }))
+    expect(delayed?.report?.stages).toEqual(shiftedStages)
   })
 
   it('gives an attempt the presses it processes', () => {

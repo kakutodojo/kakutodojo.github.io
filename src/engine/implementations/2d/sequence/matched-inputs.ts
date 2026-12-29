@@ -1,13 +1,15 @@
 import { BUTTON_EDGE, getButtonInput, MATCHED_INPUT_KIND, type MatchedInput } from '@/engine'
-import type { MeasuredButton } from '@/engine/observers/input-analysis'
-
-type DirectionRange = { startTick: number; endTick: number }
+import type { MeasuredButton, TickSpan } from '@/engine/observers/input-analysis'
 
 // A lone direction is likely movement.
 export const MIN_TRY_DIRECTIONS = 2
 
 export function getMatchedEntryTick(entry: MatchedInput): number {
   return entry.kind === MATCHED_INPUT_KIND.HOLD ? entry.startTick : entry.tick
+}
+
+export function getHoldSpan({ startTick, endTick, heldFrames }: Extract<MatchedInput, { kind: typeof MATCHED_INPUT_KIND.HOLD }>): TickSpan {
+  return { startTick, endTick: endTick ?? startTick + heldFrames - 1 }
 }
 
 export function getFirstTick(matched: readonly MatchedInput[]): number {
@@ -20,7 +22,7 @@ export function getFinalStage(entries: readonly MatchedInput[]): MatchedInput[] 
   return entries.filter((entry) => entry.stage === finalStage)
 }
 
-export function coversDirections(entries: readonly MatchedInput[], used: readonly DirectionRange[]): boolean {
+export function coversDirections(entries: readonly MatchedInput[], used: readonly TickSpan[]): boolean {
   const directions = getDirections(entries)
   return used.every((range) => directions.some(({ startTick, endTick }) => startTick <= range.endTick && endTick >= range.startTick))
 }
@@ -37,7 +39,7 @@ export function measureButtons(entries: readonly MatchedInput[], atTicks?: reado
   })
 }
 
-export function getDirections(entries: readonly MatchedInput[]): DirectionRange[] {
+export function getDirections(entries: readonly MatchedInput[]): TickSpan[] {
   return entries.flatMap((entry) => {
     if (entry.kind === MATCHED_INPUT_KIND.DIRECTION) return [{ startTick: entry.tick, endTick: entry.tick + entry.durationFrames - 1 }]
     if (entry.kind === MATCHED_INPUT_KIND.HOLD && entry.inputKind === MATCHED_INPUT_KIND.DIRECTION) {

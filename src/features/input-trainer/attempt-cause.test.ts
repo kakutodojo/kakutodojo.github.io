@@ -1,29 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import { BUTTON_EDGE, INPUT_EDGE_KIND } from '@/engine'
-import { DIRECTION_STEP, NEUTRAL_NUMPAD_DIRECTION } from '@/engine/implementations/2d/directions'
+import { DIRECTION_STEP } from '@/engine/implementations/2d/directions'
 import { SEQUENCE_CHECK } from '@/engine/implementations/2d/sequence/checks'
-import { createFrameInputSource, parseFrames } from '@/engine/implementations/2d/sequence/test-harness'
 import { ATTEMPT_END_REASON } from '@/engine/implementations/game-modes/input-exercise'
-import { DEFAULT_COUNTDOWN_FRAMES, DEFAULT_TIMEOUT_FRAMES } from '@/engine/implementations/game-modes/input-exercise-goal'
+import { DEFAULT_COUNTDOWN_FRAMES } from '@/engine/implementations/game-modes/input-exercise-goal'
 import { INPUT_GRADE } from '@/engine/observers/input-quality'
 import type { InputExercise, InputScheme } from '@/features/training/types'
-import { DEFAULT_I18N } from '@/i18n/messages'
-import { createCommandNotation } from '@/lib/notation-format'
-import { NOTATION_PROFILES } from '@/lib/notation-profiles'
 import { ATTEMPT_CAUSE_KIND, getAttemptCause, getMissCause, MISS_SUBJECT } from './attempt-cause'
 import { getAttemptReview } from './drill-feedback'
-import { DRILL_SIDES, resolveDrillOptions } from './drill-options'
-import { createDrill, type DrillGame } from './drill-session'
+import { resolveDrillOptions } from './drill-options'
+import type { DrillGame } from './drill-session'
 import { resolveTrainerSettings } from './trainer-settings'
+import { COUNTDOWN, ONE_FRAME_BEFORE_GO, startTestDrill, WAIT_FOR_TIMEOUT } from '@tests/drill'
 import { getPracticeGame, SF6_GAME_ID, TEST_INPUT_READER } from '@tests/games'
 
 const SF6 = getPracticeGame(SF6_GAME_ID)
 const PLAIN_GAME: DrillGame = { inputReader: TEST_INPUT_READER }
 const CLASSIC = SF6.inputSchemes!.find(({ id }) => id === 'classic')!
-const NOTATION = createCommandNotation(NOTATION_PROFILES.numpad, CLASSIC)
-const COUNTDOWN = `${NEUTRAL_NUMPAD_DIRECTION}*${DEFAULT_COUNTDOWN_FRAMES}`
-const ONE_FRAME_BEFORE_GO = `${NEUTRAL_NUMPAD_DIRECTION}*${DEFAULT_COUNTDOWN_FRAMES - 1}`
-const WAIT_FOR_TIMEOUT = `${NEUTRAL_NUMPAD_DIRECTION}*${DEFAULT_TIMEOUT_FRAMES + 1}`
 const QUARTER_CIRCLE_FORWARD = { id: 'qcf', name: 'QCF', input: '236P' } satisfies InputExercise
 const THROW_AFTER_MOTION = { id: 'qcf-throw', name: 'QCF Throw', input: '236LP+LK' } satisfies InputExercise
 const MIXED_EDGE_MOTION = { id: 'mixed', name: 'Mixed', input: '236]LP[+MP' } satisfies InputExercise
@@ -57,14 +50,9 @@ function playExercise(
   countdown = COUNTDOWN,
 ) {
   const options = resolveDrillOptions({ reps: 1, delay: 0 }, resolveTrainerSettings(undefined, {}), exercise)
-  const drill = createDrill({ exercise, scheme, game, options })
-  const session = drill.createSession()
-  const toInput = createFrameInputSource()
-  for (const frame of parseFrames(`${countdown} ${frames}`)) {
-    session.step(toInput(frame, DRILL_SIDES[options.side].facing))
-  }
-  const attempt = session.getSnapshot().attempts[0]!
-  return { result: attempt.result, context: { i18n: DEFAULT_I18N, drill, notation: NOTATION, directionNotation: scheme.directionNotation } }
+  const { run, context } = startTestDrill({ exercise, scheme, game, options, directionNotation: scheme.directionNotation })
+  const [attempt] = run(`${countdown} ${frames}`).attempts
+  return { result: attempt!.result, context }
 }
 
 function runExercise(...options: Parameters<typeof playExercise>) {
@@ -205,6 +193,35 @@ describe('attempt causes and feedback', () => {
       const miss = { check, stage: 0, tick: 1, actual: 5, allowed: 3 }
       expect(getMissCause(miss, { drill, subject: MISS_SUBJECT.BUTTON }), check).toHaveProperty('kind')
     }
+  })
+
+  it.each([
+    ['the late button', QUARTER_CIRCLE_FORWARD, '2 3 6 5*10 5+LP 5*20', 14, 14],
+    ['every release of a wide chord', { id: 'release', name: 'Release', input: ']LP+MP[' }, `5+LP+MP 5 5-LP 5*4 5-MP ${WAIT_FOR_TIMEOUT}`, 3, 8],
+    ['the presses of a wide held chord, not their release', { id: 'chord', name: 'Chord', input: '[LP+MP+HP]', holdDurations: 2 }, `5+LP 5+MP 5*3 5+HP 5*5 5-LP-MP-HP ${WAIT_FOR_TIMEOUT}`, 1, 6],
+    ['the late press of a held button', { id: 'hold', name: 'Hold', input: '236[LP]', holdDurations: 4 }, `2 3 6 5*8 5+LP 5*6 5-LP ${WAIT_FOR_TIMEOUT}`, 12, 12],
+    ['the late press of a held follow-up', { id: 'gap', name: 'Gap', input: 'LP > [HP]', holdDurations: 4, stageGaps: { max: 6 } }, `5+LP 5-LP 5*9 5+HP 5*6 5-HP ${WAIT_FOR_TIMEOUT}`, 12, 12],
+    ['the whole short hold', { id: 'hold', name: 'Hold', input: '236[LP]', holdDurations: 10 }, `2 3 6+LP 5*4 5-LP ${WAIT_FOR_TIMEOUT}`, 3, 7],
+    ['the whole short charge', { id: 'charge', name: 'Charge', input: '[4]6P', chargeDurations: 45 }, `4*20 6+LP 5*20 ${WAIT_FOR_TIMEOUT}`, 1, 20],
+    ['the last input before a missing one', QUARTER_CIRCLE_FORWARD, `2 3 ${WAIT_FOR_TIMEOUT}`, 2, 2],
+    ['the press before the last direction, not the timeout', { id: 'hold', name: 'Hold', input: '236[LP]', holdDurations: 4 }, `2 3+LP 3*8 3-LP ${WAIT_FOR_TIMEOUT}`, 2, 2],
+    ['the whole first tap that lowered the grade', { id: 'dash', name: 'Dash', input: '66', gradeFirstHold: true }, '6*6 5 6 5*20', 1, 6],
+    ['the slow step of a completed motion', QUARTER_CIRCLE_FORWARD, '2 3*5 6+LP 5*20', 7, 7],
+  ])('records %s as evidence', (_, exercise, frames, start, end) => {
+    const { evidence } = runExercise(exercise, frames, PLAIN_GAME).cause
+    expect(evidence).toEqual({ startTick: DEFAULT_COUNTDOWN_FRAMES + start, endTick: DEFAULT_COUNTDOWN_FRAMES + end })
+  })
+
+  it.each([
+    ['the slow step of a direction that the motion repeats', 'double-qcf-p', '2 3*5 6 2 3 6+LP 5*20', 7, 7],
+    ['the whole first tap that was held too long', 'dash', `6*14 5 6 ${WAIT_FOR_TIMEOUT}`, 1, 14],
+    ['the second tap after a long neutral', 'dash', `6 5*14 6 ${WAIT_FOR_TIMEOUT}`, 16, 16],
+    ['a stray direction between the taps', 'dash', `6 3 5 6 ${WAIT_FOR_TIMEOUT}`, 2, 2],
+    ['a stray direction before the first tap', 'dash', `2 6 5 6 ${WAIT_FOR_TIMEOUT}`, 1, 1],
+    ['the short charge of the first try', 'charge-back-p', '4*20 6 5*12 4*46 6+LP 5*20', 1, 20],
+  ])('marks %s', (_, exerciseId, frames, start, end) => {
+    const { evidence } = runExercise(SF6.inputExercises!.find(({ id }) => id === exerciseId)!, frames).cause
+    expect(evidence).toEqual({ startTick: DEFAULT_COUNTDOWN_FRAMES + start, endTick: DEFAULT_COUNTDOWN_FRAMES + end })
   })
 
   it('says that a held button or a part of a chord came before the last direction', () => {

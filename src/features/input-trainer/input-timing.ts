@@ -6,8 +6,8 @@ import { isDirectionStep } from '@/engine/implementations/2d/sequence/validation
 import { STICK_CONTROL } from '@/engine/implementations/controllers/stick'
 import type { TargetAnalysis } from '@/engine/observers/input-analysis'
 import { FRAME_MILLISECONDS } from '@/features/controller/frame-clock'
-import { measureLengths, type LengthStats } from './press-stats'
 import { beganDuring, type AttemptTimes } from './raw-inputs'
+import { measureValues, type ValueStats } from './value-stats'
 
 const LONGEST_RELATED_MS = 100
 const LONGEST_BUTTON_DELAY_MS = 250
@@ -156,8 +156,12 @@ export function countEventButtons(events: ButtonEvents): number {
   return events.reduce((total, { groups: [firstGroup] }) => total + (firstGroup?.length ?? 0), 0)
 }
 
+export function getButtonStageIndex({ stages }: CommandDescription): number {
+  return stages.map(({ buttons = [] }) => buttons.length > 0).lastIndexOf(true)
+}
+
 export function getAttemptTiming({ goal, attempt, holds: allHolds, facing, hasCancelledMove, analysis }: AttemptTimingOptions): AttemptTiming {
-  const stageIndex = goal.stages.map(({ buttons = [] }) => buttons.length > 0).lastIndexOf(true)
+  const stageIndex = getButtonStageIndex(goal)
   const stage = goal.stages[stageIndex]
   const wasReached = !analysis || analysis.completed || analysis.stage >= stageIndex
   if (!stage || !wasReached) return { overlaps: [] }
@@ -213,10 +217,10 @@ export function getButtonGapResult(gapMs: number, windowFrames: number): ButtonG
   return frames < windowFrames + FRAME_QUANTIZATION_SLACK ? BUTTON_GAP_RESULT.LUCKY : BUTTON_GAP_RESULT.LATE
 }
 
-type TimingStats = {
-  buttonGap?: LengthStats & { results?: Readonly<Record<ButtonGapResult, number>>; mostlyFirst: string; mostlyFirstCount: number }
-  buttonDelay?: LengthStats & { earlyCount: number }
-  overlaps: readonly (LengthStats & Pick<DirectionOverlap, 'controls'> & { missedCount: number })[]
+export type TimingStats = {
+  buttonGap?: ValueStats & { results: Readonly<Record<ButtonGapResult, number>>; mostlyFirst: string; mostlyFirstCount: number }
+  buttonDelay?: ValueStats & { earlyCount: number }
+  overlaps: readonly (ValueStats & Pick<DirectionOverlap, 'controls'> & { missedCount: number })[]
 }
 
 export function isOverlap(overlapMs: number): boolean {
@@ -227,19 +231,19 @@ function countNegative(lengths: readonly number[]): number {
   return lengths.filter((length) => length < 0).length
 }
 
-export function getTimingStats(timings: readonly AttemptTiming[], windowFrames: number | undefined): TimingStats {
+export function getTimingStats(timings: readonly AttemptTiming[], windowFrames: number): TimingStats {
   const gaps = timings.flatMap(({ buttonGap }) => buttonGap ?? [])
   const delays = timings.flatMap(({ buttonDelayMs }) => buttonDelayMs ?? [])
   const overlaps = timings.flatMap((timing) => timing.overlaps)
-  const countResults = (result: ButtonGapResult) => gaps.filter(({ gapMs }) => windowFrames !== undefined && getButtonGapResult(gapMs, windowFrames) === result).length
+  const countResults = (result: ButtonGapResult) => gaps.filter(({ gapMs }) => getButtonGapResult(gapMs, windowFrames) === result).length
   const firstCounts = new Map<string, number>()
   for (const { first } of gaps) firstCounts.set(first, (firstCounts.get(first) ?? 0) + 1)
   const [mostlyFirst, mostlyFirstCount = 0] = [...firstCounts].sort((first, second) => second[1] - first[1])[0] ?? []
   const pairs = [...new Set(overlaps.map(({ controls }) => controls.join()))]
   return {
     buttonGap: mostlyFirst === undefined ? undefined : {
-      ...measureLengths(gaps.map(({ gapMs }) => gapMs)),
-      results: windowFrames === undefined ? undefined : {
+      ...measureValues(gaps.map(({ gapMs }) => gapMs)),
+      results: {
         [BUTTON_GAP_RESULT.SAFE]: countResults(BUTTON_GAP_RESULT.SAFE),
         [BUTTON_GAP_RESULT.LUCKY]: countResults(BUTTON_GAP_RESULT.LUCKY),
         [BUTTON_GAP_RESULT.LATE]: countResults(BUTTON_GAP_RESULT.LATE),
@@ -247,12 +251,12 @@ export function getTimingStats(timings: readonly AttemptTiming[], windowFrames: 
       mostlyFirst,
       mostlyFirstCount,
     },
-    buttonDelay: delays.length > 0 ? { ...measureLengths(delays), earlyCount: countNegative(delays) } : undefined,
+    buttonDelay: delays.length > 0 ? { ...measureValues(delays), earlyCount: countNegative(delays) } : undefined,
     overlaps: pairs.flatMap((pair) => {
       const group = overlaps.filter(({ controls }) => controls.join() === pair)
       const [first] = group
       const lengths = group.map(({ overlapMs }) => overlapMs)
-      return first ? [{ controls: first.controls, ...measureLengths(lengths), missedCount: lengths.filter((length) => !isOverlap(length)).length }] : []
+      return first ? [{ controls: first.controls, ...measureValues(lengths), missedCount: lengths.filter((length) => !isOverlap(length)).length }] : []
     }),
   }
 }

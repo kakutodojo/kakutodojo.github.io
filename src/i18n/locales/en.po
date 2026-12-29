@@ -337,6 +337,190 @@ msgstr "Controller display"
 msgid "inputTrainer.controllerSettings.resetBindings"
 msgstr "Reset bindings"
 
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.buttonReleasedTooEarly"
+msgstr "Released a held button too early"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.chordSpread"
+msgstr "Buttons pressed too far apart"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.doubleTapHoldTooLong"
+msgstr "First tap held too long"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.doubleTapStrayDirection"
+msgstr "Extra direction between taps"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.earlyButton"
+msgstr "Early button timing"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.earlyPress"
+msgstr "Pressed before the window opened"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.earlySecondTap"
+msgstr "Second tap came too early"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.earlyTransition"
+msgstr "Early motion transition"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.followUpTooLate"
+msgstr "Late follow-up timing"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.holdTooLong"
+msgstr "Hold lasted too long"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.holdTooShort"
+msgstr "Hold or charge too short"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.incompleteMotion"
+msgstr "Unfinished motion"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.inputNotCompleted"
+msgstr "Unfinished input"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.inputTooShort"
+msgstr "Press too brief to register"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.lateButton"
+msgstr "Late button timing"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.lateCancel"
+msgstr "Slow cancel"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.lateSecondTap"
+msgstr "Second tap came too late"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.missingButton"
+msgstr "Missing button input"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.movePriorityClash"
+msgstr "Another move took priority"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.neededRetry"
+msgstr "Needed more than one try"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.noInput"
+msgstr "No input entered"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.skippedDirection"
+msgstr "Skipped a direction"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.slowMotion"
+msgstr "Slow motion transition"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.startedBeforeGo"
+msgstr "Started before “Go!”"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.wrongChosenInput"
+msgstr "Uncounted input variant"
+
+#: src/features/input-trainer/components/drill-summary.tsx
+msgid "inputTrainer.diagnosis.causeCount"
+msgstr "{cause} ({count})"
+
+#: src/features/input-trainer/components/drill-summary.tsx
+msgid "inputTrainer.diagnosis.causesList"
+msgstr "Causes across misses"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.consistency.buttonAfterLastDirection"
+msgstr "{button} averaged {average} after the last direction, ranging from {min} to {max} across {count} measured reps."
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.consistency.buttonAfterNamedDirection"
+msgstr "{button} averaged {average} after {direction}, ranging from {min} to {max} across {count} measured reps."
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.consistency.buttonBeforeLastDirection"
+msgstr "{button} averaged {average} before the last direction, ranging from {min} to {max} across {count} measured reps."
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.consistency.buttonBeforeNamedDirection"
+msgstr "{button} averaged {average} before {direction}, ranging from {min} to {max} across {count} measured reps."
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.consistency.buttonGap"
+msgstr "Gap between the two buttons averaged {average}, ranging from {min} to {max} across {count} measured chords."
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.consistency.cancelLength"
+msgstr "{move} averaged {average}, ranging from {min} to {max} across {count} measured reps."
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.consistency.chargeHold"
+msgstr "Charge on {input} averaged {average}, ranging from {min} to {max} across {count} measured reps."
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.consistency.followUpGap"
+msgstr "Follow-up gap averaged {average}, ranging from {min} to {max} across {count} measured reps."
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.consistency.framesAfter"
+msgstr "{count, plural, one {# frame} other {# frames}} after"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.consistency.framesBefore"
+msgstr "{count, plural, one {# frame} other {# frames}} before"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.consistency.motionLength"
+msgstr "Completed length averaged {average}, ranging from {min} to {max} across {count} successful reps."
+
+#: src/features/input-trainer/components/drill-summary.tsx
+msgid "inputTrainer.diagnosis.inspectAttempt"
+msgstr "Inspect attempt {number}"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.noRecurringIssue"
+msgstr "No recurring timing issues across {total, plural, one {# successful rep} other {# successful reps}}."
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.noRecurringMiss"
+msgstr "No single recurring cause across {total} misses."
+
+#: src/features/input-trainer/components/drill-summary.tsx
+msgid "inputTrainer.diagnosis.otherCauses"
+msgstr "Other causes"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.recurringMissCause"
+msgstr "{cause} caused {count} of {total} misses."
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.recurringSuccessIssue"
+msgstr "{cause} lowered the grade on {count} of {total} reps."
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.singleMissCause"
+msgstr "{cause} caused the 1 miss."
+
+#: src/features/input-trainer/components/drill-summary.tsx
+msgid "inputTrainer.diagnosis.timingNotes"
+msgstr "Timing highlights"
+
 #: src/features/input-trainer/components/drill-runner.tsx
 msgid "inputTrainer.drill.gamepadStartButton"
 msgstr "Gamepad Start button"
@@ -875,6 +1059,10 @@ msgid "inputTrainer.inspector.attemptSucceeded"
 msgstr "Attempt {number}: success"
 
 #: src/features/input-trainer/components/attempt-inspector.tsx
+msgid "inputTrainer.inspector.attemptSucceededWithGrade"
+msgstr "Attempt {number}: success, {grade}"
+
+#: src/features/input-trainer/components/attempt-inspector.tsx
 msgid "inputTrainer.inspector.details"
 msgstr "Attempt details"
 
@@ -1057,6 +1245,10 @@ msgstr "Name or input"
 #: src/pages/exercise-picker-page.tsx
 msgid "inputTrainer.picker.title"
 msgstr "Choose an exercise"
+
+#: src/features/input-trainer/components/press-stats-table.tsx
+msgid "inputTrainer.pressStats.allAttemptsNote"
+msgstr "Includes completed presses from successful and failed reps."
 
 #: src/features/input-trainer/components/press-stats-table.tsx
 msgid "inputTrainer.pressStats.allButtons"
@@ -1324,6 +1516,10 @@ msgid "inputTrainer.summary.successCount"
 msgstr "{successes} of {attempts}"
 
 #: src/features/input-trainer/components/drill-summary.tsx
+msgid "inputTrainer.summary.successOnlyNote"
+msgstr "Score and length use successful reps only."
+
+#: src/features/input-trainer/components/drill-summary.tsx
 msgid "inputTrainer.summary.title"
 msgstr "Drill summary"
 
@@ -1346,6 +1542,10 @@ msgstr "One column is one frame."
 #: src/features/input-trainer/components/raw-input-timeline.tsx
 msgid "inputTrainer.timeline.delayedBarHelp"
 msgstr "Each bar is moved {delay} later, to where the game read it."
+
+#: src/features/input-trainer/components/raw-input-timeline.tsx
+msgid "inputTrainer.timeline.evidenceMarkerHelp"
+msgstr "The highlighted frame on the Game row marks what drove this result."
 
 #: src/features/input-trainer/components/raw-input-timeline.tsx
 msgid "inputTrainer.timeline.fadedBarHelp"
@@ -1393,7 +1593,7 @@ msgstr "The button came {delay} before the last direction."
 
 #: src/features/input-trainer/timing-text.ts
 msgid "inputTrainer.timing.buttonBeforeDirectionCount"
-msgstr "The button came before the last direction {count, plural, one {once} other {# times}}."
+msgstr "The button came before the last direction on {earlyCount} of {count, plural, one {# measured rep} other {# measured reps}}."
 
 #: src/features/input-trainer/timing-text.ts
 msgid "inputTrainer.timing.buttonGapResults"
@@ -1401,7 +1601,7 @@ msgstr "Gap between the two buttons: {results}."
 
 #: src/features/input-trainer/timing-text.ts
 msgid "inputTrainer.timing.firstButtonCount"
-msgstr "{button} came first {firstCount} of {count} times."
+msgstr "{button} came first on {firstCount} of {count} measured chords."
 
 #: src/features/input-trainer/timing-text.ts
 msgid "inputTrainer.timing.gap"
@@ -1421,7 +1621,7 @@ msgstr "{controls} were never held together: {gap} apart."
 
 #: src/features/input-trainer/timing-text.ts
 msgid "inputTrainer.timing.noOverlapCount"
-msgstr "{controls} had no overlap {count, plural, one {once} other {# times}}."
+msgstr "{controls} had no overlap on {missedCount} of {count, plural, one {# measured transition} other {# measured transitions}}."
 
 #: src/features/input-trainer/timing-text.ts
 msgid "inputTrainer.timing.releasedOnPress"
@@ -1434,6 +1634,10 @@ msgstr "works only sometimes"
 #: src/features/input-trainer/timing-text.ts
 msgid "inputTrainer.timing.tooLate"
 msgstr "too late"
+
+#: src/features/input-trainer/components/timing-stats-table.tsx
+msgid "inputTrainer.timingStats.allAttemptsNote"
+msgstr "Includes available measurements from successful and failed reps."
 
 #: src/features/input-trainer/components/timing-stats-table.tsx
 msgid "inputTrainer.timingStats.betweenButtons"

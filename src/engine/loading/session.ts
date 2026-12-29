@@ -162,6 +162,27 @@ function evaluateAttempt<TPlayer extends PlayerState<unknown>>(
   setGameModeState(state, gameModeState.definition, progress)
 }
 
+function recordPlayerInput<TPlayer extends PlayerState<unknown>>(
+  state: SessionState<TPlayer>,
+  runtime: SessionRuntime<TPlayer>,
+  player: TPlayer,
+  inputs: Readonly<Record<string, SessionInputFrame>>,
+): PlayerInputFrame {
+  const rawInput = delayInput(state, player.id, inputs[player.id] ?? NEUTRAL_INPUT, runtime.inputDelayFrames)
+  const input = { ...rawInput, ...runtime.resolveDirection(rawInput, player, state.tick) }
+  updateInput(player, input, state.tick, runtime.inputHistoryLimit, runtime.inputRunHistoryLimit)
+  return input
+}
+
+export function recordSessionInputDraft<TPlayer extends PlayerState<unknown>>(
+  state: SessionState<TPlayer>,
+  runtime: SessionRuntime<TPlayer>,
+  inputs: Readonly<Record<string, SessionInputFrame>>,
+) {
+  state.tick += 1
+  for (const player of state.players) recordPlayerInput(state, runtime, player, inputs)
+}
+
 export function stepSessionDraft<TPlayer extends PlayerState<unknown>>(
   state: SessionState<TPlayer>,
   runtime: SessionRuntime<TPlayer>,
@@ -176,9 +197,7 @@ export function stepSessionDraft<TPlayer extends PlayerState<unknown>>(
   const isReading = !progress || (isAttemptOpen(progress, tick) && !(options.lockControlsOnOutcome && isOutcome(progress)))
 
   for (const player of state.players) {
-    const rawInput = delayInput(state, player.id, inputs[player.id] ?? NEUTRAL_INPUT, runtime.inputDelayFrames)
-    const input = { ...rawInput, ...runtime.resolveDirection(rawInput, player, tick) }
-    updateInput(player, input, tick, runtime.inputHistoryLimit, runtime.inputRunHistoryLimit)
+    const input = recordPlayerInput(state, runtime, player, inputs)
     if (!isReading) continue
     const { recognized } = runtime.readInput(runtime.inputReader, player, input, {
       tick,

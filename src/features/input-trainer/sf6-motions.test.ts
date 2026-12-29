@@ -1,24 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_I18N } from '@/i18n/messages'
-import { NEUTRAL_NUMPAD_DIRECTION } from '@/engine/implementations/2d/directions'
-import { createFrameInputSource, parseFrames } from '@/engine/implementations/2d/sequence/test-harness'
-import { DEFAULT_COUNTDOWN_FRAMES, DEFAULT_TIMEOUT_FRAMES } from '@/engine/implementations/game-modes/input-exercise-goal'
 import { getInputChoices } from '@/lib/chosen-inputs'
-import { createCommandNotation } from '@/lib/notation-format'
-import { NOTATION_PROFILES } from '@/lib/notation-profiles'
-import { getAttemptReview } from './drill-feedback'
-import { DRILL_SIDES, resolveDrillOptions } from './drill-options'
-import { createDrill } from './drill-session'
+import { resolveDrillOptions, type DRILL_SIDES } from './drill-options'
 import { resolveTrainerSettings } from './trainer-settings'
+import { COUNTDOWN, startTestDrill, WAIT_FOR_TIMEOUT } from '@tests/drill'
 import { getPracticeGame, SF6_GAME_ID } from '@tests/games'
 
 const SF6 = getPracticeGame(SF6_GAME_ID)
 const SCHEME = SF6.inputSchemes!.find(({ id }) => id === 'classic')!
-const NOTATION = createCommandNotation(NOTATION_PROFILES.numpad, SCHEME)
 const SUCCESS = 'success'
 const WRONG_MOVE_TITLE_PREFIX = 'You got '
-const COUNTDOWN = `${NEUTRAL_NUMPAD_DIRECTION}*${DEFAULT_COUNTDOWN_FRAMES}`
-const WAIT_FOR_TIMEOUT = `${NEUTRAL_NUMPAD_DIRECTION}*${DEFAULT_TIMEOUT_FRAMES + 1}`
 const missingDirection = (digit: string) => ({ reason: `The motion was missing ${digit}.`, cue: `Include ${digit}.` })
 const MISSING_DOWN_FORWARD = missingDirection('3')
 const MISSING_DOWN_BACK = missingDirection('1')
@@ -28,12 +18,9 @@ const TWO_TRIES_REASON = 'It took 2 tries.'
 function play(exerciseId: string, frames: string, side: keyof typeof DRILL_SIDES = 'p1', inputs?: string[]) {
   const exercise = SF6.inputExercises!.find(({ id }) => id === exerciseId)!
   const options = resolveDrillOptions({ reps: 1, side, delay: 0, inputs }, resolveTrainerSettings(undefined, {}), {})
-  const drill = createDrill({ exercise, scheme: SCHEME, game: SF6, options })
-  const session = drill.createSession()
-  const toInput = createFrameInputSource()
-  for (const frame of parseFrames(`${COUNTDOWN} ${frames} ${WAIT_FOR_TIMEOUT}`)) session.step(toInput(frame, DRILL_SIDES[side].facing))
-  const { result } = session.getSnapshot().attempts[0]!
-  const { badge: { title, reason, cue, meta }, details } = getAttemptReview(result, { i18n: DEFAULT_I18N, drill, notation: NOTATION })
+  const { run, getReview } = startTestDrill({ exercise, scheme: SCHEME, game: SF6, options })
+  const { result } = run(`${COUNTDOWN} ${frames} ${WAIT_FOR_TIMEOUT}`).attempts[0]!
+  const { badge: { title, reason, cue, meta }, details } = getReview()
   return { move: result.success ? SUCCESS : title.replace(WRONG_MOVE_TITLE_PREFIX, ''), reason, cue, meta, details, strayDirections: result.report?.stages.flatMap((stage) => stage.strayDirections) }
 }
 

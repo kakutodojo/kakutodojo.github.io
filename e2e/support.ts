@@ -114,6 +114,8 @@ export const RAW_INPUT_SELECTORS = {
   cappedBar: '.raw-inputs-bar[data-limit="true"]',
   afterMove: '.raw-inputs-after',
   duration: '.raw-inputs-duration',
+  marker: '.raw-inputs-marker',
+  read: '.raw-inputs-read',
 } as const
 
 export async function startDrill(page: Page) {

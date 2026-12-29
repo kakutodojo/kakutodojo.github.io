@@ -402,24 +402,25 @@ describe('inputs of a failed check', () => {
       actual: 5,
       allowed: TEST_READER_CONFIG.lateButtonFrames,
     }
-    const forward = DIRECTION_STEP.FORWARD
+    const forward = { direction: DIRECTION_STEP.FORWARD, directionTick: 3 }
+    const forwardAfterPress = { ...forward, directionTick: 4 }
     expect(read('236LP+MP', '2 3 6 5*4 5+LP 5+MP').missed).toEqual([expect.objectContaining({
-      ...lateButtonMiss, inputs: { buttons: [lightPunchPress], direction: forward },
+      ...lateButtonMiss, inputs: { buttons: [lightPunchPress], ...forward },
     })])
     expect(read('236LP+MP', '2 3 6 5*4 5+LP+MP').missed).toEqual([expect.objectContaining({
-      ...lateButtonMiss, inputs: { buttons: [lightPunchPress, mediumPunchPress], direction: forward },
+      ...lateButtonMiss, inputs: { buttons: [lightPunchPress, mediumPunchPress], ...forward },
     })])
     expect(read('236LP+MP', '2 3+LP 6+MP').missed).toEqual([expect.objectContaining({
-      check: SEQUENCE_CHECK.BUTTON_WINDOW, actual: -1, allowed: 0, inputs: { buttons: [lightPunchPress], direction: forward },
+      check: SEQUENCE_CHECK.BUTTON_WINDOW, actual: -1, allowed: 0, inputs: { buttons: [lightPunchPress], ...forward },
     })])
     expect(read('236]LP+MP[', '5+LP+MP 2 3 6 5*4 5-LP 5-MP').missed).toEqual([expect.objectContaining({
-      check: SEQUENCE_CHECK.BUTTON_WINDOW, inputs: { buttons: [lightPunchRelease], direction: forward },
+      check: SEQUENCE_CHECK.BUTTON_WINDOW, inputs: { buttons: [lightPunchRelease], ...forwardAfterPress },
     })])
     expect(read(motionWithMixedEdges, '5+LP 2 3 6 5*4 5-LP 5+MP').missed).toEqual([expect.objectContaining({
-      ...lateButtonMiss, inputs: { buttons: [lightPunchRelease], direction: forward },
+      ...lateButtonMiss, inputs: { buttons: [lightPunchRelease], ...forwardAfterPress },
     })])
     expect(read('236[LP]', '2 3 6 5*4 5+LP 5*5 5-LP', { holdDurations: 4 }).missed).toEqual([expect.objectContaining({
-      ...lateButtonMiss, inputs: { buttons: [lightPunchPress], direction: forward },
+      ...lateButtonMiss, inputs: { buttons: [lightPunchPress], ...forward },
     })])
   })
 
@@ -429,6 +430,15 @@ describe('inputs of a failed check', () => {
       actual: 5,
       allowed: TEST_READER_CONFIG.simultaneousButtonWindow,
       inputs: { buttons: [lightPunchPress, { button: 'HP', edge: BUTTON_EDGE.PRESS }] },
+    })])
+  })
+
+  it('gives the frames of the measured presses when a held button is checked at its release', () => {
+    expect(read('[LP+MP+HP]', '5+LP 5+MP 5*3 5+HP 5*5 5-LP-MP-HP', { holdDurations: 2 }).missed).toEqual([expect.objectContaining({
+      check: SEQUENCE_CHECK.CHORD_WINDOW, tick: 12, span: { startTick: 1, endTick: 6 },
+    })])
+    expect(read('236[LP]', '2 3 6 5*8 5+LP 5*5 5-LP', { holdDurations: 4 }).missed).toEqual([expect.objectContaining({
+      check: SEQUENCE_CHECK.BUTTON_WINDOW, tick: 18, span: { startTick: 12, endTick: 12 },
     })])
   })
 

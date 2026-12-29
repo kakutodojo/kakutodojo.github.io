@@ -20,7 +20,7 @@ import { SideSelector } from './side-selector'
 
 const VIEW_LABELS = {
   [DRILL_VIEW.CONTROLLER]: msg({ id: 'common.controller' }),
-  [DRILL_VIEW.HISTORY]: msg({ id: 'inputTrainer.options.inputHistory' }),
+  [DRILL_VIEW.HISTORY]: msg({ id: 'controller.history.title' }),
   [DRILL_VIEW.INSPECTOR]: msg({ id: 'inputTrainer.inspector.title' }),
 }
 

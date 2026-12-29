@@ -1,7 +1,6 @@
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { INPUT_EXERCISE_PHASE } from '@/engine/implementations/game-modes/input-exercise'
 import { CONTROLLER_DEVICE, getBindingLabel, getGamepadStartLabel, START_CONTROL } from '@/features/controller/bindings'
 import { LiveInputHistory } from '@/features/controller/components/live-input-history'
 import { LiveVirtualController } from '@/features/controller/components/live-virtual-controller'
@@ -11,7 +10,7 @@ import { PLAYER_SIDE_LABELS } from '@/features/training/option-labels'
 import { DETAIL_SEPARATOR } from '@/i18n/format'
 import { getAttemptFeedback, getLiveFeedback, type DrillFeedback, type FeedbackContext } from '../drill-feedback'
 import { DRILL_SIDE, DRILL_SIDES, type DrillOptions, type DrillSide } from '../drill-options'
-import type { Drill, DrillResult, DrillSnapshot } from '../drill-session'
+import { getAttemptHistory, isReadingPhase, type Drill, type DrillResult, type DrillSnapshot } from '../drill-session'
 import { DRILL_VIEW } from '../drill-views'
 import type { TrainerExercise } from '../exercises'
 import { getStageInputs } from '../input-tokens'
@@ -31,8 +30,7 @@ const RETRY_AS_LABELS = {
 
 function getShownFeedback({ phase, report }: DrillSnapshot, status: SessionStatus, latestFeedback: DrillFeedback | undefined, context: FeedbackContext): DrillFeedback | undefined {
   if (status === SESSION_STATUS.IDLE) return undefined
-  const isReading = phase === INPUT_EXERCISE_PHASE.LISTENING || phase === INPUT_EXERCISE_PHASE.READING
-  if (status === SESSION_STATUS.RUNNING && isReading) return getLiveFeedback(report, context)
+  if (status === SESSION_STATUS.RUNNING && isReadingPhase(phase)) return getLiveFeedback(report, context)
   return latestFeedback
 }
 
@@ -46,7 +44,7 @@ export function DrillRunner({ exercise, drill, options }: DrillRunnerProps) {
   const { game, scheme, settings } = useInputTrainer()
   const { i18n } = useLingui()
   const { views } = options
-  const { directionStyle, controllerNotation } = settings
+  const { directionStyle, controllerNotation, historyRows } = settings
   const { controllers: { recorder, pollDevices, gamepadIndex, gamepads }, bindings } = useTrainerControllers({ isPlaying: true })
   const { snapshot, liveInput, status, start, stop } = useInputSession({ recorder, pollDevices, createSession: drill.createSession })
   const { side } = snapshot
@@ -99,11 +97,10 @@ export function DrillRunner({ exercise, drill, options }: DrillRunnerProps) {
 
   const showController = views.includes(DRILL_VIEW.CONTROLLER)
   const showHistory = views.includes(DRILL_VIEW.HISTORY)
-  const monitor = (showController || showHistory) && <div className="drill-monitor">
-    {showController && <LiveVirtualController {...display} input={liveInput} directionStyle={directionStyle} showHeading />}
-    {showHistory && <LiveInputHistory {...display} runs={snapshot.attemptRuns} />}
-  </div>
-  const inspector = (views.includes(DRILL_VIEW.INSPECTOR) || inspectRequests > 0) && (showResults || snapshot.attempts.length > 0) &&
+  const showInspector = views.includes(DRILL_VIEW.INSPECTOR) || inspectRequests > 0
+  const { runs: historyRuns, attemptNumber: historyAttemptNumber } = useMemo(() => getAttemptHistory(snapshot, selectedResult), [snapshot, selectedResult])
+  const historyLabel = historyAttemptNumber === undefined ? undefined : i18n.t('inputTrainer.history.attempt', { number: historyAttemptNumber })
+  const inspector = showInspector &&
     <AttemptInspector
       gameId={game.id}
       scheme={scheme}
@@ -116,15 +113,19 @@ export function DrillRunner({ exercise, drill, options }: DrillRunnerProps) {
       onSelectResult={setSelectedResult}
       inspectorRef={inspectorRef}
     />
+  const reviewAside = (showHistory || showResults) && <div className="drill-review-aside">
+    {showHistory && <LiveInputHistory key={historyAttemptNumber} {...display} runs={historyRuns} label={historyLabel} visibleRows={historyRows} />}
+    {showResults && <DrillSummary attempts={snapshot.attempts} side={side} isStopped={status === SESSION_STATUS.STOPPED} {...context} controllerNotation={controllerNotation} onInspectAttempt={inspectAttempt} />}
+  </div>
 
   return <DrillLayout exercise={exercise} side={side}>
     <div className="drill-workspace" data-review={showResults}>
       <DrillStatus snapshot={snapshot} status={status} stages={stages} reps={options.reps} configuration={configuration} actions={actions} feedback={getShownFeedback(snapshot, status, latestFeedback, context)} />
-      {monitor}
+      {showController && <LiveVirtualController {...display} input={liveInput} directionStyle={directionStyle} showHeading />}
     </div>
-    {(showResults || inspector) && <div className="drill-review">
+    {(inspector || reviewAside) && <div className="drill-review">
       {inspector}
-      {showResults && <DrillSummary attempts={snapshot.attempts} side={side} isStopped={status === SESSION_STATUS.STOPPED} {...context} controllerNotation={controllerNotation} onInspectAttempt={inspectAttempt} />}
+      {reviewAside}
     </div>}
   </DrillLayout>
 }

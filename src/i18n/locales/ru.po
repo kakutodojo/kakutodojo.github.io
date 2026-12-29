@@ -214,8 +214,9 @@ msgid "controller.history.empty"
 msgstr "Здесь появится ввод каждой попытки."
 
 #: src/features/controller/components/live-input-history.tsx
+#: src/features/input-trainer/components/drill-options-panel.tsx
 msgid "controller.history.title"
-msgstr "Последний ввод"
+msgstr "История ввода"
 
 #: src/features/controller/components/live-virtual-controller.tsx
 msgid "controller.live.title"
@@ -1046,6 +1047,10 @@ msgstr "Попытка {number}"
 msgid "inputTrainer.feedback.wrongInput"
 msgstr "Приём вышел с {used}. В этом упражнении засчитывается только {counted}."
 
+#: src/features/input-trainer/components/drill-runner.tsx
+msgid "inputTrainer.history.attempt"
+msgstr "Попытка {number}"
+
 #: src/features/input-trainer/components/attempt-inspector.tsx
 msgid "inputTrainer.inspector.attemptFailed"
 msgstr "Попытка {number}: неудачно"
@@ -1182,10 +1187,6 @@ msgid "inputTrainer.options.inputDelay"
 msgstr "Задержка ввода (кадры)"
 
 #: src/features/input-trainer/components/drill-options-panel.tsx
-msgid "inputTrainer.options.inputHistory"
-msgstr "История ввода"
-
-#: src/features/input-trainer/components/drill-options-panel.tsx
 msgid "inputTrainer.options.moveTime"
 msgstr "Время на каждый приём (секунды)"
 
@@ -1285,6 +1286,10 @@ msgstr "{game}: настройки тренажёра"
 #: src/pages/trainer-settings-page.tsx
 msgid "inputTrainer.settings.help"
 msgstr "Значения по умолчанию для всех упражнений этой игры. Ссылка может их переопределить."
+
+#: src/features/input-trainer/components/trainer-settings-panel.tsx
+msgid "inputTrainer.settings.historyRows"
+msgstr "Строки истории ввода"
 
 #: src/features/input-trainer/components/trainer-settings-panel.tsx
 msgid "inputTrainer.settings.moveNotation"
@@ -1441,6 +1446,18 @@ msgstr "Обратный отсчёт"
 #: src/features/input-trainer/components/drill-status.tsx
 msgid "inputTrainer.status.go"
 msgstr "Старт!"
+
+#: src/features/input-trainer/components/drill-status.tsx
+msgid "inputTrainer.status.hintActive"
+msgstr "Выполните показанный ввод до конца таймера."
+
+#: src/features/input-trainer/components/drill-status.tsx
+msgid "inputTrainer.status.hintCountdown"
+msgstr "Дождитесь «Старт!» перед вводом. Ранний ввод не засчитывается."
+
+#: src/features/input-trainer/components/drill-status.tsx
+msgid "inputTrainer.status.hintReady"
+msgstr "Начните упражнение и дождитесь «Старт!» перед каждым вводом. Здесь появится разбор каждой попытки."
 
 #: src/features/input-trainer/components/drill-status.tsx
 msgid "inputTrainer.status.inputToEnter"

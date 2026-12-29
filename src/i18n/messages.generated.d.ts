@@ -129,6 +129,7 @@ interface MessageValues {
   'inputTrainer.feedback.transitionSlow': { from: string | number; to: string | number; duration: string | number }
   'inputTrainer.feedback.tryNumber': { number: string | number }
   'inputTrainer.feedback.wrongInput': { used: string | number; counted: string | number }
+  'inputTrainer.history.attempt': { number: string | number }
   'inputTrainer.inspector.attemptFailed': { number: string | number }
   'inputTrainer.inspector.attemptSucceeded': { number: string | number }
   'inputTrainer.inspector.attemptSucceededWithGrade': { number: string | number; grade: string | number }
@@ -381,7 +382,6 @@ declare module '@lingui/core' {
       | 'inputTrainer.options.firstTryOnly'
       | 'inputTrainer.options.firstTryOnlyHelp'
       | 'inputTrainer.options.inputDelay'
-      | 'inputTrainer.options.inputHistory'
       | 'inputTrainer.options.moveTime'
       | 'inputTrainer.options.playerSide'
       | 'inputTrainer.options.reps'
@@ -404,6 +404,7 @@ declare module '@lingui/core' {
       | 'inputTrainer.searchSelect.noMatch'
       | 'inputTrainer.settings.drillDefaults'
       | 'inputTrainer.settings.help'
+      | 'inputTrainer.settings.historyRows'
       | 'inputTrainer.settings.moveNotation'
       | 'inputTrainer.settings.notation.arrows'
       | 'inputTrainer.settings.notation.letters'
@@ -423,6 +424,9 @@ declare module '@lingui/core' {
       | 'inputTrainer.status.complete'
       | 'inputTrainer.status.countdown'
       | 'inputTrainer.status.go'
+      | 'inputTrainer.status.hintActive'
+      | 'inputTrainer.status.hintCountdown'
+      | 'inputTrainer.status.hintReady'
       | 'inputTrainer.status.inputToEnter'
       | 'inputTrainer.status.ready'
       | 'inputTrainer.status.rep'

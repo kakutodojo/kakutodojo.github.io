@@ -214,8 +214,9 @@ msgid "controller.history.empty"
 msgstr "The inputs of each attempt appear here."
 
 #: src/features/controller/components/live-input-history.tsx
+#: src/features/input-trainer/components/drill-options-panel.tsx
 msgid "controller.history.title"
-msgstr "Recent inputs"
+msgstr "Input history"
 
 #: src/features/controller/components/live-virtual-controller.tsx
 msgid "controller.live.title"
@@ -1046,6 +1047,10 @@ msgstr "Try {number}"
 msgid "inputTrainer.feedback.wrongInput"
 msgstr "The move came out with {used}. This drill counts only {counted}."
 
+#: src/features/input-trainer/components/drill-runner.tsx
+msgid "inputTrainer.history.attempt"
+msgstr "Attempt {number}"
+
 #: src/features/input-trainer/components/attempt-inspector.tsx
 msgid "inputTrainer.inspector.attemptFailed"
 msgstr "Attempt {number}: failed"
@@ -1182,10 +1187,6 @@ msgid "inputTrainer.options.inputDelay"
 msgstr "Input delay (frames)"
 
 #: src/features/input-trainer/components/drill-options-panel.tsx
-msgid "inputTrainer.options.inputHistory"
-msgstr "Input history"
-
-#: src/features/input-trainer/components/drill-options-panel.tsx
 msgid "inputTrainer.options.moveTime"
 msgstr "Time for each move (seconds)"
 
@@ -1285,6 +1286,10 @@ msgstr "{game} trainer settings"
 #: src/pages/trainer-settings-page.tsx
 msgid "inputTrainer.settings.help"
 msgstr "Defaults for every drill of this game. A link can override them."
+
+#: src/features/input-trainer/components/trainer-settings-panel.tsx
+msgid "inputTrainer.settings.historyRows"
+msgstr "Input history rows"
 
 #: src/features/input-trainer/components/trainer-settings-panel.tsx
 msgid "inputTrainer.settings.moveNotation"
@@ -1441,6 +1446,18 @@ msgstr "Countdown"
 #: src/features/input-trainer/components/drill-status.tsx
 msgid "inputTrainer.status.go"
 msgstr "Go!"
+
+#: src/features/input-trainer/components/drill-status.tsx
+msgid "inputTrainer.status.hintActive"
+msgstr "Enter the shown input before time runs out."
+
+#: src/features/input-trainer/components/drill-status.tsx
+msgid "inputTrainer.status.hintCountdown"
+msgstr "Wait for “Go!” before entering the input. Early inputs do not count."
+
+#: src/features/input-trainer/components/drill-status.tsx
+msgid "inputTrainer.status.hintReady"
+msgstr "Start the drill and wait for “Go!” before each input. Feedback for each attempt appears here."
 
 #: src/features/input-trainer/components/drill-status.tsx
 msgid "inputTrainer.status.inputToEnter"

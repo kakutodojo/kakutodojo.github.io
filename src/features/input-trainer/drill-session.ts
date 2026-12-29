@@ -26,7 +26,7 @@ const PLAYER_ID = 'p1'
 export const FIRST_ATTEMPT_NUMBER = 1
 const VALIDATION_SEED = 1
 const LARGEST_COUNTDOWN_SHARE = 0.5
-const DISPLAYED_RUNS = 12
+const RELEASE_ROW_FRAMES = 1
 
 export type InputBeforeGo = {
   directions: readonly DirectionStep[]
@@ -40,6 +40,7 @@ export type DrillAttempt = RecordedAttempt & {
   runs: InputRuns
   timing: AttemptTiming
   ignoredTicks: readonly number[]
+  releaseTick?: number
 }
 
 export type DrillSnapshot = {
@@ -52,6 +53,11 @@ export type DrillSnapshot = {
   endedAttempt?: DrillAttempt
   attempts: readonly DrillAttempt[]
   attemptRuns: InputRuns
+  attemptNumber?: number
+}
+
+export function isReadingPhase(phase: DrillSnapshot['phase']): boolean {
+  return phase === INPUT_EXERCISE_PHASE.LISTENING || phase === INPUT_EXERCISE_PHASE.READING
 }
 
 export type Drill = {
@@ -158,6 +164,13 @@ function addLaterInputs(open: OpenInputs, readRuns: InputRuns): InputRuns {
   const allRuns = mergeEqualRuns([...runs, ...laterRuns, ...getHeldIntoNextAttempt(last, readRuns, open)])
   const lastInput = allRuns.filter((run) => hasInput(run))
   return clipRuns(allRuns, 0, Math.max(endTick, getLastTick(lastInput)))
+}
+
+function getReleaseTick(runs: InputRuns, readRuns: InputRuns, { limitTick, nextStartTick = Infinity }: OpenInputs): number | undefined {
+  const last = runs.at(-1)
+  if (!last || !hasInput(last)) return undefined
+  const releaseTick = getLastTick(runs) + 1
+  return clipRuns(readRuns, releaseTick, Math.min(limitTick, nextStartTick - 1)).length > 0 ? releaseTick : undefined
 }
 
 function isSameSnapshot(first: DrillSnapshot, second: DrillSnapshot): boolean {
@@ -294,10 +307,7 @@ function startSession(definition: DrillSessionDefinition, options: DrillSessionO
   }
   const isFinished = () => getPhase(getExercise()) === INPUT_EXERCISE_PHASE.COMPLETE
 
-  const isOpen = (current: ReturnType<typeof getExercise>) => {
-    const phase = getPhase(current)
-    return phase === INPUT_EXERCISE_PHASE.LISTENING || phase === INPUT_EXERCISE_PHASE.READING
-  }
+  const isOpen = (current: ReturnType<typeof getExercise>) => isReadingPhase(getPhase(current))
 
   const getRunsSinceGo = (current: ReturnType<typeof getExercise>, toTick: number): InputRuns => {
     const goTick = getGoTick(current)
@@ -310,7 +320,7 @@ function startSession(definition: DrillSessionDefinition, options: DrillSessionO
     const { verdict } = current.exercise
     const isWaitingForCancel = hasCancelledMove && verdict?.success === false
     const endTick = isWaitingForCancel ? state.tick : verdict?.command.tick ?? state.tick
-    return isOpen(current) ? getRunsSinceGo(current, endTick).slice(-DISPLAYED_RUNS) : endedRuns
+    return isOpen(current) ? getRunsSinceGo(current, endTick) : endedRuns
   }
 
   const getTimeLeft = (current: ReturnType<typeof getExercise>): DrillSnapshot['timeLeft'] => {
@@ -357,7 +367,7 @@ function startSession(definition: DrillSessionDefinition, options: DrillSessionO
       timing,
       ignoredTicks: heldBeforeGo ? [attemptStartedAtTick] : [],
     }]
-    endedRuns = runs.slice(-DISPLAYED_RUNS)
+    endedRuns = runs
     openInputs.set(attempts.length - 1, { runs, endTick: result.tick, limitTick: getRecordingTicks(recorded.times).limitTick })
   }
 
@@ -371,9 +381,11 @@ function startSession(definition: DrillSessionDefinition, options: DrillSessionO
       const isGrowing = getLastTick(runs) === state.tick
       const isClosed = state.tick >= open.limitTick || (!isGrowing && nextStartTick !== undefined && state.tick >= nextStartTick)
       const savedRuns = attempts[index]?.runs ?? []
+      const releaseTick = getReleaseTick(runs, readRuns, open)
+      const hasNewRelease = releaseTick !== attempts[index]?.releaseTick
       const hasNewRun = runs.length !== savedRuns.length || (!isGrowing && getLastTick(runs) !== getLastTick(savedRuns))
-      if (index === attempts.length - 1 && (isGrowing || hasNewRun)) endedRuns = runs.slice(-DISPLAYED_RUNS)
-      if (isClosed || hasNewRun) attempts = attempts.map((attempt, attemptIndex) => attemptIndex === index ? { ...attempt, runs } : attempt)
+      if (index === attempts.length - 1 && (isGrowing || hasNewRun)) endedRuns = runs
+      if (isClosed || hasNewRun || hasNewRelease) attempts = attempts.map((attempt, attemptIndex) => attemptIndex === index ? { ...attempt, runs, releaseTick } : attempt)
       if (isClosed) openInputs.delete(index)
       else openInputs.set(index, open)
     }
@@ -411,6 +423,7 @@ function startSession(definition: DrillSessionDefinition, options: DrillSessionO
         endedAttempt: isOver ? attempts.at(-1) : undefined,
         attempts,
         attemptRuns: getAttemptRuns(current),
+        attemptNumber: isOpen(current) ? attempts.length + FIRST_ATTEMPT_NUMBER : attempts.length || undefined,
       }
       if (!shown || !isSameSnapshot(shown, next)) shown = next
       return shown
@@ -428,6 +441,19 @@ function resolveCommands(session: SessionDefinition<SignFacing>) {
     const seconds = getShortestTimeoutSeconds(error.requiredFrames)
     throw new TranslatedError((i18n) => i18n.t('inputTrainer.options.moveTimeTooShort', { seconds }))
   }
+}
+
+export function getAttemptHistory(
+  { attempts, attemptRuns, attemptNumber }: Pick<DrillSnapshot, 'attempts' | 'attemptRuns' | 'attemptNumber'>,
+  selectedResult: DrillResult | undefined,
+): { runs: InputRuns; attemptNumber?: number } {
+  const selectedIndex = attempts.findIndex(({ result }) => result === selectedResult)
+  const shownNumber = selectedIndex < 0 ? attemptNumber : selectedIndex + FIRST_ATTEMPT_NUMBER
+  const ended = shownNumber === undefined ? undefined : attempts[shownNumber - FIRST_ATTEMPT_NUMBER]
+  const runs = ended && shownNumber !== attemptNumber ? ended.runs : attemptRuns
+  if (ended?.releaseTick === undefined) return { runs, attemptNumber: shownNumber }
+  const release = { direction: NEUTRAL_INPUT.direction, held: NEUTRAL_INPUT.held, startTick: ended.releaseTick, frames: RELEASE_ROW_FRAMES }
+  return { runs: [...runs, release], attemptNumber: shownNumber }
 }
 
 export function createDrill(definition: DrillDefinition): Drill {

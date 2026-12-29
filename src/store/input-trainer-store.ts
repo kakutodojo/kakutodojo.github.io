@@ -2,21 +2,14 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { isIntegerAtLeast, isRecord } from '@/engine'
 import { RESERVED_KEYS, type ControllerBindings } from '@/features/controller/bindings'
-import { DIRECTION_DISPLAY_STYLE, type DirectionDisplayStyle } from '@/features/controller/direction-display-style'
-import { parseDrillSearch, type DrillSettings } from '@/features/input-trainer/drill-options'
+import { DIRECTION_DISPLAY_STYLE } from '@/features/controller/direction-display-style'
+import { parseDrillSearch, readInteger } from '@/features/input-trainer/drill-options'
+import { HISTORY_ROWS, type TrainerSettings } from '@/features/input-trainer/trainer-settings'
 import { BINDING_LAYOUTS, CONTROLLER_NOTATIONS } from '@/features/training/constants'
-import type { BindingLayout, ControllerNotation, GameId, SchemeSettingsKey, SparseRecord } from '@/features/training/types'
-import { isNotationProfileId, type NotationProfileId } from '@/lib/notation-profiles'
+import type { GameId, SchemeSettingsKey, SparseRecord } from '@/features/training/types'
+import { isNotationProfileId } from '@/lib/notation-profiles'
 
 const TRAINER_SETTINGS_STORAGE_KEY = 'dojo-input-trainer-settings'
-
-export type TrainerSettings = DrillSettings & {
-  notationProfile?: NotationProfileId
-  directionStyle?: DirectionDisplayStyle
-  controllerLayout?: BindingLayout
-  controllerNotation?: ControllerNotation
-  character?: string
-}
 
 type InputTrainerStore = {
   settings: SparseRecord<GameId, TrainerSettings>
@@ -40,6 +33,7 @@ function readSettings(value: unknown): TrainerSettings | undefined {
     controllerLayout: readOption(value.controllerLayout, BINDING_LAYOUTS),
     controllerNotation: readOption(value.controllerNotation, CONTROLLER_NOTATIONS),
     character: typeof value.character === 'string' && value.character !== '' ? value.character : undefined,
+    historyRows: readInteger(value.historyRows, HISTORY_ROWS.MIN, HISTORY_ROWS.MAX),
   }
 }
 

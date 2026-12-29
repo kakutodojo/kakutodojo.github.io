@@ -15,7 +15,7 @@ import { getAttemptInputs } from './attempt-inputs'
 import { getEarlyPresses } from './attempt-cause'
 import { getAttemptFeedback, getAttemptReview, getLiveFeedback } from './drill-feedback'
 import { DRILL_SIDE, DRILL_SIDES, PAUSE_SECONDS, resolveDrillOptions, type DrillSearch, type DrillSide } from './drill-options'
-import { createDrill, describeExercise, type DrillAttempt, type DrillGame } from './drill-session'
+import { createDrill, describeExercise, getAttemptHistory, type DrillAttempt, type DrillGame } from './drill-session'
 import { isExerciseAvailable } from './exercises'
 import { isDrillView } from './drill-views'
 import { getStageInputs, joinTaps } from './input-tokens'
@@ -492,6 +492,71 @@ describe('createDrill', () => {
     expect(getFrames(), 'the last input to its end, and what came after it').toEqual([[1], [2], [2, 'LP'], [1], [3, 'MK']])
     run('2')
     expect(getFrames()).toEqual([[1]])
+  })
+
+  it('keeps every input row of a long attempt and switches input history per selected attempt', () => {
+    const { session, run } = startDrill(FIREBALL_INPUT, { reps: 3, pause: PAUSE_SECONDS.MIN })
+    const withRelease = (runs: InputRuns) => [...runs, { direction: {}, held: [], startTick: expect.any(Number) as number, frames: 1 }]
+    expect(getAttemptHistory(session.getSnapshot(), undefined)).toEqual({ runs: [], attemptNumber: undefined })
+
+    const shortCountdownFrames = 15
+    const directionPairs = 7
+    const shortCountdown = `${NEUTRAL_FRAME}*${shortCountdownFrames} `
+    const repeatedDirections = `2 ${NEUTRAL_FRAME} `.repeat(directionPairs)
+    run(`${shortCountdown}${repeatedDirections}`)
+    const liveFirst = getAttemptHistory(session.getSnapshot(), undefined)
+    expect(liveFirst.attemptNumber).toBe(1)
+    expect(liveFirst.runs).toHaveLength(directionPairs * 2)
+
+    run('2 3 6+LP 5-LP 5*10')
+    const afterFirst = session.getSnapshot()
+    expect(afterFirst.attempts).toHaveLength(1)
+    expect(afterFirst.attempts[0]!.runs).toHaveLength(17)
+    expect(afterFirst.attemptRuns).toEqual(afterFirst.attempts[0]!.runs)
+    expect(getAttemptHistory(afterFirst, undefined)).toEqual({ runs: withRelease(afterFirst.attemptRuns), attemptNumber: 1 })
+
+    run('5*25 2')
+    const liveSecond = getAttemptHistory(session.getSnapshot(), undefined)
+    expect(liveSecond.attemptNumber).toBe(2)
+    expect(liveSecond.runs).toHaveLength(2)
+
+    run('5+LP 5-LP 5*35 2')
+    const duringThird = session.getSnapshot()
+    expect(duringThird.attempts).toHaveLength(2)
+    expect(getAttemptHistory(duringThird, undefined)).toEqual({ runs: duringThird.attemptRuns, attemptNumber: 3 })
+    expect(getAttemptHistory(duringThird, duringThird.attempts[0]!.result)).toEqual({
+      runs: withRelease(duringThird.attempts[0]!.runs),
+      attemptNumber: 1,
+    })
+    expect(getAttemptHistory(duringThird, duringThird.attempts[1]!.result), 'the latest ended attempt while the next one is open').toEqual({
+      runs: withRelease(duringThird.attempts[1]!.runs),
+      attemptNumber: 2,
+    })
+
+    run('3 6+LP 5-LP 5*10')
+    const finished = session.getSnapshot()
+    expect(finished.attempts).toHaveLength(3)
+    expect(getAttemptHistory(finished, undefined)).toEqual({ runs: withRelease(finished.attemptRuns), attemptNumber: 3 })
+    expect(getAttemptHistory(finished, finished.attempts[0]!.result)).toEqual({
+      runs: withRelease(finished.attempts[0]!.runs),
+      attemptNumber: 1,
+    })
+    expect(getAttemptHistory(finished, finished.attempts[2]!.result)).toEqual({
+      runs: withRelease(finished.attemptRuns),
+      attemptNumber: 3,
+    })
+  })
+
+  it.each([
+    ['ends with 1 frame of neutral after the release', '6+LP 6*3 5-LP 5*20', [[4, 'LP'], [1]]],
+    ['moves the release after a later press', '6+LP 5-LP 5*4 5+MP 5-MP 5*20', [[1, 'LP'], [5], [1, 'MP'], [1]]],
+    ['shows no release while the button is held', '6+LP 6*3', [[4, 'LP']]],
+    ['shows no release of a button held past the recording limit', `6+LP 6*${PRESS_RECORDING_LIMIT_FRAMES} 5-LP 5*5`, [[PRESS_RECORDING_LIMIT_FRAMES + 1, 'LP']]],
+  ])('%s in the input history', (_, frames, inputs) => {
+    const { session, run } = startDrill(FIREBALL_INPUT)
+    run(`${COUNTDOWN}2 3 ${frames}`)
+    const { runs } = getAttemptHistory(session.getSnapshot(), undefined)
+    expect(runs.slice(2).map(({ frames: count, held }) => [count, ...held])).toEqual(inputs)
   })
 
   it('counts the last input until its buttons are let go, for up to 1 second after the move', () => {

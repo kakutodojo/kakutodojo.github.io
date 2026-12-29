@@ -8,11 +8,14 @@ import {
   expectNoHorizontalOverflow,
 } from './responsive-assertions'
 import {
+  ATTEMPT_INSPECTOR_LABEL,
   BINDING_GROUP_CLASSES,
   BROWSER_LOCALES,
   CONTROLLER_LAYOUT_BY_ID,
   DRILL_FIRST_SUCCESS_LABEL,
+  DRILL_HISTORY_LABEL,
   DRILL_KEYS_LABEL,
+  DRILL_PASS_GRADE,
   DRILL_PAUSE_LABELS,
   DRILL_RETRY_LABELS,
   DRILL_START_LABEL,
@@ -50,12 +53,27 @@ const MENU_WIDTH_TOLERANCE_PX = 1
 const INTRINSIC_MENU_WIDTH_STYLE = 'width: max-content; max-width: none'
 const INPUT_BUILDER_TOGGLE = '.open-input-builder'
 const VISIBLE_ACTION_MENUS = '.input-action-button select:visible'
-const DRILL_FEEDBACK_SELECTOR = '.drill-feedback'
+const DRILL_SELECTORS = {
+  actions: '.drill-actions',
+  feedback: '.drill-feedback',
+  feedbackSlot: '.drill-feedback-slot',
+  review: '.drill-review',
+} as const
+const SINGLE_ATTEMPT_DRILL_PATH = `${INPUT_TRAINER_PATHS.drill}?reps=1`
 const ACTION_MENU_VIEWPORTS = RESPONSIVE_VIEWPORTS.filter(({ width }) => width >= VIEWPORTS.mobile.width)
 const SCHEME_BUTTON_LABELS = { Classic: /Classic|Классическая/, Modern: /Modern|Современная/ } as const
 const DESKTOP_VIEWPORTS = [VIEWPORTS.desktop, VIEWPORTS.largeDesktop] as const
 const ACTION_GRID_VIEWPORTS = [VIEWPORTS.narrowMobile, VIEWPORTS.mobile, ...DESKTOP_VIEWPORTS] as const
 const TRAINER_VIEWPORTS = [...ACTION_GRID_VIEWPORTS, VIEWPORTS.breakpointEdge, VIEWPORTS.wideBreakpointEdge]
+const DRILL_FOOTER_WIDTHS = {
+  narrowMobile: VIEWPORTS.narrowMobile.width,
+  mobile: VIEWPORTS.mobile.width,
+  wideMobile: 420,
+  breakpointEdge: VIEWPORTS.breakpointEdge.width,
+  aboveWideBreakpoint: 940,
+  smallDesktop: 1280,
+  desktop: VIEWPORTS.desktop.width,
+} as const
 const MOBILE_CONTROLLER_VIEWPORTS = [VIEWPORTS.narrowMobile, VIEWPORTS.mobile] as const
 
 const PLAYBACK_CASES = Object.values(GAME_CASES)
@@ -99,6 +117,10 @@ function expectSameColumn(first: { x: number; width: number }, second: { x: numb
 
 function expectBelow(upper: { y: number; height: number }, lower: { y: number }, name: string) {
   expect(lower.y, name).toBeGreaterThanOrEqual(upper.y + upper.height - VISUAL_ALIGNMENT_TOLERANCE_PX)
+}
+
+function isRightOf(left: { x: number; width: number }, right: { x: number }) {
+  return right.x >= left.x + left.width - VISUAL_ALIGNMENT_TOLERANCE_PX
 }
 
 test('keeps every page within standard viewport widths', async ({ page }) => {
@@ -241,7 +263,7 @@ for (const viewport of TRAINER_VIEWPORTS) {
     await page.setViewportSize(viewport)
     await page.goto(INPUT_TRAINER_PATHS.settings)
     await page.getByRole('button', { name: 'Pad', exact: true }).click()
-    await page.goto(`${INPUT_TRAINER_PATHS.drill}?reps=1&pause=0.5`)
+    await page.goto(`${SINGLE_ATTEMPT_DRILL_PATH}&pause=0.5`)
     await startDrill(page)
     const statusRegion = page.getByRole('region', { name: DRILL_STATUS_LABEL })
     await expect(statusRegion.getByRole('button')).toHaveText([DRILL_STOP_LABEL])
@@ -250,23 +272,40 @@ for (const viewport of TRAINER_VIEWPORTS) {
     const summary = page.getByRole('region', { name: DRILL_SUMMARY_LABEL })
     await expect(summary).toContainText('1 of 1')
     const result = statusRegion.getByRole('status')
-    await expect(result).toContainText('1 of 1 successful')
-    await expect(result).toContainText(/(Perfect|Near-perfect|Good|Fair)/)
+    await expect(statusRegion).toContainText('1 of 1 successful')
+    await expect(result).toContainText(DRILL_PASS_GRADE)
     const retry = statusRegion.getByRole('button', { name: DRILL_RETRY_LABELS.withEnter })
     const retryOther = statusRegion.getByRole('button', { name: DRILL_RETRY_LABELS.asPlayerTwo, exact: true })
     await expect(retry).toBeVisible()
     await expect(retryOther).toBeInViewport()
-    const grade = result.locator(DRILL_FEEDBACK_SELECTOR)
-    expectBelow((await retry.boundingBox())!, (await grade.boundingBox())!, 'Retry stays above the grade')
-    expectBelow((await retryOther.boundingBox())!, (await grade.boundingBox())!, 'Opposite-side retry stays above the grade')
+    const grade = result.locator(DRILL_SELECTORS.feedback)
+    const [gradeBounds, retryBounds, retryOtherBounds] = await Promise.all([grade.boundingBox(), retry.boundingBox(), retryOther.boundingBox()])
+    if (viewport.width >= VIEWPORTS.desktop.width) {
+      expectSameRow(gradeBounds!, retryBounds!, 'Retry aligns beside the grade on desktop')
+      expect(isRightOf(gradeBounds!, retryBounds!), 'Retry sits to the right of the grade').toBe(true)
+      expectSameRow(gradeBounds!, retryOtherBounds!, 'Opposite-side retry aligns beside the grade on desktop')
+    } else {
+      for (const [label, buttonBounds] of [['Retry', retryBounds!], ['Opposite-side retry', retryOtherBounds!]] as const) {
+        if (!isRightOf(gradeBounds!, buttonBounds)) expectBelow(gradeBounds!, buttonBounds, `${label} stays clear of the grade`)
+      }
+    }
     await expect(statusRegion.getByRole('button')).toHaveCount(2)
+    const history = page.getByRole('region', { name: DRILL_HISTORY_LABEL })
+    const inspector = page.getByRole('region', { name: ATTEMPT_INSPECTOR_LABEL })
     await expectNoElementOverflow(summary, 'completed drill summary')
+    await expectNoElementOverflow(history, 'completed drill input history')
     await expectNoElementOverflow(statusRegion, 'completed drill status')
     await expectNoElementOverflow(result, 'completed drill feedback')
     await expectNoElementOverflow(grade, 'completed drill badge')
     if (viewport.width >= VIEWPORTS.desktop.width) {
       await expect(summary).toBeInViewport()
-      await expect(page.getByRole('region', { name: 'Attempt inspector' })).toBeInViewport()
+      await expect(inspector).toBeInViewport()
+      await expect(history).toBeInViewport()
+      const [inspectorBounds, historyBounds, summaryBounds] = await Promise.all([inspector.boundingBox(), history.boundingBox(), summary.boundingBox()])
+      expect(Math.abs(inspectorBounds!.y - historyBounds!.y), 'input history aligns with the top of Attempt inspector').toBeLessThanOrEqual(VISUAL_ALIGNMENT_TOLERANCE_PX)
+      expectBelow(historyBounds!, summaryBounds!, 'input history sits above Drill summary')
+    } else {
+      expectBelow((await history.boundingBox())!, (await inspector.boundingBox())!, 'input history sits above Attempt inspector')
     }
     await summary.getByRole('button', { name: DRILL_STATS_LABEL }).click()
     await expect(page.getByRole('table', { name: 'Timing between inputs' })).toBeVisible()
@@ -286,9 +325,43 @@ for (const viewport of TRAINER_VIEWPORTS) {
   })
 }
 
+for (const locale of LOCALES) {
+  test.describe(`drill status in ${locale}`, () => {
+    test.use({ locale: BROWSER_LOCALES[locale] })
+
+    for (const width of Object.values(DRILL_FOOTER_WIDTHS)) {
+      test(`keeps the drill buttons and the review still at ${width}px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: VIEWPORTS.desktop.height })
+        await page.goto(SINGLE_ATTEMPT_DRILL_PATH)
+        const actions = page.locator(DRILL_SELECTORS.actions)
+        const review = page.locator(DRILL_SELECTORS.review)
+        const slot = page.locator(DRILL_SELECTORS.feedbackSlot)
+        const getOffsets = async () => {
+          const [slotBounds, ...bounds] = await Promise.all([slot, actions, review].map(async (locator) => locator.boundingBox()))
+          return bounds.map((box) => box!.y - slotBounds!.y)
+        }
+        const expectStill = async (message: string) => {
+          for (const [index, offset] of (await getOffsets()).entries()) {
+            expect(Math.abs(offset - readyOffsets[index]!), message).toBeLessThanOrEqual(VISUAL_ALIGNMENT_TOLERANCE_PX)
+          }
+        }
+        await expect(actions).toBeVisible()
+        const readyOffsets = await getOffsets()
+        await actions.getByRole('button').click()
+        await expect(page.getByRole('progressbar')).toBeVisible()
+        await expectStill('starting a drill')
+        if (width <= VIEWPORTS.wideBreakpointEdge.width) return
+        await actions.getByRole('button').click()
+        await expect(actions.getByRole('button')).toHaveCount(2)
+        await expectStill('stopping a drill')
+      })
+    }
+  })
+}
+
 test('keeps Stop in view after starting a drill on a short screen', async ({ page }) => {
   await page.setViewportSize({ width: VIEWPORTS.narrowMobile.width, height: 480 })
-  await page.goto(`${INPUT_TRAINER_PATHS.drill}?reps=1`)
+  await page.goto(SINGLE_ATTEMPT_DRILL_PATH)
   const status = page.getByRole('region', { name: DRILL_STATUS_LABEL })
   await status.getByRole('button', { name: DRILL_START_LABEL }).evaluate((button) => {
     const control = button as unknown as { scrollIntoView: (options: { block: 'start' }) => void }
@@ -310,7 +383,7 @@ for (const viewport of TRAINER_VIEWPORTS) {
     await expect(page.getByRole('button', { name: DRILL_FIRST_SUCCESS_LABEL })).toBeVisible()
     const stop = page.getByRole('button', { name: DRILL_STOP_LABEL, exact: true })
     await stop.dblclick()
-    await expect(page.getByText(DRILL_STOPPED_LABEL)).toBeVisible()
+    await expect(page.getByRole('status').getByText(DRILL_STOPPED_LABEL)).toBeVisible()
     await expect(stop).toBeHidden()
     await expect(page.getByRole('region', { name: DRILL_SUMMARY_LABEL })).toContainText('1 of 1')
   })

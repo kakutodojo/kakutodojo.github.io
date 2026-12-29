@@ -84,7 +84,7 @@ export function getShortestTimeoutSeconds(frames: number): number {
   return Math.ceil(frames * STEPS_PER_SECOND / DEFAULT_FRAMES_PER_SECOND) / STEPS_PER_SECOND
 }
 
-function readInteger(value: unknown, minimum: number, maximum: number): number | undefined {
+export function readInteger(value: unknown, minimum: number, maximum: number): number | undefined {
   return isIntegerAtLeast(value, minimum) && value <= maximum ? value : undefined
 }
 

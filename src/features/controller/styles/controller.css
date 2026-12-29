@@ -128,10 +128,19 @@
 .live-gate-trail line { stroke: var(--color-accent); stroke-width: 4; stroke-linecap: round; }
 @keyframes live-gate-trail { from { opacity: 0.7; } to { opacity: 0; } }
 
-.live-input-history { align-content: start; min-width: 0; }
-.live-input-history ol { max-height: 8.75rem; align-content: start; overflow-y: auto; scrollbar-color: var(--color-border-muted) transparent; }
-.live-input-history li { grid-template-columns: 2.25rem 1.5rem minmax(0, 1fr); min-height: 2rem; gap: 0.5rem; padding: 0.2rem 0.6rem; }
+.live-input-history { --history-row-height: 2rem; --history-row-gap: 0.25rem; align-content: start; min-width: 0; }
+.live-input-history-header { display: flex; min-width: 0; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.25rem 0.75rem; }
+.live-input-history-label { margin: 0; color: var(--color-text-muted); font-size: 0.85rem; font-weight: 700; }
+.live-input-history ol {
+  max-height: calc(var(--history-rows) * var(--history-row-height) + (var(--history-rows) - 1) * var(--history-row-gap));
+  gap: var(--history-row-gap);
+  align-content: start;
+  overflow-y: auto;
+  scrollbar-color: var(--color-border-muted) transparent;
+}
+.live-input-history li { grid-template-columns: 2.25rem 1.5rem minmax(0, 1fr); min-height: var(--history-row-height); gap: 0.5rem; padding: 0.2rem 0.6rem; }
 .live-input-history .history-frames { font-variant-numeric: tabular-nums; }
+.live-input-history .history-direction { line-height: 1; }
 
 @media (max-width: 43rem) {
   .binding-list, .binding-macros .binding-rows { grid-template-columns: minmax(0, 1fr); }

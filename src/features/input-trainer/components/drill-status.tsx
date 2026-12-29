@@ -2,6 +2,7 @@ import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react'
 import { INPUT_EXERCISE_PHASE } from '@/engine/implementations/game-modes/input-exercise'
 import { SESSION_STATUS, type SessionStatus } from '@/features/controller/use-input-session'
+import { DETAIL_SEPARATOR } from '@/i18n/format'
 import type { ReactNode } from 'react'
 import type { DrillFeedback } from '../drill-feedback'
 import type { DrillSnapshot } from '../drill-session'
@@ -14,6 +15,14 @@ const PHASE_LABELS = {
   [INPUT_EXERCISE_PHASE.READING]: GO_PROMPT,
   [INPUT_EXERCISE_PHASE.FEEDBACK]: msg({ id: 'inputTrainer.status.waitForNext' }),
   [INPUT_EXERCISE_PHASE.COMPLETE]: msg({ id: 'inputTrainer.status.complete' }),
+}
+const READY_HINT = msg({ id: 'inputTrainer.status.hintReady' })
+const ACTIVE_HINT = msg({ id: 'inputTrainer.status.hintActive' })
+const PHASE_HINTS: Partial<Record<DrillSnapshot['phase'], typeof READY_HINT>> = {
+  [INPUT_EXERCISE_PHASE.COUNTDOWN]: msg({ id: 'inputTrainer.status.hintCountdown' }),
+  [INPUT_EXERCISE_PHASE.LISTENING]: ACTIVE_HINT,
+  [INPUT_EXERCISE_PHASE.READING]: ACTIVE_HINT,
+  [INPUT_EXERCISE_PHASE.FEEDBACK]: ACTIVE_HINT,
 }
 
 type DrillStatusProps = {
@@ -42,7 +51,11 @@ export function DrillStatus({ snapshot, status, stages, reps, configuration, fee
   const nextRep = snapshot.phase === INPUT_EXERCISE_PHASE.FEEDBACK ? 0 : 1
   const currentRep = isStopped ? snapshot.attempts.length : Math.min(snapshot.attempts.length + nextRep, reps)
   const activePhaseLabel = isStopped ? i18n.t('inputTrainer.status.stopped') : i18n.t(PHASE_LABELS[snapshot.phase])
-  const phaseLabel = status === SESSION_STATUS.IDLE ? i18n.t('inputTrainer.status.ready') : activePhaseLabel
+  const statusLabel = status === SESSION_STATUS.IDLE ? i18n.t('inputTrainer.status.ready') : activePhaseLabel
+  const phaseLabel = showResults
+    ? [statusLabel, i18n.t('inputTrainer.status.successCount', { successes: snapshot.successes, attempts: snapshot.attempts.length })].join(DETAIL_SEPARATOR)
+    : statusLabel
+  const emptyHint = status === SESSION_STATUS.IDLE ? READY_HINT : PHASE_HINTS[snapshot.phase]
 
   return <section className="drill-status" aria-label={i18n.t('inputTrainer.status.title')}>
     <div className="drill-status-header">
@@ -72,11 +85,14 @@ export function DrillStatus({ snapshot, status, stages, reps, configuration, fee
       />
     </div>
     <div className="drill-status-footer">
-      {actions}
-      <div className="drill-live-feedback" role="status">
-        {feedback && <DrillFeedbackBadge feedback={feedback} />}
-        {showResults && <p>{i18n.t('inputTrainer.status.successCount', { successes: snapshot.successes, attempts: snapshot.attempts.length })}</p>}
+      <div className="drill-feedback-slot">
+        <div className="drill-live-feedback" role="status">
+          {showResults && <p className="drill-result-announcement">{phaseLabel}</p>}
+          {feedback && <DrillFeedbackBadge feedback={feedback} />}
+        </div>
+        {!feedback && emptyHint && <p className="drill-feedback-hint">{i18n.t(emptyHint)}</p>}
       </div>
+      {actions}
     </div>
   </section>
 }

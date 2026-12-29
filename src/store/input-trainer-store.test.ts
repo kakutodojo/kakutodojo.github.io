@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { HISTORY_ROWS } from '@/features/input-trainer/trainer-settings'
 import { toGameId, toSchemeSettingsKey } from '@/features/training/types'
 import { stubSavedState } from '@tests/saved-state'
 
@@ -17,22 +18,23 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('saved trainer settings', () => {
   it('drops values that cannot be used', async () => {
+    const validHistoryRows = 10
     expect(await load({
       settings: {
-        sf6: { side: 'old', inputDelayFrames: -1, notationProfile: 'retired', directionStyle: 3, controllerLayout: true, controllerNotation: 'none', character: '' },
-        other: { side: 'p2', inputDelayFrames: 4, character: 'ryu' },
+        sf6: { side: 'old', inputDelayFrames: -1, notationProfile: 'retired', directionStyle: 3, controllerLayout: true, controllerNotation: 'none', character: '', historyRows: HISTORY_ROWS.MAX + 1 },
+        other: { side: 'p2', inputDelayFrames: 4, character: 'ryu', historyRows: validHistoryRows },
         broken: null,
       },
       bindings: { 'sf6-classic': { keyboard: { LP: 'KeyT', MP: 3, HP: '' }, gamepad: { LP: 2, MP: -1, HP: '4' } }, 'sf6-modern': { keyboard: null } },
     })).toEqual({
-      settings: { sf6: {}, other: { side: 'p2', inputDelayFrames: 4, character: 'ryu' } },
+      settings: { sf6: {}, other: { side: 'p2', inputDelayFrames: 4, character: 'ryu', historyRows: validHistoryRows } },
       bindings: { 'sf6-classic': { keyboard: { LP: 'KeyT' }, gamepad: { LP: 2 } } },
     })
   })
 
   it('keeps every value that can be used', async () => {
     const settings = {
-      side: 'p1', inputDelayFrames: 0, notationProfile: 'arrows', directionStyle: 'gate', controllerLayout: 'gamepad', controllerNotation: 'xbox', character: 'ryu',
+      side: 'p1', inputDelayFrames: 0, notationProfile: 'arrows', directionStyle: 'gate', controllerLayout: 'gamepad', controllerNotation: 'xbox', character: 'ryu', historyRows: 12,
     }
     expect(await load({ settings: { sf6: settings } })).toEqual({ settings: { sf6: settings }, bindings: {} })
   })

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from 'playwright/test'
 import {
+  ATTEMPT_INSPECTOR_LABEL,
   BINDING_SELECTORS,
   CONTROLLER_LAYOUT_BY_ID,
   CONTROLLER_LAYOUTS,
@@ -7,8 +8,10 @@ import {
   DRILL_COMPLETE_LABEL,
   DRILL_FIRST_SUCCESS_LABEL,
   DRILL_GO_LABEL,
+  DRILL_HISTORY_LABEL,
   DRILL_KEY_HOLD_MS,
   DRILL_KEYS_LABEL,
+  DRILL_PASS_GRADE,
   DRILL_PAUSE_LABELS,
   DRILL_RETRY_LABELS,
   DRILL_START_LABEL,
@@ -34,9 +37,14 @@ import {
 const CUSTOMIZE_DRILL = 'Drill options'
 const BACK_TO_DRILL = 'Back to drill'
 const ASSIGNED_GAMEPAD_LABEL = 'Assigned gamepad'
-const ATTEMPT_INSPECTOR_LABEL = 'Attempt inspector'
 const ALL_EXERCISES_LABEL = 'All exercises'
 const INPUT_DELAY_LABEL = 'Input delay (frames)'
+const HISTORY_ROWS_LABEL = 'Input history rows'
+const HISTORY_ROWS_VALUES = { custom: '10', default: '5' } as const
+const HISTORY_ROWS_PROPERTY = '--history-rows'
+const HISTORY_ATTEMPT_LABELS = { first: 'Attempt 1', second: 'Attempt 2' } as const
+const DOWN_DIRECTION_LABEL = 'Down'
+const DOWN_FORWARD_DIRECTION_LABEL = 'Down-forward'
 const KEYBOARD_BINDINGS_LABEL = 'Keyboard bindings'
 const LIVE_CONTROLLER_LABEL = 'Live controller'
 const HELD_BUTTON_SELECTOR = '.live-button.is-held'
@@ -56,11 +64,10 @@ const TIMELINE_DRILL_OPTIONS = 'pause=0.5&delay=0'
 const SINGLE_ATTEMPT_TIMELINE_PATH = `${INPUT_TRAINER_PATHS.drill}?reps=1&${TIMELINE_DRILL_OPTIONS}`
 const NARROW_TIMELINE_VIEWPORT = { width: 360, height: 480 }
 const NARROW_TIMELINE_TIMEOUT_SECONDS = 2.5
-const TIMELINE_EDGE_TOLERANCE_PX = 1
+const POSITION_TOLERANCE_PX = 1
 const MIN_HELD_BUTTON_FRAMES = 40
 const LIGHT_PUNCH_LABEL = SF6_SCHEME_CASES.classic.representativeAction
 const TIMELINE_SCROLL_LABEL = 'Scrollable frame timeline'
-const RECENT_INPUTS_LABEL = 'Recent inputs'
 const WAIT_FOR_GO_LABEL = 'Wait for “Go!”'
 const SECOND_FAILED_ATTEMPT_LABEL = 'Attempt 2: failed'
 const CAPPED_PRESS_LABEL = '> 1 s'
@@ -129,18 +136,34 @@ test('uses Classic when the selected scheme has no input practice', async ({ pag
 
 test('runs a drill with the keyboard and explains both attempts', async ({ page }) => {
   await page.goto(`${INPUT_TRAINER_PATHS.drill}?reps=2&pause=4`)
+  const inspector = page.getByRole('region', { name: ATTEMPT_INSPECTOR_LABEL })
+  const history = page.getByRole('region', { name: DRILL_HISTORY_LABEL })
+  const getReviewTops = async () => Promise.all([inspector, history].map(async (region) => (await region.boundingBox())!.y))
+  const initialReviewTops = await getReviewTops()
+  const expectReviewStill = async (message: string) => {
+    const tops = await getReviewTops()
+    for (const [index, top] of tops.entries()) {
+      expect(Math.abs(top - initialReviewTops[index]!), message).toBeLessThanOrEqual(POSITION_TOLERANCE_PX)
+    }
+  }
+  await expect(page.getByText('Start the drill and wait for “Go!” before each input. Feedback for each attempt appears here.')).toBeVisible()
   await startDrill(page)
   await expect(page.getByRole('progressbar', { name: 'Time left' })).toBeVisible()
+  await expect(page.getByText('Enter the shown input before time runs out.')).toBeVisible()
+  await expectReviewStill('starting the drill keeps the review row still')
   await enterFireball(page)
   const badge = page.getByRole('status')
-  await expect(badge).toHaveText(/(Perfect|Near-perfect|Good|Fair).*\d+ frames · \d+ ms/)
+  await expect(badge).toHaveText(new RegExp(`${DRILL_PASS_GRADE.source}.*\\d+ frames · \\d+ ms`))
+  await expectReviewStill('showing attempt feedback keeps the review row still')
   await expect(page.getByRole('progressbar', { name: 'Countdown' })).toBeVisible()
   await expect(page.getByText(DRILL_GO_LABEL, { exact: true })).toBeVisible()
   await expect(badge).toBeEmpty()
-  await page.keyboard.press('t', { delay: DRILL_KEY_HOLD_MS })
-  await expect(badge).toContainText('1 of 2 successful')
+  await expectReviewStill('clearing feedback at Go keeps the review row still')
+  await page.keyboard.press(LIGHT_PUNCH_KEY, { delay: DRILL_KEY_HOLD_MS })
+  await expect(badge).toContainText(`${DRILL_COMPLETE_LABEL} · 1 of 2 successful`)
   await expect(badge).toContainText('You got LP')
   await expect(badge.locator(DRILL_CUE_SELECTOR)).toContainText(START_WITH_DOWN_CUE)
+  await expectReviewStill('showing final failure feedback keeps the review row still')
 
   const summary = page.getByRole('region', { name: DRILL_SUMMARY_LABEL })
   await expect(summary).toContainText('1 of 2')
@@ -148,11 +171,19 @@ test('runs a drill with the keyboard and explains both attempts', async ({ page 
   await expect(summary.getByRole('row', { name: /^All buttons 2 \d+ ms/ }), 'the last button was let go after the drill').toBeVisible()
   await expect(summary.getByRole('row', { name: /^LP T 2 \d+ ms/ })).toBeVisible()
   await expect(summary.getByRole('row', { name: /^Down S 1 \d+ ms/ })).toBeVisible()
-  const inspector = page.getByRole('region', { name: ATTEMPT_INSPECTOR_LABEL })
   await expect(inspector).toContainText('You got LP')
   await expect(inspector).toContainText(START_WITH_DOWN_CUE)
   await expect(inspector.getByRole('button', { name: SECOND_FAILED_ATTEMPT_LABEL })).toHaveAttribute('aria-pressed', 'true')
+  const down = history.getByRole('img', { name: DOWN_DIRECTION_LABEL, exact: true })
+  await expect(history).toContainText(HISTORY_ATTEMPT_LABELS.second)
+  await expect(down).toHaveCount(0)
   await inspector.getByRole('button', { name: DRILL_FIRST_SUCCESS_LABEL }).click()
+  await expect(history).toContainText(HISTORY_ATTEMPT_LABELS.first)
+  await expect(down).toBeVisible()
+  await expect(history.getByRole('img', { name: DOWN_FORWARD_DIRECTION_LABEL, exact: true })).toBeVisible()
+  const forward = page.getByRole('img', { name: 'Forward', exact: true })
+  await expect(history.getByRole('listitem').filter({ has: forward, hasText: LIGHT_PUNCH_LABEL })).toBeVisible()
+  await expect(history.getByRole('listitem').first().getByRole('img', { name: 'Neutral', exact: true }), 'ends with the release').toBeVisible()
   await expect(inspector.getByLabel('Result of each part')).toContainText('Completed')
   await expect(inspector.getByLabel('What you entered')).toContainText('LP')
   await expect(inspector.getByLabel('Frame by frame')).toContainText('LP')
@@ -178,7 +209,7 @@ test('shows what is held before a drill starts', async ({ page }) => {
   await page.keyboard.down('t')
   await page.keyboard.down('s')
   await expect(controller.locator(HELD_BUTTON_SELECTOR)).toHaveText('LP')
-  await expect(controller.getByRole('img', { name: 'Down', exact: true })).toBeVisible()
+  await expect(controller.getByRole('img', { name: DOWN_DIRECTION_LABEL, exact: true })).toBeVisible()
   await page.keyboard.up('t')
   await page.keyboard.up('s')
   await expect(controller.locator(HELD_BUTTON_SELECTOR)).toHaveCount(0)
@@ -294,7 +325,7 @@ test('starts, stops, and retries a drill without the mouse', async ({ page }) =>
   const stop = page.getByRole('button', { name: DRILL_STOP_LABEL, exact: true })
   await stop.focus()
   await page.keyboard.press(ENTER_KEY)
-  await expect(page.getByText(DRILL_STOPPED_LABEL)).toBeVisible()
+  await expect(page.getByRole('status').getByText(DRILL_STOPPED_LABEL)).toBeVisible()
   await page.keyboard.press(ENTER_KEY)
   await expect(page.getByText(DRILL_GO_LABEL, { exact: true })).toBeVisible()
   await expect(feedback).not.toContainText('You got LP')
@@ -322,13 +353,13 @@ test('gives a key bound to a move to the drill, not to the focused button', asyn
     await page.getByRole('button', { name: DRILL_STOP_LABEL, exact: true }).focus()
     await page.keyboard.down(key)
     await expect(page.getByRole('region', { name: ATTEMPT_INSPECTOR_LABEL })).toContainText('You got LP')
-    await expect(page.getByText(DRILL_COMPLETE_LABEL)).toBeVisible()
+    await expect(page.getByRole('status').getByText(DRILL_COMPLETE_LABEL)).toBeVisible()
     await page.keyboard.up(key)
     await page.waitForTimeout(DRILL_RESTART_CHECK_MS)
-    await expect(page.getByText(DRILL_COMPLETE_LABEL), 'releasing a key held at completion does not retry').toBeVisible()
+    await expect(page.getByRole('status').getByText(DRILL_COMPLETE_LABEL), 'releasing a key held at completion does not retry').toBeVisible()
     await page.keyboard.press(key, { delay: DRILL_KEY_HOLD_MS })
     await page.waitForTimeout(DRILL_RESTART_CHECK_MS)
-    await expect(page.getByText(DRILL_COMPLETE_LABEL), 'the drill does not restart').toBeVisible()
+    await expect(page.getByRole('status').getByText(DRILL_COMPLETE_LABEL), 'the drill does not restart').toBeVisible()
   }
 })
 
@@ -366,7 +397,7 @@ test('plays with a gamepad and remaps one of its buttons', async ({ page }) => {
   await expect(controller).toBeVisible()
 
   await setPad(GAMEPAD_AXES.DOWN_RIGHT, [STANDARD_GAMEPAD_BUTTON.X])
-  await expect(controller.getByRole('img', { name: 'Down-forward', exact: true })).toBeVisible()
+  await expect(controller.getByRole('img', { name: DOWN_FORWARD_DIRECTION_LABEL, exact: true })).toBeVisible()
   await expect(controller.locator(HELD_BUTTON_SELECTOR)).toHaveText('LP')
   await setPad(GAMEPAD_AXES.NEUTRAL, [])
   await expect(controller.locator(HELD_BUTTON_SELECTOR)).toHaveCount(0)
@@ -417,7 +448,7 @@ test('plays with a gamepad and remaps one of its buttons', async ({ page }) => {
   await setPad(GAMEPAD_AXES.DOWN_RIGHT, [])
   await expect(controller).toBeVisible()
   await waitForPoll(page)
-  await expect(controller.getByRole('img', { name: 'Down-forward', exact: true }), 'the choice stays in a drill').toHaveCount(0)
+  await expect(controller.getByRole('img', { name: DOWN_FORWARD_DIRECTION_LABEL, exact: true }), 'the choice stays in a drill').toHaveCount(0)
   const shortcut = page.getByRole('button', { name: /^Start drill/ }).locator('kbd')
   await expect(shortcut).toHaveText('Enter')
   await setPad(GAMEPAD_AXES.NEUTRAL, [])
@@ -607,12 +638,21 @@ test('applies the settings of a game to its drills', async ({ page }) => {
   await page.getByRole('button', { name: 'Arrows' }).click()
   await page.getByRole('button', { name: 'Player 2' }).click()
   await page.getByLabel(INPUT_DELAY_LABEL, { exact: true }).fill('0')
+  const historyRows = page.getByLabel(HISTORY_ROWS_LABEL, { exact: true })
+  await historyRows.fill(HISTORY_ROWS_VALUES.custom)
   await page.getByRole('link', { name: ALL_EXERCISES_LABEL }).click()
   await page.getByRole('link', { name: /^quarter circle forward ↓↙← \+ P/i }).click()
   await expect(getStages(page).getByRole('img', { name: '↓↙← + P', exact: true }), 'arrows show the screen of Player 2').toHaveText('↓↙←P')
+  await startDrill(page)
+  await page.keyboard.press(LIGHT_PUNCH_KEY, { delay: DRILL_KEY_HOLD_MS })
+  await expect(page.getByRole('region', { name: DRILL_HISTORY_LABEL }).locator('ol')).toHaveCSS(HISTORY_ROWS_PROPERTY, HISTORY_ROWS_VALUES.custom)
   await page.getByRole('link', { name: CUSTOMIZE_DRILL }).click()
   await expect(page.getByRole('button', { name: 'Player 2' })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByLabel(INPUT_DELAY_LABEL, { exact: true })).toHaveValue('0')
+  await page.goto(INPUT_TRAINER_PATHS.settings)
+  await expect(historyRows).toHaveValue(HISTORY_ROWS_VALUES.custom)
+  await page.getByRole('button', { name: 'Restore drill defaults' }).click()
+  await expect(historyRows).toHaveValue(HISTORY_ROWS_VALUES.default)
 })
 
 test('draws whole motions as icons', async ({ page }) => {
@@ -645,18 +685,22 @@ test('mirrors Player 2 prompts even with an old facing-right preference', async 
 
 test('hides and shows the drill views', async ({ page }) => {
   await page.goto(INPUT_TRAINER_PATHS.drill)
-  const history = page.getByRole('region', { name: RECENT_INPUTS_LABEL })
+  const history = page.getByRole('region', { name: DRILL_HISTORY_LABEL })
+  const inspector = page.getByRole('region', { name: ATTEMPT_INSPECTOR_LABEL })
   await expect(history).toBeVisible()
+  await expect(inspector).toContainText('Each attempt appears here with its frames and timing.')
   await page.getByRole('link', { name: CUSTOMIZE_DRILL }).click()
-  await page.getByRole('button', { name: 'Input history' }).click()
+  await page.getByRole('button', { name: DRILL_HISTORY_LABEL }).click()
   await page.getByRole('link', { name: BACK_TO_DRILL }).click()
   await expect(page.getByRole('region', { name: LIVE_CONTROLLER_LABEL })).toBeVisible()
+  await expect(inspector).toBeVisible()
   await expect(history).toBeHidden()
   await page.reload()
   await expect(page.getByRole('region', { name: LIVE_CONTROLLER_LABEL })).toBeVisible()
+  await expect(inspector).toBeVisible()
   await expect(history).toBeHidden()
   await page.getByRole('link', { name: CUSTOMIZE_DRILL }).click()
-  await page.getByRole('button', { name: 'Input history' }).click()
+  await page.getByRole('button', { name: DRILL_HISTORY_LABEL }).click()
   await page.getByRole('link', { name: BACK_TO_DRILL }).click()
   await expect(history).toBeVisible()
 })
@@ -774,11 +818,19 @@ test('keeps completed attempts after stopping a drill early', async ({ page }) =
   await expect(page.getByRole('button', { name: DRILL_FIRST_SUCCESS_LABEL })).toBeVisible()
   await expect(page.getByText(DRILL_GO_LABEL, { exact: true })).toBeVisible()
   await page.getByRole('button', { name: DRILL_STOP_LABEL, exact: true }).click()
-  await expect(page.getByText(DRILL_STOPPED_LABEL)).toBeVisible()
+  await expect(page.getByRole('status').getByText(DRILL_STOPPED_LABEL)).toBeVisible()
   await expect(page.getByRole('region', { name: DRILL_SUMMARY_LABEL })).toContainText('1 of 1')
   await expect(page.getByRole('button', { name: DRILL_FIRST_SUCCESS_LABEL })).toBeVisible()
-  await expect(page.getByRole('status')).toContainText('1 of 1 successful')
-  await expect(page.getByRole('status')).toContainText(/(Perfect|Near-perfect|Good|Fair)/)
+  await expect(page.getByRole('region', { name: DRILL_STATUS_LABEL })).toContainText('1 of 1 successful')
+  await expect(page.getByRole('status')).toContainText(DRILL_PASS_GRADE)
+})
+
+test('announces a drill stopped before the first attempt without the start hint', async ({ page }) => {
+  await page.goto(INPUT_TRAINER_PATHS.drill)
+  await startDrill(page)
+  await page.getByRole('button', { name: DRILL_STOP_LABEL, exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText(`${DRILL_STOPPED_LABEL} · 0 of 0 successful`)
+  await expect(page.getByRole('region', { name: DRILL_STATUS_LABEL })).not.toContainText('Start the drill')
 })
 
 test('measures a button that is let go after the drill was stopped', async ({ page }) => {
@@ -787,36 +839,43 @@ test('measures a button that is let go after the drill was stopped', async ({ pa
   await page.keyboard.down('t')
   await expect(page.getByRole('button', { name: 'Attempt 1: failed' })).toBeVisible()
   await page.getByRole('button', { name: DRILL_STOP_LABEL, exact: true }).click()
-  await expect(page.getByText(DRILL_STOPPED_LABEL)).toBeVisible()
+  await expect(page.getByRole('status').getByText(DRILL_STOPPED_LABEL)).toBeVisible()
   await page.keyboard.up('t')
   const summary = page.getByRole('region', { name: DRILL_SUMMARY_LABEL })
   await summary.getByRole('button', { name: DRILL_STATS_LABEL }).click()
   await expect(summary.getByRole('row', { name: /^LP T 1 \d+ ms/ })).toBeVisible()
-  await expect(page.getByText(DRILL_STOPPED_LABEL)).toBeVisible()
+  await expect(page.getByRole('status').getByText(DRILL_STOPPED_LABEL)).toBeVisible()
 })
 
 test('follows new attempts again after selecting the newest one', async ({ page }) => {
   await page.goto(`${INPUT_TRAINER_PATHS.drill}?reps=4&pause=1`)
   await startDrill(page)
   const inspector = page.getByRole('region', { name: ATTEMPT_INSPECTOR_LABEL })
+  const history = page.getByRole('region', { name: DRILL_HISTORY_LABEL })
   const go = page.getByText(DRILL_GO_LABEL, { exact: true })
   const attempt = (number: number) => inspector.getByRole('button', { name: `Attempt ${number}: failed` })
   const miss = () => page.keyboard.press('t', { delay: DRILL_KEY_HOLD_MS })
 
   await miss()
   await expect(attempt(1)).toHaveAttribute('aria-pressed', 'true')
+  await expect(history).toContainText(HISTORY_ATTEMPT_LABELS.first)
   await expect(go).toBeVisible()
   await miss()
   await expect(attempt(2)).toHaveAttribute('aria-pressed', 'true')
+  await expect(history).toContainText(HISTORY_ATTEMPT_LABELS.second)
   await attempt(1).click()
+  await expect(history).toContainText(HISTORY_ATTEMPT_LABELS.first)
   await expect(go).toBeVisible()
   await miss()
   await expect(attempt(3)).toBeVisible()
   await expect(attempt(1)).toHaveAttribute('aria-pressed', 'true')
+  await expect(history, 'pinned attempt keeps its input history').toContainText(HISTORY_ATTEMPT_LABELS.first)
   await attempt(3).click()
+  await expect(history).toContainText('Attempt 3')
   await expect(go).toBeVisible()
   await miss()
   await expect(attempt(4)).toHaveAttribute('aria-pressed', 'true')
+  await expect(history).toContainText('Attempt 4')
 })
 
 test('returns from trainer settings to the same configured drill', async ({ page }) => {
@@ -892,7 +951,7 @@ test('draws full press lengths after the move and stops a held button at the 1-s
   await expect(keys.locator(RAW_INPUT_SELECTORS.extendedBar).locator(RAW_INPUT_SELECTORS.afterMove)).toHaveCount(1)
   await expect(keys).toContainText('The striped part of a bar came after the move and did not affect the result.')
   await expect(keys).toContainText('A press held for more than 1 second after the move stops recording there and stays out of the averages.')
-  await expect(page.getByRole('region', { name: RECENT_INPUTS_LABEL }).getByRole('listitem').first(), 'the last input counts to the same limit').toContainText('61F')
+  await expect(page.getByRole('region', { name: DRILL_HISTORY_LABEL }).getByRole('listitem').first(), 'the last input counts to the same limit').toContainText('61F')
   await page.keyboard.up(LIGHT_PUNCH_KEY)
 
   const summary = page.getByRole('region', { name: DRILL_SUMMARY_LABEL })
@@ -963,7 +1022,7 @@ test('retries on the same or opposite side after completion and stop without cha
   const firstSuccessfulAttempt = inspector.getByRole('button', { name: DRILL_FIRST_SUCCESS_LABEL })
   const go = page.getByText(DRILL_GO_LABEL, { exact: true })
   const waitForGo = statusRegion.getByText(WAIT_FOR_GO_LABEL, { exact: true })
-  const completed = page.getByText(DRILL_COMPLETE_LABEL)
+  const completed = page.getByRole('status').getByText(DRILL_COMPLETE_LABEL)
   const playerOneStage = getStages(page).getByRole('img', { name: `${FIREBALL_ARROWS.playerOne} + P`, exact: true })
   const playerTwoStage = getStages(page).getByRole('img', { name: `${FIREBALL_ARROWS.playerTwo} + P`, exact: true })
   const firstOfTwoAttempts = '1 / 2'
@@ -1009,7 +1068,7 @@ test('retries on the same or opposite side after completion and stop without cha
   await enterFireball(page, LIGHT_PUNCH_KEY, FIREBALL_FORWARD_KEYS.left)
   await expect(firstSuccessfulAttempt).toBeVisible()
   await stop.click()
-  await expect(page.getByText(DRILL_STOPPED_LABEL)).toBeVisible()
+  await expect(page.getByRole('status').getByText(DRILL_STOPPED_LABEL)).toBeVisible()
   await expect(statusRegion).toContainText(firstOfTwoAttempts)
   await expect(summary).toContainText(`${PLAYER_LABELS.playerTwo} · Stopped`)
   await expect(summary).toContainText('1 of 1')
@@ -1049,7 +1108,7 @@ test('diagnoses recurring misses, marks evidence on the Game row, and opens a hi
   await expect(summary).toContainText('Unfinished motion caused 2 of 2 misses.')
   await expect(summary).toContainText(START_WITH_DOWN_CUE)
   await expect(summary).toContainText('Score and length use successful reps only.')
-  await expect(inspector.getByRole('button', { name: DRILL_FIRST_SUCCESS_LABEL })).toContainText(/(Perfect|Near-perfect|Good|Fair)/)
+  await expect(inspector.getByRole('button', { name: DRILL_FIRST_SUCCESS_LABEL })).toContainText(DRILL_PASS_GRADE)
 
   await summary.getByRole('button', { name: 'Inspect attempt 3' }).click()
   await expect(inspector.getByRole('button', { name: 'Attempt 3: failed' })).toHaveAttribute('aria-pressed', 'true')
@@ -1088,7 +1147,7 @@ test('keeps counting a held button after the direction is let go', async ({ page
 
   const keys = page.getByRole('region', { name: DRILL_KEYS_LABEL })
   await expect(keys.locator(RAW_INPUT_SELECTORS.cappedBar)).toHaveText(CAPPED_PRESS_LABEL)
-  const latestInput = page.getByRole('region', { name: RECENT_INPUTS_LABEL }).getByRole('listitem').first()
+  const latestInput = page.getByRole('region', { name: DRILL_HISTORY_LABEL }).getByRole('listitem').first()
   await expect(latestInput).toContainText(LIGHT_PUNCH_LABEL)
   const frames = Number.parseInt(await latestInput.innerText(), 10)
   expect(frames, 'the button was held for a second').toBeGreaterThan(MIN_HELD_BUTTON_FRAMES)
@@ -1103,7 +1162,7 @@ test('shows a button pressed again after a correct input', async ({ page }) => {
   await page.keyboard.press(LIGHT_PUNCH_KEY, { delay: DRILL_KEY_HOLD_MS })
 
   const expectedPresses = 2
-  const punches = page.getByRole('region', { name: RECENT_INPUTS_LABEL }).getByRole('listitem').filter({ hasText: LIGHT_PUNCH_LABEL })
+  const punches = page.getByRole('region', { name: DRILL_HISTORY_LABEL }).getByRole('listitem').filter({ hasText: LIGHT_PUNCH_LABEL })
   await expect.poll(async () => punches.count()).toBeGreaterThanOrEqual(expectedPresses)
   const inspector = page.getByRole('region', { name: ATTEMPT_INSPECTOR_LABEL })
   await expect(inspector.getByRole('button', { name: DRILL_FIRST_SUCCESS_LABEL })).toBeVisible()
@@ -1132,7 +1191,7 @@ test('brings the marked input into view from the summary on a narrow screen', as
   const label = timeline.locator('dt').first()
   const getBounds = async (locator: typeof marker) => (await locator.boundingBox())!
   const [markerBounds, labelBounds, timelineBounds] = await Promise.all([marker, label, timeline].map((locator) => getBounds(locator)))
-  expect(markerBounds!.x, 'right of the sticky label').toBeGreaterThanOrEqual(labelBounds!.x + labelBounds!.width - TIMELINE_EDGE_TOLERANCE_PX)
+  expect(markerBounds!.x, 'right of the sticky label').toBeGreaterThanOrEqual(labelBounds!.x + labelBounds!.width - POSITION_TOLERANCE_PX)
   expect(markerBounds!.x + markerBounds!.width).toBeLessThanOrEqual(timelineBounds!.x + timelineBounds!.width)
 
   await timeline.getByTitle('down-forward', { exact: false }).first().hover({ trial: true })

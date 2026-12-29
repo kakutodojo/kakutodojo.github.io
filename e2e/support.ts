@@ -86,10 +86,13 @@ export const DOWN_KEY = 's'
 export const LIGHT_PUNCH_KEY = 't'
 export const FIREBALL_FORWARD_KEYS = { left: 'a', right: 'd' } as const
 export const TWO_ATTEMPT_DRILL_PATH = `${INPUT_TRAINER_PATHS.drill}?reps=2&pause=1.5`
+export const ATTEMPT_INSPECTOR_LABEL = 'Attempt inspector'
 export const DRILL_COMPLETE_LABEL = 'Drill complete'
 export const DRILL_FIRST_SUCCESS_LABEL = 'Attempt 1: success'
 export const DRILL_GO_LABEL = 'Go!'
+export const DRILL_HISTORY_LABEL = 'Input history'
 export const DRILL_KEYS_LABEL = 'Keys and buttons'
+export const DRILL_PASS_GRADE = /(?:Perfect|Near-perfect|Good|Fair)/
 export const DRILL_START_LABEL = 'Start drill'
 export const DRILL_STATS_LABEL = 'Timing and press statistics'
 export const DRILL_STATUS_LABEL = 'Drill status'

@@ -3,11 +3,11 @@ import type { Character, PracticeGame } from '@/features/training/types'
 import { createCommandNotation } from '@/lib/notation-format'
 import { NOTATION_PROFILES } from '@/lib/notation-profiles'
 import { useGeneratorStore } from '@/store/generator-store'
-import { useInputTrainerStore, type TrainerSettings } from '@/store/input-trainer-store'
+import { useInputTrainerStore } from '@/store/input-trainer-store'
 import type { InputTrainer, TrainerData } from './components/input-trainer-context'
 import type { DrillSearch } from './drill-options'
 import { getPracticeSchemes, getTrainerExercises } from './exercises'
-import { resolveTrainerSettings } from './trainer-settings'
+import { resolveTrainerSettings, type TrainerSettings } from './trainer-settings'
 
 export type GameData = { game: PracticeGame; characters: readonly Character[] }
 

@@ -68,17 +68,39 @@ describe('live controller', () => {
   })
 })
 
-describe('recent inputs', () => {
-  const render = (runs: ComponentProps<typeof LiveInputHistory>['runs']) => renderMarkup(<LiveInputHistory {...VIEW} runs={runs} />)
+describe('input history', () => {
+  const defaultVisibleRows = 5
+  const render = (runs: ComponentProps<typeof LiveInputHistory>['runs'], props: Partial<ComponentProps<typeof LiveInputHistory>> = {}) => renderMarkup(
+    <LiveInputHistory {...VIEW} runs={runs} visibleRows={defaultVisibleRows} {...props} />,
+  )
 
-  it('lists the newest input first and caps long ones', () => {
+  it('lists the newest input first, caps long ones, and shows an optional label and row limit', () => {
+    const label = 'Attempt 2'
+    const visibleRows = 10
     const markup = render([
       { direction: DOWN_RIGHT, held: [], startTick: 1, frames: 99 },
       { direction: {}, held: ['LP', 'MP'], startTick: 100, frames: 100 },
-    ])
+    ], { label, visibleRows })
     expect(markup.indexOf('99+F')).toBeLessThan(markup.indexOf('>99F'))
     expect(markup).toContain('aria-label="Down-forward"')
     expect(markup).toMatch(/>LP<.*>MP</)
+    expect(markup).toContain(label)
+    expect(markup).toContain(`--history-rows:${visibleRows}`)
+  })
+
+  it('renders every row of a long attempt, including neutral and releases', () => {
+    const rowCount = 15
+    const runs = Array.from({ length: rowCount }, (_, index) => ({
+      direction: index % 2 === 0 ? DOWN_RIGHT : {},
+      held: index % 3 === 0 ? ['LP'] : [],
+      startTick: index + 1,
+      frames: index + 1,
+    }))
+    const markup = render(runs)
+    expect(countMatches(markup, /<li\b/g)).toBe(rowCount)
+    expect(markup).toContain('aria-label="Neutral"')
+    expect(markup).toContain(`${rowCount}F`)
+    expect(markup).toContain('>1F<')
   })
 
   it('explains an empty list', () => {

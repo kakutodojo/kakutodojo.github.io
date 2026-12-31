@@ -51,5 +51,6 @@ export function configureOutcomeReset(
   }
   const outcome = progress.status === GAME_MODE_STATUS.SUCCESS ? GAME_MODE_STATUS.SUCCESS : GAME_MODE_STATUS.FAILURE
   const delay = resetFrames[outcome] ?? DEFAULT_OUTCOME_RESET_FRAMES[outcome]
-  progress.resetAtTick = state.tick + (typeof delay === 'number' ? delay : drawInteger(state, delay))
+  const delayFrames = typeof delay === 'number' ? delay : drawInteger(state, delay)
+  progress.resetAtTick = Math.max(state.tick + 1, (progress.outcomeAtTick ?? state.tick) + delayFrames)
 }

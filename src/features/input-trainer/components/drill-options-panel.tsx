@@ -1,14 +1,12 @@
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react'
 import { Link } from '@tanstack/react-router'
-import { useId } from 'react'
-import { MIN_REPS } from '@/engine/implementations/game-modes/input-exercise-goal'
+import { MIN_REPS, PASSING_SCORE } from '@/engine/implementations/game-modes/input-exercise-goal'
 import { InputError } from '@/features/training/components/input-error'
-import { getInputChoices } from '@/lib/chosen-inputs'
 import { getReadableMotions } from '../character-moves'
 import { MAX_DELAY_FRAMES, MAX_REPS, MIN_DELAY_FRAMES, SECONDS_STEP, TIMEOUT_SECONDS, type DrillSearch } from '../drill-options'
 import { DRILL_VIEW, DRILL_VIEWS, type DrillView } from '../drill-views'
-import { getButtonChoices, getChosenButtons, getChosenInputs, type TrainerExercise } from '../exercises'
+import { getButtonChoices, getChosenButtons, getPickedInputs, type TrainerExercise } from '../exercises'
 import { useDefaultDrillOptions, useDrill } from '../use-drill'
 import { useSideNotation } from '../use-side-notation'
 import { CharacterSelect } from './character-select'
@@ -33,10 +31,9 @@ export function DrillOptionsPanel({ exercise }: { exercise: TrainerExercise }) {
   const defaults = useDefaultDrillOptions(exercise)
   const notation = useSideNotation(options.side)
   const motions = getReadableMotions(exercise.moves, game, scheme)
-  const firstTryHelpId = useId()
-  const { side, reps, inputDelayFrames, timeoutSeconds, pauseSeconds, firstTryOnly, views } = options
+  const { side, reps, inputDelayFrames, timeoutSeconds, pauseSeconds, minScore, views } = options
 
-  const getNumberProps = (key: keyof Pick<DrillSearch, 'reps' | 'delay' | 'timeout'>, value: number, defaultValue: number) => ({
+  const getNumberProps = (key: keyof Pick<DrillSearch, 'reps' | 'delay' | 'timeout' | 'minScore'>, value: number, defaultValue: number) => ({
     value,
     isDefault: value === defaultValue,
     onChange: (next: number) => updateSearch({ [key]: next }),
@@ -45,13 +42,15 @@ export function DrillOptionsPanel({ exercise }: { exercise: TrainerExercise }) {
 
   const toggleView = (view: DrillView) => updateSearch({ views: views.includes(view) ? views.filter((shown) => shown !== view) : [...views, view] })
 
+  const inputs = getPickedInputs(exercise, motions, options.inputs, scheme.buttonAliases)
+
   const choiceGroups = [
     {
       key: 'inputs',
       label: i18n.t('inputTrainer.options.countedInputs'),
       anyLabel: i18n.t('inputTrainer.options.anyInput'),
-      chosen: getChosenInputs(exercise, motions, options.inputs, scheme.buttonAliases).chosen,
-      choices: getInputChoices(exercise.input, motions, scheme.buttonAliases).map((id) => ({ id, label: notation.formatInput(id) })),
+      chosen: inputs.picked,
+      choices: inputs.choices.map((id) => ({ id, label: notation.formatInput(id) })),
     },
     {
       key: 'buttons',
@@ -70,7 +69,7 @@ export function DrillOptionsPanel({ exercise }: { exercise: TrainerExercise }) {
     <div className="drill-option-groups">
       <CharacterSelect exercise={exercise} />
       <SideSelector side={side} onChange={(nextSide) => updateSearch({ side: nextSide })} />
-      {choiceGroups.filter(({ choices }) => choices.length > 0).map((group) => <OptionGroup
+      {choiceGroups.filter(({ choices }) => choices.length > 1).map((group) => <OptionGroup
         key={group.key}
         label={group.label}
         multiple
@@ -83,13 +82,9 @@ export function DrillOptionsPanel({ exercise }: { exercise: TrainerExercise }) {
       <NumberField label={i18n.t('inputTrainer.options.reps')} {...getNumberProps('reps', reps, defaults.reps)} minimum={MIN_REPS} maximum={MAX_REPS} />
       <NumberField label={i18n.t('inputTrainer.options.inputDelay')} {...getNumberProps('delay', inputDelayFrames, defaults.inputDelayFrames)} minimum={MIN_DELAY_FRAMES} maximum={MAX_DELAY_FRAMES} />
       <NumberField label={i18n.t('inputTrainer.options.moveTime')} {...getNumberProps('timeout', timeoutSeconds, defaults.timeoutSeconds)} minimum={TIMEOUT_SECONDS.MIN} maximum={TIMEOUT_SECONDS.MAX} step={SECONDS_STEP} />
+      <NumberField label={i18n.t('inputTrainer.options.minScore')} {...getNumberProps('minScore', minScore, defaults.minScore)} minimum={PASSING_SCORE.MIN} maximum={PASSING_SCORE.MAX} />
     </div>
     <PauseField value={pauseSeconds} defaultValue={defaults.pauseSeconds} onChange={updateSearch} />
-    <label className="checkbox-setting">
-      <input type="checkbox" checked={firstTryOnly} onChange={(event) => updateSearch({ firstTry: event.target.checked || undefined })} aria-describedby={firstTryHelpId} />
-      <Trans id="inputTrainer.options.firstTryOnly" />
-    </label>
-    <p className="input-help" id={firstTryHelpId}><Trans id="inputTrainer.options.firstTryOnlyHelp" /></p>
     {error !== undefined && <InputError error={error} role="alert" />}
     <OptionGroup label={i18n.t('inputTrainer.options.shownPanels')} options={DRILL_VIEWS.map((id) => ({ id, label: i18n.t(VIEW_LABELS[id]) }))} selected={views} onChange={toggleView} multiple />
     <div className="trainer-form-actions">

@@ -17,14 +17,16 @@ import {
   type CancelledMove,
   type CommandStage,
   type DirectionPattern,
-  type DirectionPatternMap,
+  type RotationPattern,
+  type RouteGrading,
   type DirectionRegion,
   type DirectionStepMatch,
   type SequenceCommand,
 } from '@/engine/implementations/2d/sequence/command'
+import { DEFAULT_GRADER, GRADE_MARK_KEYS, NO_GRADER, type GradeMarks, type Grader } from '@/engine/observers/graders'
 import { MOVE_INPUT_TRIGGER, parseMoveInput, type MoveInputStep, type MoveInputTrigger } from './move-input'
 import { getHeldInput, SIMULTANEOUS_INPUT_SEPARATOR } from './eddieinput-grammar'
-import { DOUBLE_TAP_COUNT, MOTION_STEP_SEPARATOR } from './motion-notation.js'
+import { DOUBLE_TAP_COUNT, getMiddleDirections, MOTION_STEP_SEPARATOR } from './motion-notation.js'
 
 const DEFAULT_CHARGE_FRAMES = 40
 const DEFAULT_TAP_GAP_FRAMES = 14
@@ -39,7 +41,7 @@ export type DurationBounds = {
 
 type PerStage<T> = T | readonly (T | undefined)[]
 
-export type RotationPatternOptions = Partial<Omit<DirectionPatternMap[typeof DIRECTION_PATTERN_KIND.ROTATION], 'kind' | 'exampleSteps'>>
+export type RotationPatternOptions = Partial<Omit<RotationPattern, 'kind' | 'exampleSteps'>>
 
 type MotionForm = {
   steps: string
@@ -51,6 +53,16 @@ type MotionForm = {
   direct?: boolean
 }
 
+const DEFAULT_GRADER_NAME = 'default'
+
+type GraderDefinition = { count: 'frames' } & GradeMarks & Grader
+
+export type GradingRule = {
+  length?: Readonly<Record<string, { perfect?: number; grader?: string }>>
+  // Turn timing excludes the opening hold.
+  motion?: { perfect: number; grader?: string }
+}
+
 export type MotionRule = {
   priority?: number
   choices?: readonly string[]
@@ -60,7 +72,8 @@ export type MotionRule = {
   lateButtonFrames?: number
   chargeToButtonFrames?: number
   doubleTapFrames?: number
-  rotation?: Omit<RotationPatternOptions, 'directionSets'> & {
+  grading?: readonly ({ choice: string } & GradingRule)[]
+  rotation?: Omit<RotationPatternOptions, 'directionSets' | 'gradings'> & {
     // Each set allows any order, such as “2 4 6 789”.
     directionSets?: readonly string[]
   }
@@ -84,6 +97,8 @@ export type MoveInputCommandOptions = {
   rotation?: PerStage<boolean | RotationPatternOptions>
   alternatives?: AlternativesOption
   motions?: Readonly<Record<string, MotionRule>>
+  graders?: Readonly<Record<string, GraderDefinition>>
+  grading?: GradingRule & { choices?: readonly string[] }
   priority?: number
   // Requires the written input despite reader shortcuts.
   exact?: boolean
@@ -369,16 +384,52 @@ const withAlternatives: StageOptionMapper = (stage, writtenIndex, options, { fir
   }
 }
 
-export function getRuleRotation({ rotation }: MotionRule): RotationPatternOptions | undefined {
-  return rotation && {
+type GradingOptions = Pick<MoveInputCommandOptions, 'graders' | 'grading'>
+
+function getGrader(name: string | undefined, graders: MoveInputCommandOptions['graders'] = {}): Grader {
+  if (name === undefined || name === DEFAULT_GRADER_NAME) return DEFAULT_GRADER
+  const definition = Object.hasOwn(graders, name) ? graders[name] : undefined
+  if (!definition) throw new Error(`Unknown grader “${name}”.`)
+  const { short, long } = definition
+  if (short || long) return { short, long }
+  const marks: GradeMarks = Object.fromEntries(GRADE_MARK_KEYS
+    .filter((grade) => definition[grade] !== undefined)
+    .map((grade) => [grade, definition[grade]]))
+  return { short: marks, long: marks }
+}
+
+function getRouteGradings({ choices = [], grading: rules = [] }: MotionRule, { graders, grading: drillGrading }: GradingOptions): RouteGrading[] {
+  return choices.flatMap((choice) => {
+    const own = drillGrading?.choices?.includes(choice) === false ? undefined : drillGrading
+    const rule = rules.find((candidate) => candidate.choice === choice)
+    const lengths = Object.entries({ ...rule?.length, ...own?.length }).filter(([digit]) => getMiddleDirections(choice).includes(digit))
+    const motion = own?.motion ?? rule?.motion
+    if (lengths.length === 0 && !motion) return []
+    if (motion && !lengths.some(([, { grader }]) => grader === NO_GRADER)) throw new Error(`The length of “${choice}” needs a direction that can be held for any length.`)
+    return [{
+      route: [...choice].map((digit) => getStepForDigit(digit)),
+      length: Object.fromEntries(lengths.map(([digit, { perfect, grader }]) => (
+        [getStepForDigit(digit), { perfect, grader: grader === NO_GRADER ? NO_GRADER : getGrader(grader, graders) }]
+      ))),
+      motion: motion && { perfect: motion.perfect, grader: getGrader(motion.grader, graders) },
+    }]
+  })
+}
+
+export function getRuleRotation(rule: MotionRule, options: GradingOptions): RotationPatternOptions | undefined {
+  const { rotation } = rule
+  if (!rotation) return undefined
+  const gradings = getRouteGradings(rule, options)
+  return {
     ...rotation,
+    gradings: gradings.length > 0 ? gradings : undefined,
     directionSets: rotation.directionSets?.map((set) => set.split(MOTION_STEP_SEPARATOR).map((digits) => [...digits].map((digit) => getStepForDigit(digit)))),
   }
 }
 
-const withRotation: StageOptionMapper = (stage, writtenIndex, options, { longestMotion, rule }) => {
+const withRotation: StageOptionMapper = (stage, writtenIndex, options, { firstDirectionalIndex, longestMotion, rule }) => {
   if (stage.directions?.kind !== DIRECTION_PATTERN_KIND.SEQUENCE) return stage
-  const ruleRotation = getRuleRotation(rule)
+  const ruleRotation = getRuleRotation(rule, writtenIndex === firstDirectionalIndex ? options : { graders: options.graders })
   const option = getStageOption(options.rotation, writtenIndex, getMotionLength(stage) === longestMotion) ?? ruleRotation
   if (!option) return stage
   const { minDirections = DEFAULT_ROTATION_MIN_DIRECTIONS, rotations = DEFAULT_ROTATION_COUNT, ...limits } = { ...ruleRotation, ...(option === true ? {} : option) }

@@ -17,7 +17,8 @@ import { createFrameInputSource, parseFrames, TEST_READER_CONFIG } from '@/engin
 import { ATTEMPT_END_REASON, INPUT_EXERCISE_PHASE } from '@/engine/implementations/game-modes/input-exercise'
 import { EARLY_INPUTS, INPUT_EXERCISE_GAME_MODE_KIND, type InputExerciseGameModeDefinition, type InputExerciseGoal } from '@/engine/implementations/game-modes/input-exercise-goal'
 import { createSession, stepSessionDraft } from '@/engine/loading/session'
-import { GRADE_DRIVER, INPUT_GRADE, summarizeExerciseAttempts } from '@/engine/observers/input-quality'
+import { INPUT_GRADE } from '@/engine/observers/graders'
+import { GRADE_DRIVER, summarizeExerciseAttempts } from '@/engine/observers/input-quality'
 import { INPUT_PART } from '@/engine/observers/input-quality-parts'
 import { GAME_MODES_SYSTEM_ID, getGameModeState } from '@/engine/systems/game-modes/dispatch'
 import { moveInputToCommand, type MoveInputCommandOptions } from './move-input-to-command'
@@ -42,7 +43,7 @@ function toCommand(notation: Notation) {
 }
 
 function createExercise(move: Notation, options: ExerciseOptions = {}) {
-  const { input, stages, minGrade, earlyInputs, firstTryOnly, buttons = ['P', 'K'], commands = [], reader = {}, delay, ...settings } = options
+  const { input, stages, minScore, earlyInputs, buttons = ['P', 'K'], commands = [], reader = {}, delay, ...settings } = options
   const definition: InputExerciseGameModeDefinition = {
     id: 'drill',
     kind: INPUT_EXERCISE_GAME_MODE_KIND,
@@ -54,9 +55,8 @@ function createExercise(move: Notation, options: ExerciseOptions = {}) {
       move: toCommand(move),
       ...(input ? { input: toCommand(input) } : {}),
       ...(stages ? { stages } : {}),
-      ...(minGrade ? { minGrade } : {}),
+      minScore,
       ...(earlyInputs ? { earlyInputs } : {}),
-      firstTryOnly,
     },
   }
   const game = createInputGame()
@@ -268,21 +268,21 @@ describe('what ends an attempt', () => {
   it('lowers the grade for every earlier try, but not for rolling into the motion', () => {
     const getReport = (inputs: string) => createExercise('236P').run(`${inputs} 5*2`)?.report
     expect(getReport('2 3 6+P')).toMatchObject({ grade: 'perfect', score: 100 })
-    expect(getReport('2 3 5*20 2 3 6+P')).toMatchObject({ grade: 'good', score: 85 })
-    expect(getReport('2 3 5*20 2 3 6 5*20 2 3 6+P')).toMatchObject({ grade: 'fair', score: 70 })
+    expect(getReport('2 3 5*20 2 3 6+P')).toMatchObject({ grade: INPUT_GRADE.GOOD, score: 80 })
+    expect(getReport('2 3 5*20 2 3 6 5*20 2 3 6+P')).toMatchObject({ grade: INPUT_GRADE.FAIR, score: 60 })
     for (const inputs of ['4 1 2 3 6+P', '2 3 2 3 6+P', '2*10 5*20 2 3 6+P']) expect(getReport(inputs), inputs).toMatchObject({ grade: 'perfect', score: 100 })
   })
 
-  it('can fail a move that came out only after a failed try', () => {
-    const run = (inputs: string) => createExercise('236P', { firstTryOnly: true }).run(`${inputs} 5*2`)
-    expect(run('2 3 5*20 2 3 6+P')).toMatchObject({ success: false, reason: 'not-first-try', report: { completed: true, failedTries: 1 } })
+  it('counts the failed tries before the move', () => {
+    const run = (inputs: string) => createExercise('236P').run(`${inputs} 5*2`)
+    expect(run('2 3 5*20 2 3 6+P')).toMatchObject({ success: true, report: { completed: true, failedTries: 1 } })
     for (const inputs of ['2 3 6+P', '4 1 2 3 6+P', '2*10 5*20 2 3 6*3 6+P']) expect(run(inputs), inputs).toMatchObject({ success: true, report: { failedTries: 0 } })
   })
 
   it('counts a double tap that needed a second try', () => {
-    const run = (inputs: string) => createExercise(['66', { motions: { 66: { doubleTapFrames: 8 } } }], { firstTryOnly: true, buttons: [] }).run(`${inputs} 5*2`)
+    const run = (inputs: string) => createExercise(['66', { motions: { 66: { doubleTapFrames: 8 } } }], { buttons: [] }).run(`${inputs} 5*2`)
     for (const inputs of ['6*2 5*16 6 5 6', '6 2 6 5*30 6 5 6', '6 5*16 6 5*20 6 5 6']) {
-      expect(run(inputs), inputs).toMatchObject({ reason: 'not-first-try', report: { failedTries: 1 } })
+      expect(run(inputs), inputs).toMatchObject({ success: true, report: { failedTries: 1 } })
     }
     for (const inputs of ['6 5 6', '6 5*60 6 5 6', '6*40 5*3 6 5 6', '6*40 3*2 6*3 5*20 6 5 6']) {
       expect(run(inputs), inputs).toMatchObject({ success: true, report: { failedTries: 0 } })
@@ -377,10 +377,13 @@ describe('the goal', () => {
     expect(createExercise(fireballWithShortcut, { input: exactFireball }).run('2 6+P 5*2')).toMatchObject({ reason: ATTEMPT_END_REASON.INPUT_NOT_COMPLETED })
   })
 
-  it('requires a grade', () => {
-    expect(createExercise('236P', { minGrade: 'near-perfect' }).run('2 3 6 6+P 5*2')).toMatchObject({ success: true, report: { grade: 'near-perfect' } })
-    expect(createExercise('236P', { minGrade: 'perfect' }).run('2 3 6 6+P 5*2')).toMatchObject({ reason: 'grade-too-low' })
-    expect(() => createExercise('236P', { minGrade: 'flawless' })).toThrow('unknown grade')
+  it('requires a score', () => {
+    expect(createExercise('236P', { minScore: 90 }).run('2 3 6 6+P 5*2')).toMatchObject({ success: true, report: { grade: INPUT_GRADE.NEAR_PERFECT } })
+    expect(createExercise('236P', { minScore: 100 }).run('2 3 6 6+P 5*2')).toMatchObject({ reason: ATTEMPT_END_REASON.SCORE_TOO_LOW })
+    const retry = '2 3 5*20 2 3 6+P 5*2'
+    expect(createExercise('236P', { minScore: 80 }).run(retry)).toMatchObject({ success: true, report: { score: 80 } })
+    expect(createExercise('236P', { minScore: 81 }).run(retry)).toMatchObject({ success: false, reason: ATTEMPT_END_REASON.SCORE_TOO_LOW, report: { score: 80 } })
+    for (const minScore of [-1, 101, 80.5]) expect(() => createExercise('236P', { minScore }), String(minScore)).toThrow('minimum score from 0 to 100')
   })
 
   it('keeps the time a move has to be pressed at', () => {
@@ -393,6 +396,56 @@ describe('the goal', () => {
 
   it('rejects a move that differs from the game move with the same id', () => {
     expect(() => createExercise(['2K', { id: 'P' }])).toThrow('differs from the game')
+  })
+})
+
+describe('closing an attempt', () => {
+  const CLOSING_FRAMES = { quiet: 4, max: 10 }
+
+  it('grades it once, when no new input came for a while', () => {
+    const exercise = createExercise('236P', { minScore: 90, closingFrames: CLOSING_FRAMES })
+    expect(exercise.run('2 3 6+P 6*2 5+K 5*3')).toBeUndefined()
+    expect(exercise.getState().phase).toBe(INPUT_EXERCISE_PHASE.CLOSING)
+    expect(exercise.getProgress()).toMatchObject({ attempts: 0, successes: 0 })
+    expect(exercise.run('5')).toMatchObject({ success: false, reason: ATTEMPT_END_REASON.SCORE_TOO_LOW, tick: 3, report: { score: 80, extraButtons: [{ button: 'K' }] } })
+    expect(exercise.getProgress()).toMatchObject({ status: 'failure', attempts: 1, successes: 0, streak: 0 })
+    const ended = exercise.getState()
+    expect(ended.report).toBe(ended.results[0]?.report)
+    exercise.run('5-K 5+K')
+    expect(exercise.getState().results).toEqual(ended.results)
+  })
+
+  it('does not wait for a button to be let go', () => {
+    const exercise = createExercise('236P', { closingFrames: CLOSING_FRAMES })
+    expect(exercise.run('2 3 6+P 6*3')).toBeUndefined()
+    expect(exercise.run('6')).toMatchObject({ success: true, report: { score: 100 } })
+  })
+
+  it('stops waiting at the limit', () => {
+    const exercise = createExercise('236P', { closingFrames: CLOSING_FRAMES })
+    expect(exercise.run('2 3 6+P 5+K 5-K 5 5+K 5-K 5 5+K 5-K 5')).toBeUndefined()
+    expect(exercise.run('5+K')).toMatchObject({ success: true, report: { extraButtons: [{ tick: 4 }, { tick: 7 }, { tick: 10 }, { tick: 13 }] } })
+  })
+
+  it('subtracts closing frames from the pause after the outcome', () => {
+    const exercise = createExercise('236P', { reps: 2, closingFrames: CLOSING_FRAMES })
+    exercise.run('2 3 6+P 5*2')
+    expect(exercise.getState().phase).toBe(INPUT_EXERCISE_PHASE.CLOSING)
+    const closingStartedAt = exercise.state.tick
+    exercise.run('5*2')
+    expect(exercise.getProgress().resetAtTick).toBe(closingStartedAt + OUTCOME_RESET_FRAMES)
+  })
+
+  it('waits after another move too, and longer while a needed hold lasts', () => {
+    const wrong = createExercise('236P', { closingFrames: CLOSING_FRAMES })
+    expect(wrong.run('5+K 5*3')).toBeUndefined()
+    expect(wrong.run('5')).toMatchObject({ reason: ATTEMPT_END_REASON.WRONG_MOVE, tick: 1 })
+    const held = createExercise(['236[P]', { holdDurations: 30 }], { commands: [{ ...moveInputToCommand('236P'), priority: 1 }], closingFrames: CLOSING_FRAMES })
+    expect(held.run('2 6+P 6*4')).toBeUndefined()
+  })
+
+  it('ends at once when the time runs out', () => {
+    expect(createExercise('236P', { timeoutFrames: 10, closingFrames: CLOSING_FRAMES }).run('2 3 5*8')).toMatchObject({ reason: ATTEMPT_END_REASON.INCOMPLETE, tick: 10 })
   })
 })
 
@@ -420,7 +473,7 @@ describe('early inputs', () => {
 
   it('fail a drill that asks for a clean input', () => {
     for (const frames of [ONE_EARLY, TWO_EARLY]) {
-      expect(createExercise(FOLLOW_UP, { minGrade: 'near-perfect' }).run(frames)).toMatchObject({ reason: 'grade-too-low' })
+      expect(createExercise(FOLLOW_UP, { minScore: 90 }).run(frames)).toMatchObject({ reason: ATTEMPT_END_REASON.SCORE_TOO_LOW })
     }
   })
 
@@ -447,34 +500,56 @@ describe('grading', () => {
     expect(grade('5+LP 5+LK', 'LP+LK', { buttons: ['LP', 'LK'] })).toBe('near-perfect')
     expect(createExercise('LP+LK', { buttons: ['LP', 'LK'] }).run('5+LP 5+LK 5*2')?.report?.stages[0]?.parts)
       .toMatchObject([{ part: INPUT_PART.CHORD, inputs: ['LP', 'LK'], offsetFrames: 1 }])
-    expect(grade('4*42 6+P', ['[4]6P', { chargeDurations: 40 }])).toBe('good')
+    expect(grade('4*42 6+P', ['[4]6P', { chargeDurations: 40 }])).toBe(INPUT_GRADE.PERFECT)
+    expect(grade('4*90 6*3 6+P', ['[4]6P', { chargeDurations: 40 }])).toBe(INPUT_GRADE.GOOD)
+  })
+
+  it('grades the pace of a person, however long the motion is', () => {
+    const reader = { lateButtonFrames: 9, directionStepGapFrames: 11 }
+    for (const steps of ['236', '41236', '236236']) {
+      const hold = (frames: number) => {
+        const directions = [...steps].map((step) => `${step}*${frames}`).join(' ')
+        return createExercise(`${steps}P`, { reader }).run(`${directions} ${steps.at(-1)}+P 5*3`)?.report
+      }
+      expect(hold(1), steps).toMatchObject({ grade: INPUT_GRADE.NEAR_PERFECT })
+      expect(hold(3), steps).toMatchObject({ grade: INPUT_GRADE.GOOD })
+      expect(hold(4), steps).toMatchObject({ grade: INPUT_GRADE.GOOD })
+      expect(hold(7), steps).toMatchObject({ grade: INPUT_GRADE.FAIR })
+      expect(hold(8), steps).toMatchObject({ grade: INPUT_GRADE.SLOPPY })
+      expect(hold(3)!.score, steps).toBeGreaterThanOrEqual(70)
+    }
+  })
+
+  it('ignores a spare button of an accepted chord', () => {
+    const twoPunches: Notation = ['236PP', { buttonAliases: { P: ['LP', 'MP', 'HP'] } }]
+    const run = (frames: string) => createExercise(twoPunches, { buttons: ['LP', 'MP', 'HP', 'LK'], reader: { simultaneousButtonWindow: 1 } }).run(`${frames} 5*3`)?.report
+    expect(run('2 3 6+LP+MP+HP')).toMatchObject({ grade: INPUT_GRADE.PERFECT, extraButtons: [] })
+    expect(run('2 3 6+LP+MP+LK')).toMatchObject({ grade: INPUT_GRADE.GOOD, extraButtons: [{ button: 'LK', tick: 3 }] })
   })
 
   it('compares only with what a player can reach', () => {
     const run = (move: Notation, frames: string, options: ExerciseOptions = {}) => createExercise(move, options).run(`${frames} 5*3`)
     const perfect = { success: true, report: { grade: 'perfect', score: 100 } }
     for (const [move, frames] of [['22P', '2 5 2+P'], ['66P', '6 5 6+P'], ['662P', '6 5 6 2+P'], ['66', '6 5 6'], ['66', '6*6 5 6']] as const) {
-      expect(run(move, frames, { minGrade: 'perfect' }), move).toMatchObject(perfect)
+      expect(run(move, frames, { minScore: 100 }), move).toMatchObject(perfect)
     }
     expect(run('22P', '2 5 2+P')?.report?.stages[0]?.strayDirections).toEqual([])
     expect(run('22P', '2 5*2 2+P')?.report).toMatchObject({ grade: 'near-perfect', stages: [{ strayDirections: [{ step: 'neutral', tick: 3, frames: 1 }] }] })
     expect(run(['22P', { regions: { 2: 'down' } }], '1 5 2+P')).toMatchObject(perfect)
-    expect(run('66', '6 5*4 6')?.report).toMatchObject({ grade: 'good', score: 85 })
+    expect(run('66', '6 5*4 6')?.report).toMatchObject({ grade: INPUT_GRADE.GOOD, score: 76 })
     expect(run('66', '6*5 5*8 6')?.report).toMatchObject({ grade: 'fair' })
-    expect(run('66', '6*6 5 6', { gradeFirstHold: true })?.report?.grade).toBe('fair')
 
     const chain: Notation = ['236P > 236K', { stageGaps: { min: 1, max: 10 } }]
     expect(run(chain, '2 3 6+P 2-P 3 6+K')).toMatchObject(perfect)
     expect(run(chain, '2 3 6+P 5-P 2 3 6+K')).toMatchObject({ report: { grade: 'near-perfect' } })
   })
 
-  it('forgives a long first direction unless the drill counts it', () => {
+  it('forgives a long first direction', () => {
     expect(createExercise('236P').run('2*8 3 6+P 5*2')?.report).toMatchObject({
       grade: 'perfect',
       stages: [{ firstHold: { step: 'down', frames: 8 }, motionFrames: 3 }],
     })
     expect(createExercise('236P').run('2 3*8 6+P 5*2')?.report).toMatchObject({ grade: 'fair', stages: [{ motionFrames: 10 }] })
-    expect(createExercise('236P', { gradeFirstHold: true }).run('2*8 3 6+P 5*2')?.report?.grade).toBe('fair')
   })
 
   it('reports strays, extra buttons, gaps, and the lead-in', () => {
@@ -531,10 +606,22 @@ describe('grading', () => {
       gradeDriver: { kind: GRADE_DRIVER.RETRY },
       failedTries: 1,
     })
-    expect(createExercise('66', { gradeFirstHold: true }).run('6*6 5 6 5*3')?.report).toMatchObject({
-      grade: INPUT_GRADE.FAIR,
-      gradeDriver: { kind: GRADE_DRIVER.PART, stage: 1, part: { part: INPUT_PART.HOLD, inputs: [DIRECTION_STEP.FORWARD], offsetFrames: 5 } },
+    expect(createExercise('236P', { buttons: ['P'] }).run('2 3+LK 6+P 5*3')?.report).toMatchObject({
+      grade: INPUT_GRADE.GOOD,
+      gradeDriver: { kind: GRADE_DRIVER.EXTRA_BUTTON },
+      extraButtons: [{ button: 'LK', tick: 2 }],
     })
+    expect(createExercise('236P', { buttons: ['P'] }).run('2 3+LK 3*4 6+P 5*3')?.report, 'the larger loss of the same grade').toMatchObject({
+      grade: INPUT_GRADE.GOOD,
+      score: 70,
+      gradeDriver: { kind: GRADE_DRIVER.PART },
+      extraButtons: [{ button: 'LK' }],
+    })
+  })
+
+  it('does not call the button of an earlier try an extra press', () => {
+    const held = createExercise(['236[P]', { holdDurations: 10 }], { buttons: ['P'] }).run('2 3 6+P 6*3 6-P 5*20 2 3 6+P 6*9 6-P 5*3')
+    expect(held).toMatchObject({ success: true, report: { score: 80, failedTries: 1, extraButtons: [] } })
   })
 })
 
@@ -554,12 +641,14 @@ describe('a full exercise', () => {
     expect([...phases]).toEqual(['countdown', 'listening', 'reading', 'feedback', 'complete'])
     expect(exercise.getProgress()).toMatchObject({ attempts: 10, successes: 10, streak: 10, finished: true })
     expect(exercise.getProgress().resetAtTick).toBeUndefined()
-    expect(summarizeExerciseAttempts(exercise.getState().results)).toEqual({
+    expect(summarizeExerciseAttempts(exercise.getState().results.map((result) => ({ ...result, score: result.report!.score! })))).toEqual({
       attempts: 10,
       successes: 10,
       bestStreak: 10,
-      grades: { perfect: 10, 'near-perfect': 0, good: 0, fair: 0 },
-      averageScore: 100,
+      grades: { perfect: 10, 'near-perfect': 0, good: 0, fair: 0, sloppy: 0 },
+      score: 100,
+      averageHit: 100,
+      averageMiss: undefined,
       averageFrames: 3,
       fastestFrames: 3,
     })

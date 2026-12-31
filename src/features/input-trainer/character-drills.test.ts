@@ -11,7 +11,7 @@ import { DEFAULT_COUNTDOWN_FRAMES, DEFAULT_TIMEOUT_FRAMES } from '@/engine/imple
 import { toSchemeId, type Character, type CharacterMove, type InputScheme } from '@/features/training/types'
 import { createCommandNotation } from '@/lib/notation-format'
 import { NOTATION_PROFILES } from '@/lib/notation-profiles'
-import { COUNTDOWN, ONE_FRAME_BEFORE_GO, startTestDrill } from '@tests/drill'
+import { COUNTDOWN, ONE_FRAME_BEFORE_GO, startTestDrill, WAIT_FOR_GRADING } from '@tests/drill'
 import { getCharacters, getGame, getPracticeGame, SF6_GAME_ID } from '@tests/games'
 
 const SF6 = getPracticeGame(SF6_GAME_ID)
@@ -81,6 +81,13 @@ describe('character drills', () => {
     expect(getInputs(OTHER)).toEqual([['test-qcf-p', '236P'], ['test-qcb-p', '214P'], ...shared])
   })
 
+  it('are hidden when none of their inputs can be used', () => {
+    const drill = { id: 'half-circle', name: 'Half circle', input: '236K', choices: ['4136'] }
+    const game = { ...SF6, inputExercises: [drill, { ...drill, id: 'fireball', input: '236P' }] }
+    expect(getTrainerExercises(game, [], CLASSIC).map(({ id }) => id)).toEqual(['fireball'])
+    expect(() => createDrill({ exercise: drill, scheme: CLASSIC, game, options: resolveDrillOptions({}, resolveTrainerSettings(undefined, {}), {}) })).toThrow('None of the choices of “half-circle” can be used for “236K”.')
+  })
+
   it('do not exist in a scheme without moves', () => {
     const exercises = getTrainerExercises(SF6, CHARACTERS, OTHER)
     expect(exercises.filter(({ character }) => character)).toEqual([])
@@ -123,7 +130,7 @@ describe('character drills', () => {
       'ryu-double-qcf-p': '2 3 6 2 3 6+LP', 'ryu-double-qcb-p': '2 1 4 2 1 4+LP', 'ryu-down-down-p': '2 5 2+LP', 'ryu-dash': '6 5 6', 'ryu-drive-rush': '5+MP+MK 6 5 6',
       'guile-qcb-p': '2 1 4+LP', 'guile-charge-back-p': '4*45 6+LP', 'guile-charge-down-k': '2*45 8+LK', 'guile-double-qcb-p': '2 1 4 2 1 4+LP', 'guile-back-dash': '4 5 4',
     }
-    for (const [id, frames] of Object.entries(inputs)) expect(startDrill(id).run(`${COUNTDOWN}${frames} 5*8`).successes, id).toBe(1)
+    for (const [id, frames] of Object.entries(inputs)) expect(startDrill(id).run(`${COUNTDOWN}${frames} ${WAIT_FOR_GRADING}`).successes, id).toBe(1)
   })
 
   it('read the strengths of a move as one, with the priorities of the game', () => {
@@ -141,7 +148,7 @@ describe('character drills', () => {
   it('name the other move of the character that came out', () => {
     const getTitle = (exerciseId: string, frames: string) => {
       const drill = startDrill(exerciseId)
-      drill.run(`${COUNTDOWN}${frames} 5*8`)
+      drill.run(`${COUNTDOWN}${frames} ${WAIT_FOR_GRADING}`)
       return drill.getFeedback().title
     }
     expect(getTitle('ryu-qcf-p', '2 1 4+LP')).toBe('You got 214P')
@@ -163,7 +170,7 @@ describe('character drills', () => {
   })
 
   it('reads only the moves that the character has', () => {
-    const throughFireball = '1*45 2 3 6+LP 5-LP*8'
+    const throughFireball = '1*45 2 3 6+LP 5-LP*20'
     expect(startDrill('guile-charge-back-p').run(COUNTDOWN + throughFireball).successes).toBe(1)
     expect(startDrill('charge-back-p').run(COUNTDOWN + throughFireball).successes).toBe(0)
   })
@@ -172,7 +179,7 @@ describe('character drills', () => {
 describe('two buttons in a drill that asks for one', () => {
   const getTitle = (exerciseId: string, frames: string) => {
     const drill = startDrill(exerciseId)
-    drill.run(`${COUNTDOWN}${frames} 5*8`)
+    drill.run(`${COUNTDOWN}${frames} ${WAIT_FOR_GRADING}`)
     return drill.getFeedback().title
   }
 
@@ -193,16 +200,16 @@ describe('two buttons in a drill that asks for one', () => {
     const exercises = getTrainerExercises(SF6, [{ id: 'no-od', name: 'No OD', moves: { classic: toMoves(...Object.keys(inputs)) } }], CLASSIC)
     for (const [input, directions] of Object.entries(inputs)) {
       const exercise = exercises.find(({ character, input: other }) => character && other === input)!
-      for (const buttons of ['LP+MP', 'LP+HP', 'MP+HP', 'LP+MP+HP']) expect(startDrill(exercise.id, {}, exercises).run(`${COUNTDOWN}${directions}+${buttons} 5*8`).successes, `${input} ${buttons}`).toBe(1)
+      for (const buttons of ['LP+MP', 'LP+HP', 'MP+HP', 'LP+MP+HP']) expect(startDrill(exercise.id, {}, exercises).run(`${COUNTDOWN}${directions}+${buttons} ${WAIT_FOR_GRADING}`).successes, `${input} ${buttons}`).toBe(1)
     }
-    for (const buttons of ['LP+MP', 'LP+MP+HP']) expect(startDrill('ryu-down-down-p').run(`${COUNTDOWN}2 5 2+${buttons} 5*8`).successes, `Denjin Charge ${buttons}`).toBe(1)
+    for (const buttons of ['LP+MP', 'LP+MP+HP']) expect(startDrill('ryu-down-down-p').run(`${COUNTDOWN}2 5 2+${buttons} ${WAIT_FOR_GRADING}`).successes, `Denjin Charge ${buttons}`).toBe(1)
   })
 
   it('give the throw or the special to a character without the kick version', () => {
     const moves = { classic: toMoves('236LP', '236MP', '236HP', '236PP') }
     const play = (buttons: string) => {
       const drill = startDrill('no-kick-qcf-p', {}, getTrainerExercises(SF6, [{ id: 'no-kick', name: 'No kick', moves }], CLASSIC))
-      const { successes } = drill.run(`${COUNTDOWN}2 3 6+${buttons} 5*8`)
+      const { successes } = drill.run(`${COUNTDOWN}2 3 6+${buttons} ${WAIT_FOR_GRADING}`)
       return successes === 1 ? '236P' : drill.getFeedback().title
     }
     expect(play('LP+LK')).toBe('You got LP+LK')
@@ -213,7 +220,7 @@ describe('two buttons in a drill that asks for one', () => {
   it('give the special of the stronger button, unless only the other one can use a half circle', () => {
     const play = (frames: string) => {
       const drill = startDrill('ryu-qcf-k')
-      const { successes } = drill.run(`${COUNTDOWN}${frames} 5*8`)
+      const { successes } = drill.run(`${COUNTDOWN}${frames} ${WAIT_FOR_GRADING}`)
       return successes === 1 ? highBladeKick : drill.getFeedback().title.replace('You got ', '')
     }
     const highBladeKick = '236K'
@@ -233,7 +240,7 @@ describe('two buttons in a drill that asks for one', () => {
   it('take the button type of the half circle forms from the 623 of the character', () => {
     const create = (id: string, inputs: string[]) => ({ id, name: id, moves: { classic: toMoves(...inputs) } })
     const exercises = getTrainerExercises(SF6, [create('kick', ['236P', '236K', '623K']), create('none', ['236P', '236K'])], CLASSIC)
-    const succeeds = (id: string, frames: string) => startDrill(id, {}, exercises).run(`${COUNTDOWN}${frames} 5*8`).successes === 1
+    const succeeds = (id: string, frames: string) => startDrill(id, {}, exercises).run(`${COUNTDOWN}${frames} ${WAIT_FOR_GRADING}`).successes === 1
     expect(succeeds('kick-qcf-k', '4 2 3 6+MP+LK')).toBe(true)
     expect(succeeds('kick-qcf-k', '4 1 3 6+LK')).toBe(true)
     expect(succeeds('kick-qcf-p', '4 1 3 6+LP')).toBe(false)
@@ -244,7 +251,7 @@ describe('two buttons in a drill that asks for one', () => {
   it('name the normal move when it is the wrong one and has no OD version', () => {
     const moves = { classic: toMoves('236P', '623P') }
     const drill = startDrill('no-od-qcf-p', {}, getTrainerExercises(SF6, [{ id: 'no-od', name: 'No OD', moves }], CLASSIC))
-    drill.run(`${COUNTDOWN}6 2 3 6+LP+MP 5*8`)
+    drill.run(`${COUNTDOWN}6 2 3 6+LP+MP ${WAIT_FOR_GRADING}`)
     expect(drill.getFeedback().title).toBe('You got 623P')
   })
 })
@@ -261,18 +268,18 @@ describe('the countdown', () => {
       drill.run(frames)
       return drill.getReview()
     }
-    expect(getReview('dp-p', `${ONE_FRAME_BEFORE_GO} 6 2 3+LP 5-LP*8`)).toMatchObject({ badge: { reason: early, cue: WAIT_FOR_GO_CUE }, details: ['Complete the 623 motion before pressing LP.'] })
+    expect(getReview('dp-p', `${ONE_FRAME_BEFORE_GO} 6 2 3+LP 5-LP*20`)).toMatchObject({ badge: { reason: early, cue: WAIT_FOR_GO_CUE }, details: ['Complete the 623 motion before pressing LP.'] })
     expect(getReview('dp-p', `5*50 6 2 3+LP 5-LP*${WAIT_THROUGH_COUNTDOWN_AND_TIMEOUT}`)).toMatchObject({ badge: { reason: early }, details: [] })
-    expect(getReview('charge-back-p', '5*30 4*45 6+LP 5-LP*8')).toMatchObject({ badge: { reason: early }, details: ['The hold lasted 15 frames, which is 30 frames too short. Hold 4 longer.'] })
-    expect(getReview('charge-back-p', '5*30 4*75 6+LP 5-LP*8').details, 'a success needs no hint').not.toContainEqual(early)
-    expect(getReview('dp-p', `${COUNTDOWN}5+LP 5-LP*8`).details).not.toContainEqual(early)
+    expect(getReview('charge-back-p', '5*30 4*45 6+LP 5-LP*20')).toMatchObject({ badge: { reason: early }, details: ['The hold lasted 15 frames, which is 30 frames too short. Hold 4 longer.'] })
+    expect(getReview('charge-back-p', '5*30 4*75 6+LP 5-LP*20').details, 'a success needs no hint').not.toContainEqual(early)
+    expect(getReview('dp-p', `${COUNTDOWN}5+LP 5-LP*20`).details).not.toContainEqual(early)
   })
 
   it.each([
-    ['a motion whose first direction came early', 'qcf-p', `${ONE_FRAME_BEFORE_GO} 2 3 6+LP 5-LP*8`],
-    ['a dragon punch whose 6 and 2 came early', 'dp-p', '5*54 6*3 2*3 3*2 6+LP 5-LP*8'],
-    ['a dragon punch whose 6 came early', 'dp-p', '5*57 6*3 2*2 3*2 6+LP 5-LP*8'],
-    ['a charge released before “Go!”', 'charge-back-p', '5*10 4*50 6+LP 5-LP*8'],
+    ['a motion whose first direction came early', 'qcf-p', `${ONE_FRAME_BEFORE_GO} 2 3 6+LP 5-LP*20`],
+    ['a dragon punch whose 6 and 2 came early', 'dp-p', '5*54 6*3 2*3 3*2 6+LP 5-LP*20'],
+    ['a dragon punch whose 6 came early', 'dp-p', '5*57 6*3 2*2 3*2 6+LP 5-LP*20'],
+    ['a charge released before “Go!”', 'charge-back-p', '5*10 4*50 6+LP 5-LP*20'],
     ['the first tap of a dash', 'dash', `5*58 6 5 6 ${NEUTRAL_NUMPAD_DIRECTION}*${WAIT_THROUGH_COUNTDOWN_AND_TIMEOUT}`],
   ])('blames the early start for %s', (_, exerciseId, frames) => {
     const drill = startDrill(exerciseId)
@@ -281,13 +288,13 @@ describe('the countdown', () => {
   })
 
   it.each([
-    ['an unrelated button', 'qcf-p', '5*40 5+LK 5-LK*19 2 3 6*14 6+LP 5-LP*8', PRESS_LP_WITH_FORWARD_CUE],
-    ['an unrelated direction', 'qcf-p', '5*40 6*3 5*17 2 3 6*14 6+LP 5-LP*8', PRESS_LP_WITH_FORWARD_CUE],
-    ['the first direction, held into a complete motion', 'qcf-p', '5*40 2*22 3 6*14 6+LP 5-LP*8', PRESS_LP_WITH_FORWARD_CUE],
-    ['a direction that is not the missing one', 'qcf-p', '5*40 6*3 5*17 3 6+LP 5-LP*8', 'Include 2.'],
-    ['the skipped direction in an earlier motion', 'qcf-p', '5*40 2*3 3*3 5*14 2*2 6+LP 5-LP*8', 'Include 3.'],
-    ['the first direction, held into a skip', 'qcf-p', '5*40 2*22 6+LP 5-LP*8', 'Include 3.'],
-    ['an unrelated button before a short charge', 'charge-back-p', '5*40 5+LK 5-LK*19 4*15 6+LP 5-LP*8', 'Hold 4 longer.'],
+    ['an unrelated button', 'qcf-p', '5*40 5+LK 5-LK*19 2 3 6*14 6+LP 5-LP*20', PRESS_LP_WITH_FORWARD_CUE],
+    ['an unrelated direction', 'qcf-p', '5*40 6*3 5*17 2 3 6*14 6+LP 5-LP*20', PRESS_LP_WITH_FORWARD_CUE],
+    ['the first direction, held into a complete motion', 'qcf-p', '5*40 2*22 3 6*14 6+LP 5-LP*20', PRESS_LP_WITH_FORWARD_CUE],
+    ['a direction that is not the missing one', 'qcf-p', '5*40 6*3 5*17 3 6+LP 5-LP*20', 'Include 2.'],
+    ['the skipped direction in an earlier motion', 'qcf-p', '5*40 2*3 3*3 5*14 2*2 6+LP 5-LP*20', 'Include 3.'],
+    ['the first direction, held into a skip', 'qcf-p', '5*40 2*22 6+LP 5-LP*20', 'Include 3.'],
+    ['an unrelated button before a short charge', 'charge-back-p', '5*40 5+LK 5-LK*19 4*15 6+LP 5-LP*20', 'Hold 4 longer.'],
   ])('keeps the real cause after %s before “Go!”', (_, exerciseId, frames, cue) => {
     const drill = startDrill(exerciseId)
     drill.run(frames)
@@ -300,7 +307,7 @@ describe('the countdown', () => {
 describe('chosen buttons', () => {
   const play = (search: DrillSearch, frames: string) => {
     const drill = startDrill('ryu-dp-p', { reps: 1, ...search })
-    const { successes } = drill.run(`${COUNTDOWN}${frames} 5*8`)
+    const { successes } = drill.run(`${COUNTDOWN}${frames} ${WAIT_FOR_GRADING}`)
     return { successes, reason: drill.getFeedback().reason }
   }
 

@@ -34,6 +34,8 @@ export type GameModeProgress = {
   resetAtTick?: number
   // First eligible tick, including any countdown.
   attemptStartedAtTick: number
+  // Reset delays start here, before grading finishes.
+  outcomeAtTick?: number
   finished?: boolean
 }
 

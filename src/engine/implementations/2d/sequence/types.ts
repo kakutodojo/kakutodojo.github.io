@@ -7,8 +7,8 @@ import type {
   PlayerState,
   RecognizedCommand,
 } from '@/engine'
-import type { ButtonEvent, ButtonTrigger, DirectionPattern } from './command'
-import type { ButtonWindow, EarlyInput, MeasuredInputs, StageTiming, TickSpan } from '@/engine/observers/input-analysis'
+import type { ButtonEvent, ButtonTrigger, DirectionPattern, OrderedTurnRoute, TurnRoute } from './command'
+import type { ButtonWindow, CheckedLimit, EarlyInput, MeasuredInputs, StageTiming, TickSpan } from '@/engine/observers/input-analysis'
 import type { SequenceReaderConfig } from './reader-config'
 import type { HoldRule } from './hold-rules'
 import type { RawKinded } from './validation'
@@ -40,12 +40,16 @@ export type SampleWindow = {
   toTick: number
 }
 
+export type StageLimit = Omit<CheckedLimit, 'stage'>
+
 export type StageMatch = {
   matched: MatchedInput[]
   startTick: number
   endTick: number
   readerData?: Record<string, unknown>
   holdRules?: HoldRule[]
+  limits?: StageLimit[]
+  turnRoute?: TurnRoute | OrderedTurnRoute
   gapFromPrevious?: number
   // Late-button timing starts at the last held direction frame.
   heldUntilTick?: number
@@ -61,6 +65,7 @@ export type StagePartial = {
   isFinished?: boolean
   heldUntilTick?: number
   readerData?: Record<string, unknown>
+  turnRoute?: TurnRoute | OrderedTurnRoute
 }
 
 export type StageMiss = {
@@ -75,6 +80,7 @@ export type StageMiss = {
   // Count before the first timing miss.
   stepsInTime?: number
   readerData?: Record<string, unknown>
+  turnRoute?: TurnRoute | OrderedTurnRoute
 }
 
 export type StageMatchResult = {
@@ -95,6 +101,7 @@ export type MatchContext = {
   fromTick: number
   previousStageEndTick?: number
   patterns: PatternOperations
+  buttonMatchers: ExtensionRegistry<ButtonEventMatcher>
 }
 
 export type CandidateMatch = {
@@ -158,6 +165,7 @@ export type MatchConstraint = {
   id: string
   appliesTo(command: CompiledCommand): boolean
   check(candidate: CandidateMatch, context: MatchContext): ConstraintResult
+  measureLimits?(candidate: CandidateMatch, stageIndex: number, context: MatchContext): StageLimit[]
   measureButtonWindow?(
     command: CompiledCommand,
     stage: number,

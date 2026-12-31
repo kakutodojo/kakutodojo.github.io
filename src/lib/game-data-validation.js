@@ -2,7 +2,7 @@ import { normalizeActionStyleSuffix } from './action-style-normalization.js'
 import { CONFIGURABLE_MACRO_KIND, getBindableActionId, SIMULTANEOUS_INPUT_SEPARATOR } from './eddieinput-config-generation.js'
 import { translateGame } from './game-translation.js'
 import { LOCALES } from './locales.js'
-import { countMoveInputStages, DOUBLE_TAP_PATTERN, findRepeatedButton, MOTION_PATTERN, MOTION_STEP_SEPARATOR, MOTION_STEPS_PATTERN } from './motion-notation.js'
+import { CHARGE_PREFIX, countMoveInputStages, DOUBLE_TAP_PATTERN, findRepeatedButton, getMiddleDirections, getWrittenMotion, MOTION_PATTERN, MOTION_STEP_SEPARATOR, MOTION_STEPS_PATTERN } from './motion-notation.js'
 
 const BINDABLE_ACTION_REFERENCE_ERROR = 'must reference a bindable action ID'
 const RESET_SHORTCUT_KEYS = new Set(['functionModifier', 'defaultButton'])
@@ -23,10 +23,16 @@ const REQUIRED_FIELD_ERROR = 'is required'
 
 const DIRECTION_PATTERN = /^[1-9]$/
 const DIRECTION_REGIONS = ['back', 'down', 'forward', 'up']
-const INPUT_GRADES = ['perfect', 'near-perfect', 'good', 'fair']
+const PASSING_SCORE = { MIN: 0, MAX: 100 }
 const EARLY_INPUT_RULES = ['allow', 'fail']
+const GRADE_MARKS = ['near-perfect', 'good', 'fair']
+const GRADER_COUNTS = ['frames']
+const NO_GRADER = 'none'
+const BUILT_IN_GRADERS = ['default', NO_GRADER]
 const NOTATION_PROFILES = ['numpad', 'arrows', 'motions', 'letters']
 const DRILL_VIEWS = ['controller', 'history', 'inspector']
+const INPUT_MOTIONS_PATH = 'game.inputMotions'
+const INPUT_EXERCISES_PATH = 'game.inputExercises'
 const GAME_TRANSLATIONS_PATH = 'game.translations'
 const CHARACTER_TRANSLATIONS_PATH = 'character.translations'
 
@@ -172,8 +178,12 @@ function validateCancelledMove(value, source, path) {
   if (move.minFrames > move.activeFrames || move.activeFrames > move.maxFrames) fail(source, path, 'must have minFrames, activeFrames, and maxFrames in order')
 }
 
+function validateScore(value, source, path) {
+  if (!Number.isInteger(value) || value < PASSING_SCORE.MIN || value > PASSING_SCORE.MAX) fail(source, path, `must be an integer from ${PASSING_SCORE.MIN} to ${PASSING_SCORE.MAX}`)
+}
+
 function validateConditions(value, source, path) {
-  validateKeys(getRecord(value, source, path), { minGrade: oneOf(INPUT_GRADES), earlyInputs: oneOf(EARLY_INPUT_RULES) }, source, path)
+  validateKeys(getRecord(value, source, path), { minScore: validateScore, earlyInputs: oneOf(EARLY_INPUT_RULES) }, source, path)
 }
 
 function validateDrilledMotions(value, source, path) {
@@ -183,12 +193,69 @@ function validateDrilledMotions(value, source, path) {
     validateMotion(motion, source, motionPath)
     if (DOUBLE_TAP_PATTERN.test(motion)) fail(source, motionPath, `must not be a double tap (${motion})`)
   }
+  validateUnique(value, source, path)
 }
 
 function validateViews(value, source, path) {
   validateStringArray(value, source, path)
   for (const [index, view] of value.entries()) oneOf(DRILL_VIEWS)(view, source, `${path}[${index}]`)
   validateUnique(value, source, path)
+}
+
+const GRADE_MARK_VALIDATORS = Object.fromEntries(GRADE_MARKS.map((grade) => [grade, validateCount]))
+const GRADING_VALIDATORS = { perfect: validateCount, grader: validateString }
+
+function validateGradeMarks(value, source, path) {
+  const marks = getRecord(value, source, path)
+  validateKeys(marks, GRADE_MARK_VALIDATORS, source, path)
+  const frames = GRADE_MARKS.flatMap((grade) => marks[grade] ?? [])
+  if (frames.length === 0 || frames.some((mark, index) => mark <= frames[index - 1])) fail(source, path, `must have at least one of ${GRADE_MARKS.join(', ')}, each larger than the one before`)
+}
+
+function validateGraders(value, source, path) {
+  for (const [name, graderValue] of Object.entries(getRecord(value, source, path))) {
+    const graderPath = `${path}.${name}`
+    validateId(name, source, graderPath)
+    if (BUILT_IN_GRADERS.includes(name)) fail(source, graderPath, 'must not use the name of a built-in grader')
+    const { count, ...marks } = getRecord(graderValue, source, graderPath)
+    oneOf(GRADER_COUNTS)(count, source, `${graderPath}.count`)
+    const hasSides = marks.short !== undefined || marks.long !== undefined
+    if (hasSides) validateKeys(marks, { short: validateGradeMarks, long: validateGradeMarks }, source, graderPath)
+    else validateGradeMarks(marks, source, graderPath)
+  }
+}
+
+function validateLengths(value, source, path) {
+  for (const [direction, grading] of Object.entries(getRecord(value, source, path))) {
+    const directionPath = `${path}.${direction}`
+    if (!DIRECTION_PATTERN.test(direction)) fail(source, directionPath, 'must use a numpad direction')
+    validateKeys(getRecord(grading, source, directionPath), GRADING_VALIDATORS, source, directionPath)
+  }
+}
+
+function validateMotionLength(value, source, path) {
+  validateKeys(getRecord(value, source, path), GRADING_VALIDATORS, source, path)
+  if (value.perfect === undefined) fail(source, `${path}.perfect`, REQUIRED_FIELD_ERROR)
+  if (value.grader === NO_GRADER) fail(source, `${path}.grader`, 'must grade the motion')
+}
+
+function validateGradedDirections({ length = {} }, choices, source, path) {
+  const unknownDirection = Object.keys(length).find((direction) => !choices.some((choice) => getMiddleDirections(choice).includes(direction)))
+  if (unknownDirection !== undefined) fail(source, `${path}.length.${unknownDirection}`, 'must be a direction between the first and the last one')
+}
+
+const GRADING_FIELD_VALIDATORS = { length: validateLengths, motion: validateMotionLength }
+
+function validateGrading(value, source, path) {
+  if (!Array.isArray(value) || value.length === 0) fail(source, path, NON_EMPTY_ARRAY_ERROR)
+  for (const [index, rule] of value.entries()) {
+    const rulePath = `${path}[${index}]`
+    requireString(getRecord(rule, source, rulePath), 'choice', source, rulePath)
+    validateKeys(rule, { choice: validateMotion, ...GRADING_FIELD_VALIDATORS }, source, rulePath)
+    if (rule.choice.includes(CHARGE_PREFIX)) fail(source, `${rulePath}.choice`, 'must not use charge notation')
+    validateGradedDirections(rule, [rule.choice], source, rulePath)
+  }
+  validateUnique(value.map(({ choice }) => choice), source, path)
 }
 
 const EXERCISE_FIELD_VALIDATORS = {
@@ -205,8 +272,9 @@ const EXERCISE_FIELD_VALIDATORS = {
   regions: validateRegions,
   rotation: perStage(validateRotation),
   alternatives: validateDrilledMotions,
+  choices: validateDrilledMotions,
+  ...GRADING_FIELD_VALIDATORS,
   cancelledMove: validateCancelledMove,
-  gradeFirstHold: validateBoolean,
   views: validateViews,
 }
 
@@ -247,6 +315,7 @@ function validateMotionForms(value, source, path) {
 const MOTION_FIELD_VALIDATORS = {
   priority: validateIndex,
   choices: validateDrilledMotions,
+  grading: validateGrading,
   forms: validateMotionForms,
   stepGapFrames: validateCount,
   lateButtonFrames: validateIndex,
@@ -260,6 +329,9 @@ function validateInputMotions(value, source, path) {
     const motionPath = `${path}.${motion}`
     validateMotion(motion, source, motionPath)
     validateKeys(getRecord(rule, source, motionPath), MOTION_FIELD_VALIDATORS, source, motionPath)
+    if (rule.grading && !rule.rotation?.directionSets) fail(source, `${motionPath}.grading`, 'needs rotation.directionSets')
+    const unknownIndex = (rule.grading ?? []).findIndex(({ choice }) => !rule.choices?.includes(choice))
+    if (unknownIndex >= 0) fail(source, `${motionPath}.grading[${unknownIndex}].choice`, 'must be one of the choices')
   }
 }
 
@@ -559,6 +631,44 @@ function validateTranslations(game, source) {
   }
 }
 
+function getGraderNames({ length = {}, motion }) {
+  return [...Object.values(length), motion ?? {}].flatMap(({ grader }) => grader ?? [])
+}
+
+function validateGradingReferences({ graders = {}, inputMotions = {}, inputExercises = [] }, source) {
+  const names = new Set([...BUILT_IN_GRADERS, ...Object.keys(graders)])
+  const validateRule = (rule, choices, motionRules, path) => {
+    const unknownGrader = getGraderNames(rule).find((name) => !names.has(name))
+    if (unknownGrader !== undefined) fail(source, path, `must reference an existing grader (${unknownGrader})`)
+    const isOpen = (choice) => {
+      const { length, motion } = motionRules.find((candidate) => candidate.choice === choice) ?? {}
+      if ((rule.motion ?? motion) === undefined) return true
+      return Object.entries({ ...length, ...rule.length }).some(([direction, { grader }]) => getMiddleDirections(choice).includes(direction) && grader === NO_GRADER)
+    }
+    if (!choices.every((choice) => isOpen(choice))) fail(source, `${path}.motion`, `needs a direction with the grader ${NO_GRADER}`)
+  }
+  for (const [motion, { choices = [], rotation, grading = [] }] of Object.entries(inputMotions)) {
+    if (rotation) {
+      const chargedChoice = choices.find((choice) => choice.includes(CHARGE_PREFIX))
+      if (chargedChoice !== undefined) fail(source, `${INPUT_MOTIONS_PATH}.${motion}.choices`, `must not use charge notation (${chargedChoice})`)
+    }
+    for (const [index, rule] of grading.entries()) validateRule(rule, [rule.choice], grading, `${INPUT_MOTIONS_PATH}.${motion}.grading[${index}]`)
+  }
+  for (const [index, exercise] of inputExercises.entries()) {
+    const path = `${INPUT_EXERCISES_PATH}[${index}]`
+    const written = getWrittenMotion(exercise.input)
+    const { choices: accepted = [], rotation, grading = [] } = Object.hasOwn(inputMotions, written) ? inputMotions[written] : {}
+    const { choices = accepted } = exercise
+    const unknownChoice = choices.find((choice) => !accepted.includes(choice))
+    if (unknownChoice !== undefined) fail(source, `${path}.choices`, `must be choices of the motion (${unknownChoice})`)
+    if ((exercise.length ?? exercise.motion) !== undefined && !rotation?.directionSets) fail(source, path, 'needs a motion with rotation.directionSets to grade its directions')
+    if (exercise.motion !== undefined && choices.length === 0) fail(source, `${path}.motion`, 'needs a motion with choices')
+    if (exercise.choices !== undefined && exercise.choices.length === 0) fail(source, `${path}.choices`, NON_EMPTY_ARRAY_ERROR)
+    validateGradedDirections(exercise, choices, source, path)
+    validateRule(exercise, choices, grading, path)
+  }
+}
+
 export function validateGameData(value, source = 'game data') {
   const game = getRecord(value, source, 'game')
   for (const key of ['id', 'name', 'shortName', 'description']) requireString(game, key, source, 'game')
@@ -570,9 +680,11 @@ export function validateGameData(value, source = 'game data') {
   if (game.notationProfile !== undefined) oneOf(NOTATION_PROFILES)(game.notationProfile, source, 'game.notationProfile')
   if (game.inputDelayFrames !== undefined) validateIndex(game.inputDelayFrames, source, 'game.inputDelayFrames')
   if (game.inputReader !== undefined) validateInputReader(game.inputReader, source, 'game.inputReader')
-  if (game.inputMotions !== undefined) validateInputMotions(game.inputMotions, source, 'game.inputMotions')
+  if (game.inputMotions !== undefined) validateInputMotions(game.inputMotions, source, INPUT_MOTIONS_PATH)
   if (game.inputMoves !== undefined) validateInputMoves(game.inputMoves, source, 'game.inputMoves')
-  if (game.inputExercises !== undefined) validateInputExercises(game.inputExercises, source, 'game.inputExercises')
+  if (game.inputExercises !== undefined) validateInputExercises(game.inputExercises, source, INPUT_EXERCISES_PATH)
+  if (game.graders !== undefined) validateGraders(game.graders, source, 'game.graders')
+  validateGradingReferences(game, source)
   if (game.translations !== undefined) validateTranslations(game, source)
   return value
 }

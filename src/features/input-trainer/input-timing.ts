@@ -84,7 +84,7 @@ function getEnteredSteps(analysis: AttemptTimingOptions['analysis'], stage: numb
   if (!analysis?.completed) return []
   return analysis.matched.flatMap((entry) => {
     if (entry.stage !== stage) return []
-    if (entry.kind === MATCHED_INPUT_KIND.DIRECTION && isDirectionStep(entry.step)) return [entry.step]
+    if (entry.kind === MATCHED_INPUT_KIND.DIRECTION && isDirectionStep(entry.step)) return entry.optional ? [] : [entry.step]
     return entry.kind === MATCHED_INPUT_KIND.HOLD && isDirectionStep(entry.input) ? [entry.input] : []
   })
 }

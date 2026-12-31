@@ -4,9 +4,9 @@ import { CollapsiblePanel } from '@/features/training/components/collapsible-pan
 import { PLAYER_SIDE_LABELS } from '@/features/training/option-labels'
 import type { ControllerNotation } from '@/features/training/types'
 import { summarizeExerciseAttempts } from '@/engine/observers/input-quality'
-import { DETAIL_SEPARATOR, formatAverageFrames, formatFrames } from '@/i18n/format'
+import { DETAIL_SEPARATOR, formatAverageFrames, formatDecimal, formatFrames } from '@/i18n/format'
 import { describeSessionDiagnosis } from '../diagnosis-text'
-import { FEEDBACK_TONE, GRADE_LABELS, type DrillFeedback, type FeedbackContext } from '../drill-feedback'
+import { FEEDBACK_TONE, GRADE_LABELS, SCORE_DECIMAL_PLACES, type DrillFeedback, type FeedbackContext } from '../drill-feedback'
 import { DRILL_SIDES } from '../drill-options'
 import { FIRST_ATTEMPT_NUMBER, type DrillResult, type DrillSnapshot } from '../drill-session'
 import { getTimingStats, hasTiming } from '../input-timing'
@@ -15,8 +15,6 @@ import { DIAGNOSIS_SCOPE, getSessionDiagnosis } from '../session-diagnosis'
 import { describeTimingStats } from '../timing-text'
 import { PressStatsTable } from './press-stats-table'
 import { TimingStatsTable } from './timing-stats-table'
-
-const AVERAGE_SCORE_DECIMAL_PLACES = 0
 
 type DrillSummaryProps = Pick<DrillSnapshot, 'attempts' | 'side'>
   & Pick<FeedbackContext, 'drill' | 'notation' | 'directionNotation'>
@@ -44,8 +42,8 @@ export const DrillSummary = memo(function DrillSummary({
   onInspectAttempt,
 }: DrillSummaryProps) {
   const { i18n } = useLingui()
-  const { successes, bestStreak, grades, averageScore, averageFrames, fastestFrames } = useMemo(
-    () => summarizeExerciseAttempts(attempts.map(({ result }) => result)),
+  const { successes, bestStreak, grades, score, averageHit, averageMiss, averageFrames, fastestFrames } = useMemo(
+    () => summarizeExerciseAttempts(attempts.map(({ result, score: attemptScore }) => ({ ...result, score: attemptScore }))),
     [attempts],
   )
   const timings = useMemo(() => attempts.map(({ timing }) => timing), [attempts])
@@ -58,7 +56,7 @@ export const DrillSummary = memo(function DrillSummary({
     [diagnosis, i18n, drill, notation, directionNotation],
   )
   const hasDetails = presses.length > 0 || timings.some((timing) => hasTiming(timing))
-  const hasSuccessOnlyMetrics = averageScore !== undefined || averageFrames !== undefined || fastestFrames !== undefined
+  const hasSuccessOnlyMetrics = averageFrames !== undefined || fastestFrames !== undefined
   const { player } = DRILL_SIDES[side]
   const sideLabel = i18n.t(PLAYER_SIDE_LABELS[player])
   const summaryMeta = isStopped
@@ -67,10 +65,13 @@ export const DrillSummary = memo(function DrillSummary({
   let diagnosisTone: DrillFeedback['tone'] = FEEDBACK_TONE.SUCCESS
   if (diagnosis?.scope === DIAGNOSIS_SCOPE.MISSES) diagnosisTone = FEEDBACK_TONE.FAILURE
   else if (diagnosis?.primaryCause) diagnosisTone = FEEDBACK_TONE.WARNING
+  const formatScore = (value: number | undefined) => value === undefined ? undefined : formatDecimal(i18n, value, SCORE_DECIMAL_PLACES)
   const rows = [
     { id: 'successes', label: i18n.t('inputTrainer.status.successes'), value: i18n.t('inputTrainer.summary.successCount', { successes, attempts: attempts.length }) },
     { id: 'bestStreak', label: i18n.t('inputTrainer.summary.bestStreak'), value: bestStreak },
-    { id: 'averageScore', label: i18n.t('inputTrainer.summary.averageScore'), value: averageScore?.toFixed(AVERAGE_SCORE_DECIMAL_PLACES) },
+    { id: 'score', label: i18n.t('inputTrainer.summary.score'), value: formatScore(score) },
+    { id: 'averageHit', label: i18n.t('inputTrainer.summary.averageHit'), value: formatScore(averageHit) },
+    { id: 'averageMiss', label: i18n.t('inputTrainer.summary.averageMiss'), value: formatScore(averageMiss) },
     { id: 'averageLength', label: i18n.t('inputTrainer.summary.averageLength'), value: averageFrames === undefined ? undefined : formatAverageFrames(i18n, averageFrames) },
     { id: 'fastest', label: i18n.t('inputTrainer.summary.fastest'), value: fastestFrames === undefined ? undefined : formatFrames(i18n, fastestFrames) },
     ...Object.entries(GRADE_LABELS).map(([grade, label]) => ({ id: grade, label: i18n.t(label), value: grades[grade as keyof typeof grades] || undefined })),
@@ -104,7 +105,10 @@ export const DrillSummary = memo(function DrillSummary({
     <dl>
       {rows.map(({ id, label, value }) => value === undefined ? null : <div key={id}><dt>{label}</dt><dd>{value}</dd></div>)}
     </dl>
-    {hasSuccessOnlyMetrics && <p className="drill-summary-note"><Trans id="inputTrainer.summary.successOnlyNote" /></p>}
+    {score !== undefined && <p className="drill-summary-note">
+      <Trans id="inputTrainer.summary.scoreNote" />
+      {hasSuccessOnlyMetrics && <>{' '}<Trans id="inputTrainer.summary.lengthNote" /></>}
+    </p>}
     {hasDetails && <CollapsiblePanel className="drill-summary-details" summary={i18n.t('inputTrainer.summary.statistics')} defaultOpen={false}>
       <TimingStatsTable stats={timingStats} />
       <PressStatsTable presses={presses} notation={notation} controllerNotation={controllerNotation} />

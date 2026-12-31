@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { getInputChoices } from '@/lib/chosen-inputs'
+import { INPUT_GRADE } from '@/engine/observers/graders'
+import { getPickedInputs } from './exercises'
 import { resolveDrillOptions, type DRILL_SIDES } from './drill-options'
 import { resolveTrainerSettings } from './trainer-settings'
 import { COUNTDOWN, startTestDrill, WAIT_FOR_TIMEOUT } from '@tests/drill'
@@ -7,6 +8,9 @@ import { getPracticeGame, SF6_GAME_ID } from '@tests/games'
 
 const SF6 = getPracticeGame(SF6_GAME_ID)
 const SCHEME = SF6.inputSchemes!.find(({ id }) => id === 'classic')!
+const ROTATION_ID = 'rotation-p'
+const DOUBLE_ROTATION_ID = 'double-rotation-p'
+const LONG_ROTATION_ID = 'long-rotation-p'
 const SUCCESS = 'success'
 const WRONG_MOVE_TITLE_PREFIX = 'You got '
 const missingDirection = (digit: string) => ({ reason: `The motion was missing ${digit}.`, cue: `Include ${digit}.` })
@@ -21,7 +25,7 @@ function play(exerciseId: string, frames: string, side: keyof typeof DRILL_SIDES
   const { run, getReview } = startTestDrill({ exercise, scheme: SCHEME, game: SF6, options })
   const { result } = run(`${COUNTDOWN} ${frames} ${WAIT_FOR_TIMEOUT}`).attempts[0]!
   const { badge: { title, reason, cue, meta }, details } = getReview()
-  return { move: result.success ? SUCCESS : title.replace(WRONG_MOVE_TITLE_PREFIX, ''), reason, cue, meta, details, strayDirections: result.report?.stages.flatMap((stage) => stage.strayDirections) }
+  return { move: result.success ? SUCCESS : title.replace(WRONG_MOVE_TITLE_PREFIX, ''), grade: result.report?.grade, score: result.report?.score, reason, cue, meta, details, strayDirections: result.report?.stages.flatMap((stage) => stage.strayDirections) }
 }
 
 function enter(exerciseId: string, digits: string, button = 'LP', side?: keyof typeof DRILL_SIDES) {
@@ -68,7 +72,7 @@ describe('SF6 motions', () => {
     expect(isCounted('dp-p', '6 3 1 6+LP', '316')).toBe(true)
     expect(isCounted('dp-p', '3 2 3 6+LP', '326'), 'is 323 with one more direction').toBe(false)
     expect(isCounted('double-rotation-p', '6 2 4 8 6 2 4+LP', '6248624')).toBe(true)
-    expect(play('double-rotation-p', '6 2 4 8 6 2 4 8+LP', 'p1', ['6248624']).reason).toBe('The move came out with 62486248. This drill counts only 6248624.')
+    expect(play(DOUBLE_ROTATION_ID, '6 2 4 8 6 2 4 8+LP', 'p1', ['6248624']).reason).toBe('The move came out with 62486248. This drill counts only 6248624.')
     expect(isCounted('double-rotation-p', '6 2 4 8 6 2 4 8+LP', '62486248')).toBe(true)
   })
 
@@ -114,13 +118,13 @@ describe('SF6 motions', () => {
   })
 
   it('ranks 720 over 360, and a motion that continues after 22 over it', () => {
-    expect(play('double-rotation-p', '6 2 4 8 6 2+LP').move).toBe('6248P')
-    expect(play('double-rotation-p', '6 2 4 8 6 2 4+LP+MP').move).toBe('6248PP')
+    expect(play(DOUBLE_ROTATION_ID, '6 2 4 8 6 2+LP').move).toBe('6248P')
+    expect(play(DOUBLE_ROTATION_ID, '6 2 4 8 6 2 4+LP+MP').move).toBe('6248PP')
     expect(play('down-down-p', '2 5 2 3 6+LP').move).toBe('236P')
   })
 
   it('accepts every input that a drill offers, chosen alone', () => {
-    const offered = SF6.inputExercises!.flatMap(({ id, input }) => getInputChoices(input, SF6.inputMotions).map((choice) => ({ id, input, choice })))
+    const offered = SF6.inputExercises!.flatMap((exercise) => getPickedInputs(exercise, SF6.inputMotions).choices.map((choice) => ({ ...exercise, choice })))
     expect(offered.length).toBeGreaterThan(0)
     for (const { id, input, choice } of offered) {
       const directions = choice.startsWith('[') ? `${choice[1]}*45 ${choice[3]}` : [...choice].join(' ')
@@ -238,13 +242,13 @@ describe('SF6 motions', () => {
       expect(play(exerciseId, frames).details, frames).toEqual(details.map((text, index) => `Try ${index + 1}: ${text}`))
     }
     expect(play('qcf-p', '2 6 5*20 2 3 6+LP')).toMatchObject({ move: SUCCESS, reason: TWO_TRIES_REASON, details: [`Try 1: ${missingDownForward}`, 'Try 2 worked: 3 frames'] })
-    expect(play('rotation-p', '2 4 8 5*30 6 2 4 8+LP').details).toEqual(['Try 1: Complete the 6248 motion.', 'Try 2 worked: 4 frames'])
-    for (const frames of ['6 3 2 1 4 7 8 9 6 2 4 8+LP', '6*20 2 4 8+LP']) expect(play('rotation-p', frames).details.join(), frames).not.toContain('Try')
+    expect(play(ROTATION_ID, '2 4 8 5*30 6 2 4 8+LP').details).toEqual(['Try 1: Complete the 6248 motion.', 'Try 2 worked: 4 frames'])
+    for (const frames of ['6 3 2 1 4 7 8 9 6 2 4 8+LP', '6*20 2 4 8+LP']) expect(play(ROTATION_ID, frames).details.join(), frames).not.toContain('Try')
     for (const frames of ['4*10 2 6+LP', '2*10 5*20 2 6+LP']) expect(play('qcf-p', frames), 'one direction is not a try').toMatchObject({ details: [], ...MISSING_DOWN_FORWARD })
   })
 
   it('counts a try that the player gave up midway', () => {
-    expect(play('qcf-k', '2*3 6*2 5*5 3*4 2*11 3*4 6*1 6+LK')).toMatchObject({ move: SUCCESS, reason: TWO_TRIES_REASON })
+    expect(play('qcf-k', '2*3 6*2 5*5 3*4 2*11 3*4 6*1 6+LK')).toMatchObject({ move: SUCCESS, details: [expect.stringContaining('Try 1: '), expect.stringContaining('Try 2 worked: ')] })
     expect(play('hcb-p', '6*7 5*3 4*4 3*9 2*4 1*2 4*2 4+LP'), 'a short neutral after a direction that fits').toMatchObject({ move: SUCCESS, details: [] })
   })
 
@@ -321,11 +325,77 @@ describe('SF6 motions', () => {
     expect(play('qcf-p', '4 6 5*15 2*3')).toMatchObject({ ...missingDirection('2'), details: [] })
   })
 
+  it('grades every direction of a turn, diagonals included', () => {
+    expect(play(ROTATION_ID, '6*4 2*4 4*4 8*3 8+LP')).toMatchObject({ grade: INPUT_GRADE.GOOD })
+    expect(play(ROTATION_ID, '6*2 3*2 2*2 1*2 4*2 7 8+LP')).toMatchObject({ grade: INPUT_GRADE.NEAR_PERFECT })
+    expect(play(ROTATION_ID, '6*3 3*3 2*3 1*3 4*3 7+LP')).toMatchObject({ grade: INPUT_GRADE.GOOD })
+    expect(play(ROTATION_ID, '1 3 9 7+LP')).toMatchObject({ grade: INPUT_GRADE.PERFECT })
+    expect(play(ROTATION_ID, '6 2 4 7*2 8+LP')).toMatchObject({ reason: 'LP was 2 frames late.', cue: 'Press LP as you reach 7.', strayDirections: [] })
+    expect(play(DOUBLE_ROTATION_ID, '6 2 4 8 6 2 4+LP')).toMatchObject({ grade: INPUT_GRADE.PERFECT })
+    expect(play(DOUBLE_ROTATION_ID, '6 3 2 1 4 7 8 9 6 3 2 1 4+LP'), 'each turn can use its own directions').toMatchObject({ grade: INPUT_GRADE.PERFECT })
+  })
+
+  it('counts directions that lead away from the next one as a delay', () => {
+    expect(play(ROTATION_ID, '6 2 3 2 1 4 8+LP').grade).not.toBe(INPUT_GRADE.PERFECT)
+    expect(play(ROTATION_ID, '6 2 3 2 3 2 1 4 8+LP')).toMatchObject({ grade: INPUT_GRADE.GOOD })
+  })
+
+  it('does not grade how long forward is held in 4268', () => {
+    for (const inputs of [undefined, ['4268']]) {
+      expect(play(ROTATION_ID, '4 2 6 8+LP', 'p1', inputs)).toMatchObject({ grade: INPUT_GRADE.PERFECT })
+      expect(play(ROTATION_ID, '4 2 6*17 8+LP', 'p1', inputs)).toMatchObject({ grade: INPUT_GRADE.PERFECT, reason: 'You held 6 for 17 frames.' })
+      expect(play(ROTATION_ID, '4 2 6*17 8+LP', 'p2', inputs)).toMatchObject({ grade: INPUT_GRADE.PERFECT })
+      expect(play(ROTATION_ID, '4 2*6 6*10 8+LP', 'p1', inputs)).toMatchObject({ grade: INPUT_GRADE.FAIR, reason: '2 to 6 was 5 frames slow.' })
+      expect(play(ROTATION_ID, '4 1 2 3 6*10 9+LP', 'p1', inputs)).toMatchObject({ grade: INPUT_GRADE.PERFECT })
+    }
+    expect(play(ROTATION_ID, '6 2 4*10 8+LP'), 'only forward in 4268').toMatchObject({ grade: INPUT_GRADE.SLOPPY })
+  })
+
+  it('grades 4268 by the pace of its other directions, with or without diagonals', () => {
+    const grades = [INPUT_GRADE.PERFECT, INPUT_GRADE.NEAR_PERFECT, INPUT_GRADE.GOOD, INPUT_GRADE.GOOD, INPUT_GRADE.GOOD]
+    for (const inputs of [undefined, ['4268']]) {
+      const grade = (frames: string) => play(ROTATION_ID, frames, 'p1', inputs).grade
+      expect([1, 2, 3, 4, 5].map((pace) => grade(`4*${pace} 2*${pace} 6*${19 - pace} 8+LP`))).toEqual(grades)
+      expect([1, 2, 3, 4, 5].map((pace) => grade(`4*${pace} 1*${pace} 2*${pace} 3*${pace} 6*${19 - 3 * pace} 9+LP`))).toEqual(grades)
+    }
+  })
+
+  it('asks for the longest turn in the long full circle', () => {
+    const long = (down: number, forward: number) => play(LONG_ROTATION_ID, `4 2*${down} 6*${forward} 8+LP`)
+    expect(long(1, 18)).toMatchObject({ grade: INPUT_GRADE.PERFECT, reason: 'You held 6 for 18 frames.', details: [] })
+    expect(long(4, 15)).toMatchObject({ grade: INPUT_GRADE.GOOD })
+    expect(long(7, 12)).toMatchObject({ grade: INPUT_GRADE.FAIR })
+    expect(long(1, 12)).toMatchObject({ grade: INPUT_GRADE.GOOD, reason: 'Hold of 6 was 6 frames too short.', cue: 'Hold 6 longer.' })
+    expect(long(1, 3)).toMatchObject({ grade: INPUT_GRADE.SLOPPY })
+    expect(long(1, 19).move, 'the game ignores a longer turn').not.toBe(SUCCESS)
+    expect(play(LONG_ROTATION_ID, '4*3 1 2 3 6*16 9+LP')).toMatchObject({ grade: INPUT_GRADE.PERFECT })
+    expect(play(LONG_ROTATION_ID, '4 2 6*8 3 6*9 8+LP')).toMatchObject({ grade: INPUT_GRADE.PERFECT, score: 100, reason: 'You held 6 for 17 frames.' })
+    expect(play(ROTATION_ID, '4 2 6*8 3 6*9 8+LP')).toMatchObject({ grade: INPUT_GRADE.PERFECT, score: 100 })
+    expect(play(ROTATION_ID, '4 2 6*8 3 6*8 8+LP')).toMatchObject({ grade: INPUT_GRADE.PERFECT, score: 100, reason: 'You held 6 for 16 frames.' })
+    expect(play(LONG_ROTATION_ID, '6 2 4 8+LP').reason).toBe('The move came out with 6248. This drill counts only 4268.')
+  })
+
+  it('follows the asked order past directions that do not belong to it', () => {
+    expect(play(LONG_ROTATION_ID, '4 2 8 6*17 8+LP')).toMatchObject({ grade: INPUT_GRADE.NEAR_PERFECT, reason: '2 to 6 was 1 frame slow.' })
+    expect(play(LONG_ROTATION_ID, '4 2 8 6*12 8+LP')).toMatchObject({ grade: INPUT_GRADE.GOOD, reason: 'Hold of 6 was 5 frames too short.', cue: 'Hold 6 longer.' })
+    expect(play(LONG_ROTATION_ID, '4 1 2 3 9 6*8 9 8+LP').cue).toBe('Hold 6 longer.')
+    expect(play(LONG_ROTATION_ID, '4 6 2 6 8+LP')).toMatchObject({ grade: INPUT_GRADE.SLOPPY, cue: 'Hold 6 longer.' })
+  })
+
+  it('shows no false flaws in a turn that was too slow', () => {
+    for (const exerciseId of [ROTATION_ID, LONG_ROTATION_ID]) {
+      const { move, details, strayDirections } = play(exerciseId, '4 1 2 3 6*20 9 8+LP')
+      expect(move, exerciseId).not.toBe(SUCCESS)
+      expect(strayDirections, exerciseId).toEqual([])
+      expect(details.filter((detail) => /slow|Stray/.test(detail)), exerciseId).toEqual([])
+    }
+  })
+
   it('names the limit of the motion that was missed', () => {
     expect(play('dp-p', '6 2*8 3+LP')).toMatchObject({ reason: 'Moving from 2 to 3 took 8 frames. The game allows 7.', cue: 'Move from 2 to 3 sooner.' })
-    expect(play('rotation-p', '6 2 4*19 8+LP')).toMatchObject({ reason: 'After its first direction, the motion took 21 frames. The game allows 20.', cue: 'Complete the motion faster.' })
-    expect(play('double-rotation-p', '6 2 4 8 6 2*19 4+LP')).toMatchObject({ move: '6248P', reason: 'After its first direction, the motion took 24 frames. The game allows 23.' })
-    expect(play('rotation-p', '6*30 2 4 8 5*20 5+LP'), 'the turn itself was in time').toMatchObject({ reason: 'It came 1 frame too late for 6248P.' })
+    expect(play(ROTATION_ID, '6 2 4*19 8+LP')).toMatchObject({ reason: 'After its first direction, the motion took 21 frames. The game allows 20.', cue: 'Complete the motion faster.' })
+    expect(play(DOUBLE_ROTATION_ID, '6 2 4 8 6 2*19 4+LP')).toMatchObject({ move: '6248P', reason: 'After its first direction, the motion took 24 frames. The game allows 23.' })
+    expect(play(ROTATION_ID, '6*30 2 4 8 5*20 5+LP'), 'the turn itself was in time').toMatchObject({ reason: 'It came 1 frame too late for 6248P.' })
     expect(play('hcb-p', '6 2 4+LP')).toMatchObject(MISSING_DOWN_BACK)
     for (const frames of ['2 6+LP', '2 6*15 6+LP', '2*15 6*10 6+LP', '2 6 5*12 5+LP', '2 5*12 6+LP', '2 5*12 6*12 6+LP']) {
       expect(play('qcf-p', frames), frames).toMatchObject(MISSING_DOWN_FORWARD)

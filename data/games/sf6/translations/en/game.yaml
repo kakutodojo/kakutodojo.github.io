@@ -46,6 +46,7 @@ exercises:
   double-qcb-p: { name: Double quarter circle back, description: The super motion to the back with any punch. }
   down-down-p: { name: "Down, down", description: "Tap down twice, with neutral before each tap, then punch." }
   rotation-p: { name: Full circle, description: "Press all four directions in any order, then punch." }
+  long-rotation-p: { name: Long full circle, description: "Hold forward as long as you can to walk closer, and still finish the circle in time." }
   double-rotation-p: { name: Double full circle, description: "Make two full circles in any order, then punch. You can leave out the last direction." }
   dash: { name: Forward dash, description: "Tap forward twice, with neutral in between." }
   back-dash: { name: Back dash, description: "Tap back twice, with neutral in between." }

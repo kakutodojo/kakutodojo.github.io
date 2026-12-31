@@ -36,6 +36,8 @@ const CAUSE_GROUP_LABELS: Readonly<Record<DiagnosisCauseGroup, MessageDescriptor
   [DIAGNOSIS_CAUSE_GROUP.MOVE_PRIORITY_CLASH]: msg({ id: 'inputTrainer.diagnosis.cause.movePriorityClash' }),
   [DIAGNOSIS_CAUSE_GROUP.WRONG_CHOSEN_INPUT]: msg({ id: 'inputTrainer.diagnosis.cause.wrongChosenInput' }),
   [DIAGNOSIS_CAUSE_GROUP.NEEDED_RETRY]: msg({ id: 'inputTrainer.diagnosis.cause.neededRetry' }),
+  [DIAGNOSIS_CAUSE_GROUP.EXTRA_BUTTONS]: msg({ id: 'inputTrainer.diagnosis.cause.extraButtons' }),
+  [DIAGNOSIS_CAUSE_GROUP.CLOSE_CALL]: msg({ id: 'inputTrainer.diagnosis.cause.closeCall' }),
   [DIAGNOSIS_CAUSE_GROUP.STARTED_BEFORE_GO]: msg({ id: 'inputTrainer.diagnosis.cause.startedBeforeGo' }),
   [DIAGNOSIS_CAUSE_GROUP.NO_INPUT]: msg({ id: 'inputTrainer.diagnosis.cause.noInput' }),
   [DIAGNOSIS_CAUSE_GROUP.INPUT_NOT_COMPLETED]: msg({ id: 'inputTrainer.diagnosis.cause.inputNotCompleted' }),
@@ -111,6 +113,9 @@ function formatConsistency(metric: ConsistencyMetric, context: FeedbackContext):
 
 function formatHeadline(diagnosis: SessionDiagnosis, i18n: I18n): string {
   const { scope, scopedAttempts, primaryCause } = diagnosis
+  if (primaryCause?.group === DIAGNOSIS_CAUSE_GROUP.CLOSE_CALL) {
+    return i18n.t('inputTrainer.diagnosis.recurringCloseCall', { count: primaryCause.count, total: scopedAttempts })
+  }
   if (primaryCause) {
     const cause = formatCauseGroupLabel(primaryCause.group, i18n)
     if (scope === DIAGNOSIS_SCOPE.SUCCESSES) {

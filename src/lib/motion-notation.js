@@ -1,13 +1,15 @@
 export const MOTION_STEP_SEPARATOR = ' '
 export const MOTION_STEPS_PATTERN = new RegExp(`^[1-9]+(?:${MOTION_STEP_SEPARATOR}[1-9]+)*$`)
-export const MOTION_PATTERN = /^(?!5+$)(?:\[[1-46-9]\])?[1-9]+$/
+export const CHARGE_PREFIX = '['
+const MOTION = /(?:\[[1-46-9]\])?[1-9]+/.source
+export const MOTION_PATTERN = new RegExp(`^(?!5+$)${MOTION}$`)
 
 export const MOVE_INPUT_CHAIN_SEPARATOR = '>'
 export const DOUBLE_TAP_COUNT = 2
 const NAMES = '[A-Za-z]+(?:\\s*\\+\\s*[A-Za-z]+)*'
 const BUTTONS = `(?:[A-Za-z]+|\\[${NAMES}\\]|\\]${NAMES}\\[)`
 const CHORD = `${BUTTONS}(?:\\s*\\+\\s*${BUTTONS})*`
-const STAGE_PATTERN = new RegExp(`^(?:(?:\\[[1-46-9]\\])?[1-9]+(?:${CHORD})?|${CHORD}|\\[[1-9]+${NAMES}\\])$`)
+const STAGE_PATTERN = new RegExp(`^(?:${MOTION}(?:${CHORD})?|${CHORD}|\\[[1-9]+${NAMES}\\])$`)
 const NEUTRAL_STAGE_PATTERN = /^5+$/
 export const DOUBLE_TAP_PATTERN = /^([1-46-9])\1$/
 
@@ -18,6 +20,21 @@ export function findRepeatedButton(input) {
     if (repeated !== undefined) return repeated
   }
   return undefined
+}
+
+const WRITTEN_MOTION_PATTERN = new RegExp(`^(?:\\[([1-9]+)(?=[A-Za-z])|(${MOTION}))`)
+
+export function getWrittenMotion(input) {
+  for (const stage of input.split(MOVE_INPUT_CHAIN_SEPARATOR)) {
+    const [, held, written] = WRITTEN_MOTION_PATTERN.exec(stage.trim()) ?? []
+    if (held ?? written) return held ?? written
+  }
+  return undefined
+}
+
+// Timing starts after the first direction and ends at the button.
+export function getMiddleDirections(motion) {
+  return motion.slice(1, -1)
 }
 
 // Data generation needs a parser that runs in plain Node.

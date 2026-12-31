@@ -1,7 +1,10 @@
 import { BUTTON_EDGE, type ButtonEdge, type CommandDefinition } from '@/engine'
+import type { LengthGrading, MotionGrading } from '@/engine/observers/graders'
 import { DIRECTION_STEP, type DirectionStep } from '../directions'
 
 export const SEQUENCE_COMMAND_KIND = 'sequence'
+export const MIN_ROTATION_DIRECTIONS = 1
+export const MAX_TRY_PAUSE_FRAMES = 30
 export const MIN_HOLD_FRAMES = 1
 export const MIN_STAGE_GAP_FRAMES = 0
 export const INPUT_EDGE_FRAMES = 1
@@ -35,6 +38,23 @@ export type DirectionStepMatch = {
   fresh?: boolean
 }
 
+export type RouteGrading = {
+  route: DirectionStep[]
+  length?: Partial<Record<DirectionStep, LengthGrading>>
+  motion?: MotionGrading
+}
+
+export type TurnRoute = {
+  rotations: number
+  // Groups within a set are unordered.
+  directionSets: DirectionStep[][][]
+  // Omitting this requires every group.
+  lastTurnDirections?: number
+  gradings?: RouteGrading[]
+}
+
+export type OrderedTurnRoute = Pick<TurnRoute, 'gradings'> & { steps: DirectionStep[][] }
+
 // Augment this interface to type custom patterns.
 export interface DirectionPatternMap {
   [DIRECTION_PATTERN_KIND.SEQUENCE]: {
@@ -44,19 +64,15 @@ export interface DirectionPatternMap {
     maxFrames?: number
     // Allows only neutral between steps.
     direct?: boolean
+    turn?: Pick<TurnRoute, 'gradings'>
   }
   [DIRECTION_PATTERN_KIND.ROTATION]: {
     kind: typeof DIRECTION_PATTERN_KIND.ROTATION
     minDirections: number
-    rotations: number
     // Counts each turn after its first direction ends.
     maxFrames?: number
-    // Groups can match in any order within a set.
-    directionSets?: DirectionStep[][][]
-    // Defaults to every direction group in the last turn.
-    lastTurnDirections?: number
     exampleSteps?: DirectionStep[]
-  }
+  } & Omit<TurnRoute, 'directionSets'> & Partial<Pick<TurnRoute, 'directionSets'>>
   [DIRECTION_PATTERN_KIND.ALTERNATIVES]: {
     kind: typeof DIRECTION_PATTERN_KIND.ALTERNATIVES
     patterns: DirectionPattern[]
@@ -69,6 +85,7 @@ export interface DirectionPatternMap {
 }
 
 export type DirectionPattern = DirectionPatternMap[keyof DirectionPatternMap]
+export type RotationPattern = DirectionPatternMap[typeof DIRECTION_PATTERN_KIND.ROTATION]
 
 export const BUTTON_TRIGGER_KIND = {
   ...BUTTON_EDGE,
@@ -82,6 +99,11 @@ export const BUTTON_TRIGGER_EDGES = {
   [BUTTON_TRIGGER_KIND.PRESS_OR_RELEASE]: [BUTTON_EDGE.PRESS, BUTTON_EDGE.RELEASE],
   [BUTTON_TRIGGER_KIND.HOLD]: [BUTTON_EDGE.PRESS],
 } satisfies Record<typeof BUTTON_TRIGGER_KIND[keyof typeof BUTTON_TRIGGER_KIND], readonly ButtonEdge[]>
+
+export function getTriggerEdges(kind: string): readonly ButtonEdge[] {
+  const edges: Readonly<Record<string, readonly ButtonEdge[]>> = BUTTON_TRIGGER_EDGES
+  return edges[kind] ?? BUTTON_TRIGGER_EDGES[BUTTON_TRIGGER_KIND.PRESS]
+}
 
 // Augment this interface to type custom triggers.
 export interface ButtonTriggerMap {

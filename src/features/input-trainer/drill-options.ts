@@ -1,6 +1,6 @@
 import { AXIS_NEGATIVE, AXIS_POSITIVE, isIntegerAtLeast } from '@/engine'
 import type { SignFacing } from '@/engine/implementations/2d/directions'
-import { DEFAULT_REPS, DEFAULT_TIMEOUT_FRAMES, MIN_REPS } from '@/engine/implementations/game-modes/input-exercise-goal'
+import { DEFAULT_REPS, DEFAULT_TIMEOUT_FRAMES, MIN_REPS, PASSING_SCORE } from '@/engine/implementations/game-modes/input-exercise-goal'
 import { DEFAULT_FRAMES_PER_SECOND, PLAYER_SIDE } from '@/features/training/constants'
 import type { InputExercise, PlayerSide } from '@/features/training/types'
 import { getDefaultDrillViews, isDrillView, type DrillView } from './drill-views'
@@ -37,7 +37,7 @@ export type DrillSearch = {
   timeout?: number
   pause?: number
   pauseMax?: number
-  firstTry?: boolean
+  minScore?: number
   inputs?: readonly string[]
   buttons?: readonly string[]
   views?: readonly DrillView[]
@@ -56,7 +56,7 @@ export type DrillOptions = {
   inputDelayFrames: number
   timeoutSeconds: number
   pauseSeconds: PauseSecondsRange
-  firstTryOnly: boolean
+  minScore: number
   inputs?: readonly string[]
   buttons?: readonly string[]
   views: readonly DrillView[]
@@ -129,7 +129,7 @@ function dropUndefined<T extends object>(value: T): T {
 
 // The router keeps raw values for omitted keys.
 export function parseDrillSearch(search: Record<string, unknown>): DrillSearch {
-  const { scheme, returnDrill, returnToOptions, reps, side, delay, timeout, pause, pauseMax, firstTry, inputs, buttons, views } = search
+  const { scheme, returnDrill, returnToOptions, reps, side, delay, timeout, pause, pauseMax, minScore, inputs, buttons, views } = search
   return {
     scheme: readName(scheme),
     returnDrill: readName(returnDrill),
@@ -139,7 +139,7 @@ export function parseDrillSearch(search: Record<string, unknown>): DrillSearch {
     delay: readInteger(delay, MIN_DELAY_FRAMES, MAX_DELAY_FRAMES),
     timeout: readSeconds(timeout, TIMEOUT_SECONDS),
     ...parsePauseRange(pause, pauseMax),
-    firstTry: readBoolean(firstTry),
+    minScore: readInteger(minScore, PASSING_SCORE.MIN, PASSING_SCORE.MAX),
     inputs: readNames(inputs),
     buttons: readNames(buttons),
     views: Array.isArray(views) && views.every((view) => isDrillView(view)) ? [...new Set(views)] : undefined,
@@ -149,7 +149,7 @@ export function parseDrillSearch(search: Record<string, unknown>): DrillSearch {
 export function resolveDrillOptions(
   search: DrillSearch,
   settings: Required<DrillSettings>,
-  exercise: Pick<InputExercise, 'reps' | 'views'>,
+  exercise: Pick<InputExercise, 'reps' | 'views' | 'conditions'>,
 ): DrillOptions {
   return {
     side: search.side ?? settings.side,
@@ -157,13 +157,13 @@ export function resolveDrillOptions(
     inputDelayFrames: search.delay ?? settings.inputDelayFrames,
     timeoutSeconds: search.timeout ?? TIMEOUT_SECONDS.DEFAULT,
     pauseSeconds: resolvePauseSeconds(search),
-    firstTryOnly: search.firstTry ?? false,
+    minScore: search.minScore ?? exercise.conditions?.minScore ?? PASSING_SCORE.DEFAULT,
     inputs: search.inputs,
     buttons: search.buttons,
     views: search.views ?? getDefaultDrillViews(exercise),
   }
 }
 
-export function getDrillLinkSearch({ side, reps, inputDelayFrames, timeoutSeconds, pauseSeconds, firstTryOnly, inputs, buttons, views }: DrillOptions, schemeId: string): DrillSearch {
-  return dropUndefined({ scheme: schemeId, side, reps, delay: inputDelayFrames, timeout: timeoutSeconds, ...toPauseSearch(pauseSeconds), firstTry: firstTryOnly, inputs, buttons, views })
+export function getDrillLinkSearch({ side, reps, inputDelayFrames, timeoutSeconds, pauseSeconds, minScore, inputs, buttons, views }: DrillOptions, schemeId: string): DrillSearch {
+  return dropUndefined({ scheme: schemeId, side, reps, delay: inputDelayFrames, timeout: timeoutSeconds, ...toPauseSearch(pauseSeconds), minScore, inputs, buttons, views })
 }

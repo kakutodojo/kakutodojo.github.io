@@ -107,7 +107,7 @@ function getTimingOriginTick(
   return origin?.originTick(command, stage, context) ?? context.minSampleTick
 }
 
-function makeStageContext(
+export function makeStageContext(
   command: CompiledCommand,
   stageIndex: number,
   prefix: CandidateMatch | undefined,
@@ -124,6 +124,7 @@ function makeStageContext(
     fromTick: prefix ? prefix.endTick + 1 : run.window.fromTick,
     previousStageEndTick: prefix?.endTick,
     patterns: run.extensions.patterns,
+    buttonMatchers: run.extensions.buttonMatchers,
   }
 }
 
@@ -145,8 +146,8 @@ function getStagePartial(
   const isNewer = partial && latest && getFirstTick(partial.matched) > latest.startTick && !isPartOf(partial.matched, latest.matched)
   if (partial && (!latest || isNewer)) return partial
   if (!latest || other.matches.length > 0) return undefined
-  const { matched, startsAtButton, heldUntilTick } = latest
-  return { matched, heldUntilTick, isFinished: true, startTick: startsAtButton ? undefined : Math.min(...matches.map((match) => match.startTick)) }
+  const { matched, startsAtButton, heldUntilTick, turnRoute } = latest
+  return { matched, turnRoute, heldUntilTick, isFinished: true, startTick: startsAtButton ? undefined : Math.min(...matches.map((match) => match.startTick)) }
 }
 
 function combineStageResults(
@@ -170,6 +171,8 @@ function combineStageResults(
         priority: firstMatch.priority ?? secondMatch.priority,
         readerData: mergeReaderData(firstMatch.readerData, secondMatch.readerData),
         holdRules: [...(firstMatch.holdRules ?? []), ...(secondMatch.holdRules ?? [])],
+        limits: [...(firstMatch.limits ?? []), ...(secondMatch.limits ?? [])],
+        turnRoute: firstMatch.turnRoute,
       })
     }
   }
@@ -183,6 +186,7 @@ function combineStageResults(
       startTick: getEarliestTick([firstPartial?.startTick, secondPartial?.startTick]),
       isFinished: firstPartial?.isFinished && secondPartial === undefined,
       heldUntilTick: firstPartial?.heldUntilTick,
+      turnRoute: firstPartial?.turnRoute,
       readerData: mergeReaderData(firstPartial?.readerData, secondPartial?.readerData),
     },
   }
@@ -344,6 +348,7 @@ export function searchCommand(
               tick: candidate.endTick,
               matched: stageMatch.matched,
               readerData: stageMatch.readerData,
+              turnRoute: stageMatch.turnRoute,
             }, stageMatch)
           }
           continue

@@ -206,7 +206,7 @@ describe('game data validation', () => {
     expect(validate({})).not.toThrow()
     expect(validate({
       description: 'Press down first.', reps: 5, stages: { from: 0, to: 0 }, stageGaps: [{}, { min: 6, max: 12 }], holdDurations: 8, chargeDurations: { min: 45 },
-      regions: { 4: 'back' }, rotation: [false, { rotations: 2 }], alternatives: ['323'], conditions: { minGrade: 'good', earlyInputs: 'fail' }, gradeFirstHold: true, views: ['history'],
+      regions: { 4: 'back' }, rotation: [false, { rotations: 2 }], alternatives: ['323'], conditions: { minScore: 70, earlyInputs: 'fail' }, views: ['history'],
     })).not.toThrow()
     expect(validate({ input: '' })).toThrow(`${path}.input must be a non-empty string`)
     for (const input of ['[4]', '[4]LP', '236P>', '> LP', '5', '0P', '236 P', '[5]6P', 'LP+', '[236]']) expect(validate({ input }), input).toThrow(`${path}.input must be a move input`)
@@ -223,6 +223,7 @@ describe('game data validation', () => {
     expect(validate({ window: 30 })).toThrow(`${path}.window is not a supported field`)
     expect(validate({ skippedDiagonals: true })).toThrow(`${path}.skippedDiagonals is not a supported field`)
     expect(validate({ conditions: { strict: true } })).toThrow(`${path}.conditions.strict is not a supported field`)
+    for (const minScore of [-1, 101, 70.5, 'good']) expect(validate({ conditions: { minScore } }), String(minScore)).toThrow(`${path}.conditions.minScore must be an integer from 0 to 100`)
     expect(validate({ reps: 0 })).toThrow(`${path}.reps must be an integer of at least 1`)
     expect(validate({ stageGaps: [{ minimum: 6 }] })).toThrow(`${path}.stageGaps[0].minimum is not a supported field`)
     expect(validate({ holdDurations: { min: 1.5 } })).toThrow(`${path}.holdDurations.min must be an integer`)
@@ -235,7 +236,6 @@ describe('game data validation', () => {
     expect(validate({ cancelledMove: { ...cancelledMove, maxFrames: undefined } })).toThrow(`${path}.cancelledMove.maxFrames must be an integer of at least 1`)
     const numericMoveId = 236
     for (const id of [numericMoveId, null, undefined]) expect(validate({ cancelledMove: { ...cancelledMove, id } })).toThrow(`${path}.cancelledMove.id must be a non-empty string`)
-    expect(validate({ gradeFirstHold: 'yes' })).toThrow(`${path}.gradeFirstHold must be a boolean`)
     expect(() => validateGameData({ ...VALID_GAME, inputDelayFrames: -1 }, 'test-game.yaml')).toThrow('game.inputDelayFrames must be an integer of at least 0')
   })
 
@@ -303,11 +303,62 @@ describe('game data validation', () => {
     expect(validate({ 236: { forms: [{ steps: '4 2 3 6', sameButtonsAs: '623P' }] } })).toThrow('game.inputMotions.236.forms[0].sameButtonsAs must be a motion such as 236 or [4]6')
     expect(validate({ 236: { forms: [{ steps: '4 2 3 6', sameButtonsAs: 623 }] } }), 'an unquoted motion').toThrow('sameButtonsAs must be a motion such as 236 or [4]6')
     expect(validate({ 6248: { rotation: { directionSets: [2468] } } }), 'an unquoted step').toThrow('directionSets[0] must list the directions of each step')
+    const turn = { choices: ['6248', '4268'], rotation: { directionSets: ['2 4 6 789'] } }
+    const withGrading = (grading: unknown) => validate({ 6248: { ...turn, grading } })
+    const openForward = { choice: '4268', length: { 6: { grader: 'none' } } }
+    expect(withGrading([openForward])).not.toThrow()
+    expect(withGrading([{ choice: '4268', length: { 2: { perfect: 3, grader: 'default' }, 6: { grader: 'none' } }, motion: { perfect: 20 } }])).not.toThrow()
+    expect(withGrading({ 4268: openForward })).toThrow('game.inputMotions.6248.grading must be a non-empty array')
+    expect(withGrading([{ length: openForward.length }])).toThrow('game.inputMotions.6248.grading[0].choice')
+    expect(withGrading([{ choice: '4268', length: { 9: { grader: 'none' } } }])).toThrow('game.inputMotions.6248.grading[0].length.9 must be a direction between the first and the last one')
+    expect(withGrading([{ choice: '4268', length: { 4: { grader: 'none' } } }]), 'the first direction').toThrow('length.4 must be a direction between the first and the last one')
+    expect(withGrading([{ choice: '4268', length: { 8: { perfect: 6 } } }]), 'the last direction').toThrow('length.8 must be a direction between the first and the last one')
+    expect(withGrading([{ choice: '4268', length: { 6: { max: 3 } } }])).toThrow('grading[0].length.6.max is not a supported field')
+    expect(withGrading([{ choice: '4268', length: { 6: { grader: 'strict' } } }])).toThrow('game.inputMotions.6248.grading[0] must reference an existing grader (strict)')
+    expect(withGrading([{ choice: '4268', motion: { perfect: 20 } }])).toThrow('grading[0].motion needs a direction with the grader none')
+    expect(withGrading([{ ...openForward, motion: { grader: 'default' } }])).toThrow('grading[0].motion.perfect is required')
+    expect(withGrading([{ ...openForward, choice: '2684' }])).toThrow('game.inputMotions.6248.grading[0].choice must be one of the choices')
+    expect(withGrading([openForward, openForward])).toThrow('game.inputMotions.6248.grading')
+    expect(validate({ 6248: { choices: ['4268'], grading: [openForward] } })).toThrow('game.inputMotions.6248.grading needs rotation.directionSets')
     for (const motion of ['5', '55']) expect(validate({ [motion]: {} }), motion).toThrow(`game.inputMotions.${motion} must be a motion`)
     for (const motion of ['22', '66']) expect(validate({ 623: { choices: [motion] } }), motion).toThrow(`game.inputMotions.623.choices[0] must not be a double tap (${motion})`)
     expect(validate({ 236: { forms: [] } })).toThrow('game.inputMotions.236.forms must be a non-empty array')
     expect(validate({ 236: { forms: [{ steps: '2, 3, 6' }] } })).toThrow('game.inputMotions.236.forms[0].steps must list the directions of each step')
     expect(validate({ 236: { forms: [{ steps: '2 3 6', stepGapFrames: [8] }] } })).toThrow('game.inputMotions.236.forms[0].stepGapFrames must have one value for each of its 2 gaps')
+  })
+
+  it('checks graders and drills that use them', () => {
+    const inputMotions = { 6248: { choices: ['6248', '4268'], rotation: { directionSets: ['2 4 6 789'] }, grading: [{ choice: '4268', length: { 6: { grader: 'none' } } }] } }
+    const drill = { id: 'long', name: 'Long', input: '6248P', choices: ['4268'], motion: { perfect: 20, grader: 'long-turn' } }
+    const withGrader = (grader: unknown, name = 'long-turn') => () => validateGameData({ ...VALID_GAME, graders: { [name]: grader } }, 'test-game.yaml')
+    const withDrill = (changes: object) => () => validateGameData({ ...VALID_GAME, inputMotions, graders: { 'long-turn': { count: 'frames', short: { good: 8 } } }, inputExercises: [{ ...drill, ...changes }] }, 'test-game.yaml')
+    expect(withGrader({ count: 'frames', 'near-perfect': 1, good: 4, fair: 7 })).not.toThrow()
+    expect(withGrader({ count: 'percent', good: 4 })).toThrow('game.graders.long-turn.count must be one of frames')
+    expect(withGrader({ count: 'frames' })).toThrow('game.graders.long-turn must have at least one of near-perfect, good, fair')
+    expect(withGrader({ count: 'frames', good: 4, fair: 4 })).toThrow('each larger than the one before')
+    expect(withGrader({ count: 'frames', short: { good: 4 }, fair: 4 })).toThrow('game.graders.long-turn.fair is not a supported field')
+    expect(withGrader({ count: 'frames', good: 4 }, 'none')).toThrow('game.graders.none must not use the name of a built-in grader')
+    expect(withDrill({})).not.toThrow()
+    expect(withDrill({ motion: { perfect: 20, grader: 'none' } })).toThrow('game.inputExercises[0].motion.grader must grade the motion')
+    expect(withDrill({ motion: { perfect: 20, grader: 'short-turn' } })).toThrow('game.inputExercises[0] must reference an existing grader (short-turn)')
+    expect(withDrill({ choices: ['2684'] })).toThrow('game.inputExercises[0].choices must be choices of the motion (2684)')
+    expect(withDrill({ choices: ['6248', '4268'] }), '6248 has no direction to hold').toThrow('game.inputExercises[0].motion needs a direction with the grader none')
+    expect(withDrill({ choices: [] })).toThrow('game.inputExercises[0].motion needs a motion with choices')
+    expect(withDrill({ input: '236P', choices: [] })).toThrow('game.inputExercises[0] needs a motion with rotation.directionSets')
+    for (const direction of [4, 8, 9]) expect(withDrill({ length: { [direction]: { perfect: 2 } } }), String(direction)).toThrow(`game.inputExercises[0].length.${direction} must be a direction between the first and the last one`)
+    expect(withDrill({ choices: ['6248', '4268'], length: { 6: { grader: 'none' }, 4: { grader: 'none' } } }), 'each choice has one of them').not.toThrow()
+    expect(withDrill({ choices: ['4268', '4268'] })).toThrow('game.inputExercises[0].choices')
+    expect(() => validateGameData({ ...VALID_GAME, inputMotions, inputExercises: [{ id: 'long', name: 'Long', input: '6248P', choices: [] }] }, 'test-game.yaml')).toThrow('game.inputExercises[0].choices must be a non-empty array')
+    expect(() => validateGameData({ ...VALID_GAME, inputMotions: { 6248: { choices: ['[4]268'], rotation: { directionSets: ['2 4 6 789'] } } } }, 'test-game.yaml')).toThrow('must not use charge notation')
+    for (const input of ['LP > 6248P', '[6248P]', '6248[P]']) expect(withDrill({ input }), input).not.toThrow()
+  })
+
+  it('checks the grading that a drill inherits together with its own', () => {
+    const grading = [{ choice: '4268', length: { 6: { grader: 'none' } }, motion: { perfect: 20 } }]
+    const inputMotions = { 6248: { choices: ['4268'], rotation: { directionSets: ['2 4 6 789'] }, grading } }
+    const withLength = (length: object) => () => validateGameData({ ...VALID_GAME, inputMotions, inputExercises: [{ id: 'turn', name: 'Turn', input: '6248P', length }] }, 'test-game.yaml')
+    expect(withLength({ 2: { perfect: 2 } })).not.toThrow()
+    expect(withLength({ 6: { perfect: 2 } })).toThrow('game.inputExercises[0].motion needs a direction with the grader none')
   })
 
   it('checks the order of buttons', () => {

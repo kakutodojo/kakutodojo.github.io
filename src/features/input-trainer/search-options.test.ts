@@ -44,4 +44,11 @@ describe('matchesExercise', () => {
     expect(search('[')).toEqual(['[4]6P'])
     expect(search('46')).toEqual([])
   })
+
+  it('searches the input that the drill shows', () => {
+    const longCircle = { name: 'Long full circle', input: '6248P', choices: ['4268'] }
+    expect(matchesExercise(longCircle, '4268p')).toBe(true)
+    expect(matchesExercise(longCircle, '6248')).toBe(false)
+    expect(matchesExercise({ ...longCircle, choices: ['6248', '4268'] }, '6248')).toBe(true)
+  })
 })

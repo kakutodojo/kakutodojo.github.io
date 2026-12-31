@@ -347,6 +347,10 @@ msgid "inputTrainer.diagnosis.cause.chordSpread"
 msgstr "Buttons pressed too far apart"
 
 #: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.closeCall"
+msgstr "Timing at the limit"
+
+#: src/features/input-trainer/diagnosis-text.ts
 msgid "inputTrainer.diagnosis.cause.doubleTapHoldTooLong"
 msgstr "First tap held too long"
 
@@ -369,6 +373,10 @@ msgstr "Second tap came too early"
 #: src/features/input-trainer/diagnosis-text.ts
 msgid "inputTrainer.diagnosis.cause.earlyTransition"
 msgstr "Early motion transition"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.extraButtons"
+msgstr "Extra button presses"
 
 #: src/features/input-trainer/diagnosis-text.ts
 msgid "inputTrainer.diagnosis.cause.followUpTooLate"
@@ -507,6 +515,10 @@ msgid "inputTrainer.diagnosis.otherCauses"
 msgstr "Other causes"
 
 #: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.recurringCloseCall"
+msgstr "Timing was at the limit on {count} of {total} reps."
+
+#: src/features/input-trainer/diagnosis-text.ts
 msgid "inputTrainer.diagnosis.recurringMissCause"
 msgstr "{cause} caused {count} of {total} misses."
 
@@ -529,6 +541,10 @@ msgstr "Gamepad Start button"
 #: src/features/input-trainer/components/drill-runner.tsx
 msgid "inputTrainer.drill.inputDelay"
 msgstr "{frameCount}F input delay"
+
+#: src/features/input-trainer/components/drill-runner.tsx
+msgid "inputTrainer.drill.minScore"
+msgstr "Minimum score {score}"
 
 #: src/features/input-trainer/components/drill-runner.tsx
 msgid "inputTrainer.drill.retry"
@@ -612,16 +628,72 @@ msgid "inputTrainer.feedback.buttonTooLateForGoal"
 msgstr "The button came {duration} too late for {goal}."
 
 #: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.cameOutAfterRetries"
-msgstr "{goal} came out on try {number}."
-
-#: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.chargeHeldShort"
 msgstr "You held {direction} for {duration}."
 
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.chordSpread"
 msgstr "{buttons} were {duration} apart."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.closeCall.button"
+msgstr "The button came on the last frame that counts."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.closeCall.buttonAfterCharge"
+msgstr "The button came on the last frame that counts after the charge."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.closeCall.cancel"
+msgstr "The cancel came on the last frame that counts."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.closeCall.chord"
+msgstr "{buttons} came {duration} apart, the limit."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.closeCall.doubleTapHold"
+msgstr "The first tap lasted {duration}, the limit."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.closeCall.doubleTapNeutral"
+msgstr "The neutral between taps lasted {duration}, the limit."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.closeCall.followUp"
+msgstr "The follow-up came on the last frame that counts."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.closeCall.holdDuration"
+msgstr "Hold of {input} lasted {duration}, the limit."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.closeCall.motionStep"
+msgstr "Moving from {from} to {to} took {duration}, the limit."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.closeCall.namedButtonRelease"
+msgstr "{buttons} release came on the last frame that counts."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.closeCall.namedButtons"
+msgstr "{buttons} came on the last frame that counts."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.closeCall.namedButtonsAfterCharge"
+msgstr "{buttons} came on the last frame that counts after the charge."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.closeCall.secondTap"
+msgstr "The second tap came on the last frame that counts."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.closeCall.tapsApart"
+msgstr "The taps were {duration} apart, the limit."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.closeCall.turnDuration"
+msgstr "After its first direction, the motion took {duration}, the limit."
 
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.completeMotion"
@@ -708,6 +780,10 @@ msgid "inputTrainer.feedback.cuePressButtonSooner"
 msgstr "Press the button sooner."
 
 #: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cuePressNoButtons"
+msgstr "Enter {goal} without pressing buttons."
+
+#: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.cuePressOnlyGoal"
 msgstr "Press only the buttons for {goal}."
 
@@ -776,6 +852,14 @@ msgid "inputTrainer.feedback.earlyPressFrames"
 msgstr "Ignored early presses (frames too early): {frames}."
 
 #: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.extraButtonPressed"
+msgstr "Extra press of {button}."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.extraButtonsPressed"
+msgstr "{count} extra button presses ({buttons})."
+
+#: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.failedTry"
 msgstr "Try {number}: {text}"
 
@@ -790,6 +874,10 @@ msgstr "The follow-up came {duration} too early."
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.followUpTooLate"
 msgstr "The follow-up came {duration} too late."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.framePerfect"
+msgstr "Frame-perfect! Are you sure you’re not a robot?"
 
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.gotNamedMove"
@@ -816,12 +904,8 @@ msgid "inputTrainer.feedback.grade.perfect"
 msgstr "Perfect"
 
 #: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.gradeTooLow"
-msgstr "The move came out with the grade “{grade}”."
-
-#: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.gradeTooLowWithReason"
-msgstr "{goal} came out as “{grade}”. {reason}"
+msgid "inputTrainer.feedback.grade.sloppy"
+msgstr "Sloppy"
 
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.holdMissed"
@@ -908,20 +992,16 @@ msgid "inputTrainer.feedback.noInput"
 msgstr "No input"
 
 #: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.notCleanEnough"
-msgstr "Not clean enough"
-
-#: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.notFirstTry"
-msgstr "Not on the first try"
-
-#: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.notRequiredInput"
 msgstr "Not the required input"
 
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.onlyNeutralBetweenTaps"
 msgstr "Only neutral may come before and between the taps."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.openHold"
+msgstr "You held {input} for {duration}."
 
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.otherMoveHasPriority"
@@ -974,6 +1054,14 @@ msgstr "You pressed {input} for only {duration}, so the game missed it."
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.releaseMissed"
 msgstr "You let go of {input} for only {duration}, so the game saw one long press."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.scored"
+msgstr "{goal} scored {score}."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.scoreTooLow"
+msgstr "Below the minimum score"
 
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.secondPressWorked"
@@ -1088,6 +1176,10 @@ msgid "inputTrainer.inspector.nothingEntered"
 msgstr "Nothing was entered."
 
 #: src/features/input-trainer/components/attempt-inspector.tsx
+msgid "inputTrainer.inspector.score"
+msgstr "Score: {score}"
+
+#: src/features/input-trainer/components/attempt-inspector.tsx
 msgid "inputTrainer.inspector.stageCompleted"
 msgstr "Completed"
 
@@ -1173,18 +1265,13 @@ msgid "inputTrainer.options.customizeDrill"
 msgstr "Customize drill"
 
 #: src/features/input-trainer/components/drill-options-panel.tsx
-#: src/features/input-trainer/components/drill-runner.tsx
-msgid "inputTrainer.options.firstTryOnly"
-msgstr "First try only"
-
-#: src/features/input-trainer/components/drill-options-panel.tsx
-msgid "inputTrainer.options.firstTryOnlyHelp"
-msgstr "Fails the attempt if the move comes out only after a failed try."
-
-#: src/features/input-trainer/components/drill-options-panel.tsx
 #: src/features/input-trainer/components/trainer-settings-panel.tsx
 msgid "inputTrainer.options.inputDelay"
 msgstr "Input delay (frames)"
+
+#: src/features/input-trainer/components/drill-options-panel.tsx
+msgid "inputTrainer.options.minScore"
+msgstr "Minimum score to pass"
 
 #: src/features/input-trainer/components/drill-options-panel.tsx
 msgid "inputTrainer.options.moveTime"
@@ -1401,6 +1488,10 @@ msgid "inputTrainer.stage.moveCanceledLate"
 msgstr "{input} active {duration} longer than needed"
 
 #: src/features/input-trainer/stage-details.ts
+msgid "inputTrainer.stage.openHold"
+msgstr "{input} held {duration} (not graded)"
+
+#: src/features/input-trainer/stage-details.ts
 msgid "inputTrainer.stage.secondTapEarly"
 msgstr "Second {input} {duration} early"
 
@@ -1505,12 +1596,16 @@ msgid "inputTrainer.status.waitForNext"
 msgstr "Wait for the next one"
 
 #: src/features/input-trainer/components/drill-summary.tsx
+msgid "inputTrainer.summary.averageHit"
+msgstr "Average with the move"
+
+#: src/features/input-trainer/components/drill-summary.tsx
 msgid "inputTrainer.summary.averageLength"
 msgstr "Average length"
 
 #: src/features/input-trainer/components/drill-summary.tsx
-msgid "inputTrainer.summary.averageScore"
-msgstr "Average score"
+msgid "inputTrainer.summary.averageMiss"
+msgstr "Average without the move"
 
 #: src/features/input-trainer/components/drill-summary.tsx
 msgid "inputTrainer.summary.bestStreak"
@@ -1519,6 +1614,18 @@ msgstr "Best streak"
 #: src/features/input-trainer/components/drill-summary.tsx
 msgid "inputTrainer.summary.fastest"
 msgstr "Fastest"
+
+#: src/features/input-trainer/components/drill-summary.tsx
+msgid "inputTrainer.summary.lengthNote"
+msgstr "Length uses successful reps only."
+
+#: src/features/input-trainer/components/drill-summary.tsx
+msgid "inputTrainer.summary.score"
+msgstr "Score"
+
+#: src/features/input-trainer/components/drill-summary.tsx
+msgid "inputTrainer.summary.scoreNote"
+msgstr "The score uses every attempt, and no input counts as 0."
 
 #: src/features/input-trainer/components/drill-summary.tsx
 msgid "inputTrainer.summary.statistics"
@@ -1531,10 +1638,6 @@ msgstr "Stopped"
 #: src/features/input-trainer/components/drill-summary.tsx
 msgid "inputTrainer.summary.successCount"
 msgstr "{successes} of {attempts}"
-
-#: src/features/input-trainer/components/drill-summary.tsx
-msgid "inputTrainer.summary.successOnlyNote"
-msgstr "Score and length use successful reps only."
 
 #: src/features/input-trainer/components/drill-summary.tsx
 msgid "inputTrainer.summary.title"

@@ -1,4 +1,5 @@
-import type { ButtonEdge, CommandDefinition, InputReaderDefinition, InputReadRange, MatchedInput, PlayerState } from '@/engine'
+import type { ButtonEdge, CommandDefinition, InputReaderDefinition, InputReadRange, MATCHED_INPUT_KIND, MatchedInput, PlayerState } from '@/engine'
+import type { LengthGrading, MotionGrading } from './graders'
 
 export type EarlyInput = {
   inputs: MatchedInput[]
@@ -33,6 +34,17 @@ export type MissedCheck = {
   span?: TickSpan
 }
 
+export type CheckedLimit = MissedCheck & { tightest: number }
+
+export type StageGrading = {
+  stage: number
+  lengths: ({ tick: number } & LengthGrading)[]
+  motion?: MotionGrading
+}
+
+// An accepted spare (e.g. a third punch for PP) incurs no penalty.
+export type ChordSpares = TickSpan & { buttons: string[] }
+
 export type ButtonWindow = {
   stage: number
   referenceTick: number
@@ -43,6 +55,7 @@ export type ButtonWindow = {
 
 type StageHold = {
   input: string
+  inputKind: Extract<MatchedInput, { kind: typeof MATCHED_INPUT_KIND.HOLD }>['inputKind']
   heldFrames: number
   span: TickSpan
   minFrames?: number
@@ -73,6 +86,9 @@ export type TargetAnalysis = {
   matched: MatchedInput[]
   stageTimings: StageTiming[]
   buttonWindows?: ButtonWindow[]
+  limits?: CheckedLimit[]
+  gradings?: StageGrading[]
+  chordSpares?: ChordSpares[]
   startTick?: number
   totalFrames?: number
   earlyInputs?: EarlyInput[]

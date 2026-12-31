@@ -1,6 +1,8 @@
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { INPUT_EXERCISE_PHASE } from '@/engine/implementations/game-modes/input-exercise'
+import { PASSING_SCORE } from '@/engine/implementations/game-modes/input-exercise-goal'
 import { CONTROLLER_DEVICE, getBindingLabel, getGamepadStartLabel, START_CONTROL } from '@/features/controller/bindings'
 import { LiveInputHistory } from '@/features/controller/components/live-input-history'
 import { LiveVirtualController } from '@/features/controller/components/live-virtual-controller'
@@ -31,7 +33,7 @@ const RETRY_AS_LABELS = {
 function getShownFeedback({ phase, report }: DrillSnapshot, status: SessionStatus, latestFeedback: DrillFeedback | undefined, context: FeedbackContext): DrillFeedback | undefined {
   if (status === SESSION_STATUS.IDLE) return undefined
   if (status === SESSION_STATUS.RUNNING && isReadingPhase(phase)) return getLiveFeedback(report, context)
-  return latestFeedback
+  return phase === INPUT_EXERCISE_PHASE.CLOSING ? undefined : latestFeedback
 }
 
 type DrillRunnerProps = {
@@ -81,7 +83,7 @@ export function DrillRunner({ exercise, drill, options }: DrillRunnerProps) {
   const showResults = status === SESSION_STATUS.FINISHED || status === SESSION_STATUS.STOPPED
   const { facing, player, other } = DRILL_SIDES[side]
   const display = { gameId: game.id, scheme, facing }
-  const configuration = [scheme.name, i18n.t(PLAYER_SIDE_LABELS[player]), i18n.t('inputTrainer.drill.inputDelay', { frameCount: options.inputDelayFrames }), ...(options.firstTryOnly ? [i18n.t('inputTrainer.options.firstTryOnly')] : [])].join(DETAIL_SEPARATOR)
+  const configuration = [scheme.name, i18n.t(PLAYER_SIDE_LABELS[player]), i18n.t('inputTrainer.drill.inputDelay', { frameCount: options.inputDelayFrames }), ...(options.minScore > PASSING_SCORE.MIN ? [i18n.t('inputTrainer.drill.minScore', { score: options.minScore })] : [])].join(DETAIL_SEPARATOR)
   const gamepad = gamepads.find(({ index }) => index === gamepadIndex)
   const gamepadShortcut = getGamepadStartLabel(bindings, gamepad?.buttonCount ?? 0, controllerNotation, i18n)
   const keyboardShortcut = getBindingLabel(bindings, CONTROLLER_DEVICE.KEYBOARD, START_CONTROL.id, i18n)

@@ -51,6 +51,9 @@ const HELD_BUTTON_SELECTOR = '.live-button.is-held'
 const DRILL_CUE_SELECTOR = '.drill-feedback-cue'
 const START_WITH_DOWN_CUE = 'Start with down (2).'
 const ALLOWED_BUTTON_WINDOW_LABEL = /^Allowed button window/
+const MIN_SCORE_LABEL = 'Minimum score to pass'
+const MIN_SCORE_VALUES = { custom: '90', default: '0' } as const
+const INPUT_CHOICES_LABEL = 'Inputs that count'
 const TIME_LIMIT = 'Time for each move (seconds)'
 const COPY_DRILL_LINK_LABEL = 'Copy shareable link'
 const COPIED_STATUS = 'Copied'
@@ -186,7 +189,7 @@ test('runs a drill with the keyboard and explains both attempts', async ({ page 
   await expect(history.getByRole('img', { name: DOWN_FORWARD_DIRECTION_LABEL, exact: true })).toBeVisible()
   const forward = page.getByRole('img', { name: 'Forward', exact: true })
   await expect(history.getByRole('listitem').filter({ has: forward, hasText: LIGHT_PUNCH_LABEL })).toBeVisible()
-  await expect(history.getByRole('listitem').first().getByRole('img', { name: 'Neutral', exact: true }), 'ends with the release').toBeVisible()
+  await expect(history.getByRole('listitem').first().getByRole('img', { name: 'Neutral', exact: true }), 'does not add a trailing neutral row').toHaveCount(0)
   await expect(inspector.getByLabel('Result of each part')).toContainText('Completed')
   await expect(inspector.getByLabel('What you entered')).toContainText('LP')
   await expect(inspector.getByLabel('Frame by frame')).toContainText('LP')
@@ -483,14 +486,17 @@ test('keeps drill options in the link', async ({ page }) => {
   await page.getByLabel('Reps', { exact: true }).fill('3')
   await expect(page).toHaveURL(/reps=3/)
   await page.getByLabel(TIME_LIMIT, { exact: true }).fill('4')
-  const firstTryOnly = page.getByRole('checkbox', { name: 'First try only' })
-  await firstTryOnly.check()
-  await expect(page).toHaveURL(/firstTry=true/)
-  await firstTryOnly.uncheck()
-  await expect(page).not.toHaveURL(/firstTry/)
-  await firstTryOnly.check()
+  const scoreQuery = new RegExp(`minScore=${MIN_SCORE_VALUES.custom}`)
+  const minimumScore = page.getByLabel(MIN_SCORE_LABEL, { exact: true })
+  await expect(minimumScore).toHaveValue(MIN_SCORE_VALUES.default)
+  await minimumScore.fill(MIN_SCORE_VALUES.custom)
+  await expect(page).toHaveURL(scoreQuery)
+  await page.getByRole('button', { name: `Reset ${MIN_SCORE_LABEL}` }).click()
+  await expect(page).not.toHaveURL(/minScore/)
+  await minimumScore.fill(MIN_SCORE_VALUES.custom)
   await page.getByRole('link', { name: BACK_TO_DRILL }).click()
-  await expect(page).toHaveURL(/firstTry=true/)
+  await expect(page).toHaveURL(scoreQuery)
+  await expect(page.getByText(`Minimum score ${MIN_SCORE_VALUES.custom}`)).toBeVisible()
   await expect(page).toHaveURL(/\/qcf-p\?.*timeout=4/)
   await expect(page.getByText('1 / 3')).toBeVisible()
   await page.goto(`${INPUT_TRAINER_PATHS.exercises}/charge-down-k?timeout=0.5`)
@@ -506,7 +512,7 @@ test('keeps drill options in the link', async ({ page }) => {
 
 test('chooses which inputs of a drill count', async ({ page }) => {
   await page.goto(`${INPUT_TRAINER_PATHS.alternativesDrill}/customize`)
-  const inputs = page.getByRole('group', { name: 'Inputs that count' })
+  const inputs = page.getByRole('group', { name: INPUT_CHOICES_LABEL })
   const any = inputs.getByRole('button', { name: 'Any', exact: true })
   const written = inputs.getByRole('button', { name: '623', exact: true })
   await expect(any).toHaveAttribute('aria-pressed', 'true')
@@ -555,7 +561,7 @@ test('keeps the linked scheme and uses the selected side in prompts and headers'
   await expect(page).toHaveURL(/scheme=classic/)
   await page.goto(`${INPUT_TRAINER_PATHS.customize}?side=p2`)
   await expect(page.locator('.trainer-title .message')).toContainText('↓↙← + P')
-  await page.getByRole('group', { name: 'Inputs that count' }).getByRole('button', { name: '↓↙←', exact: true }).click()
+  await page.getByRole('group', { name: INPUT_CHOICES_LABEL }).getByRole('button', { name: '↓↙←', exact: true }).click()
   await page.getByRole('link', { name: BACK_TO_DRILL }).click()
   await expect(page.locator('.trainer-title .message')).toContainText('Only ↓↙← counts')
   await expect(getStages(page).getByRole('img', { name: '↓↙← + P', exact: true })).toContainText('P')
@@ -635,6 +641,10 @@ test('chooses the character of a drill on the customize page', async ({ page }) 
   await page.goto(`${INPUT_TRAINER_PATHS.exercises}/rotation-p/customize`)
   await expect(reps).toBeVisible()
   await expect(character, 'no character has a drill with this input yet').toHaveCount(0)
+  await expect(page.getByRole('group', { name: INPUT_CHOICES_LABEL })).toBeVisible()
+  await page.goto(`${INPUT_TRAINER_PATHS.exercises}/long-rotation-p/customize`)
+  await expect(page.getByText('Long full circle, 4268P', { exact: true })).toBeVisible()
+  await expect(page.getByRole('group', { name: INPUT_CHOICES_LABEL }), 'the drill counts one input').toHaveCount(0)
 })
 
 test('applies the settings of a game to its drills', async ({ page }) => {
@@ -1096,27 +1106,29 @@ test('diagnoses recurring misses, marks evidence on the Game row, and opens a hi
   await startDrill(page)
   const statusRegion = page.getByRole('region', { name: DRILL_STATUS_LABEL })
   const go = page.getByText(DRILL_GO_LABEL, { exact: true })
-  const waitForGo = statusRegion.getByText(WAIT_FOR_GO_LABEL, { exact: true })
   const summary = page.getByRole('region', { name: DRILL_SUMMARY_LABEL })
   const inspector = page.getByRole('region', { name: ATTEMPT_INSPECTOR_LABEL })
 
   await enterFireball(page)
-  await expect(waitForGo).toBeVisible()
+  await expect(statusRegion).toContainText('2 / 3')
   await expect(go).toBeVisible()
   await page.keyboard.press(LIGHT_PUNCH_KEY, { delay: DRILL_KEY_HOLD_MS })
-  await expect(waitForGo).toBeVisible()
+  await expect(statusRegion).toContainText('3 / 3')
   await expect(go).toBeVisible()
   await page.keyboard.press(LIGHT_PUNCH_KEY, { delay: DRILL_KEY_HOLD_MS })
 
   await expect(summary).toBeVisible()
   await expect(summary).toContainText('Unfinished motion caused 2 of 2 misses.')
   await expect(summary).toContainText(START_WITH_DOWN_CUE)
-  await expect(summary).toContainText('Score and length use successful reps only.')
+  const missingMotionScore = -60
+  await expect(summary).toContainText(`Average without the move${missingMotionScore}`)
+  await expect(summary).toContainText('Length uses successful reps only.')
   await expect(inspector.getByRole('button', { name: DRILL_FIRST_SUCCESS_LABEL })).toContainText(DRILL_PASS_GRADE)
 
   await summary.getByRole('button', { name: 'Inspect attempt 3' }).click()
   await expect(inspector.getByRole('button', { name: 'Attempt 3: failed' })).toHaveAttribute('aria-pressed', 'true')
   const keys = inspector.getByRole('region', { name: DRILL_KEYS_LABEL })
+  await expect(inspector.getByText(`Score: ${missingMotionScore}`, { exact: true })).toBeVisible()
   await expect(keys.locator(RAW_INPUT_SELECTORS.marker)).toHaveAttribute('data-tone', 'failure')
   await expect(keys).toContainText('The highlighted frame on the Game row marks what drove this result.')
 
@@ -1125,7 +1137,7 @@ test('diagnoses recurring misses, marks evidence on the Game row, and opens a hi
   await page.getByRole('link', { name: BACK_TO_DRILL }).click()
   await startDrill(page)
   await page.keyboard.press(LIGHT_PUNCH_KEY, { delay: DRILL_KEY_HOLD_MS })
-  await expect(waitForGo).toBeVisible()
+  await expect(statusRegion).toContainText('2 / 2')
   await expect(go).toBeVisible()
   await page.keyboard.press(LIGHT_PUNCH_KEY, { delay: DRILL_KEY_HOLD_MS })
 

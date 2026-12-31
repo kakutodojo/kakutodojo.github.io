@@ -142,6 +142,8 @@ export type MatchedInput =
     gapFromPrevious?: number
     // Requires a frame without this direction first.
     fresh?: true
+    // Off-route directions add time without advancing the motion.
+    optional?: true
   }
   | {
     kind: typeof MATCHED_INPUT_KIND.BUTTON

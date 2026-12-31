@@ -4,9 +4,9 @@ import type { CONFIGURABLE_MACRO_KIND } from '@/lib/eddieinput-config-generation
 import type { EddienputConfiguration } from '../../../schemas/eddienput-config.generated'
 import type { CancelledMove } from '@/engine/implementations/2d/sequence/command'
 import type { SequenceReaderConfig } from '@/engine/implementations/2d/sequence/reader-config'
-import type { MoveInputCommandOptions } from '@/lib/move-input-to-command'
+import type { GradingRule, MoveInputCommandOptions } from '@/lib/move-input-to-command'
 import type { NotationProfileId } from '@/lib/notation-profiles'
-import type { InputExerciseGameModeDefinition, InputExerciseGoal } from '@/engine/implementations/game-modes/input-exercise-goal'
+import type { InputExerciseGoal } from '@/engine/implementations/game-modes/input-exercise-goal'
 import { PLAYBACK_BLOCK_KIND } from './constants'
 import type { BINDING_LAYOUT, BUTTON_INPUT_ACTION, CONTROLLER_NOTATION, GAME_STATE, INPUT_HISTORY_ORDER, PLAYER_SIDE } from './constants'
 
@@ -44,6 +44,7 @@ export type Game = {
   inputDelayFrames?: number
   inputReader?: Omit<SequenceReaderConfig, 'buttonPriority'>
   inputMotions?: MoveInputCommandOptions['motions']
+  graders?: MoveInputCommandOptions['graders']
   inputMoves?: InputMove[]
   inputExercises?: InputExercise[]
   translations?: Partial<Record<Locale, GameTranslation>>
@@ -68,7 +69,7 @@ export type InputMove = { input: string; isShared?: boolean; cancelledMove?: Inp
 
 export type { EddienputConfiguration }
 
-type ExerciseConditions = Pick<InputExerciseGoal, 'minGrade' | 'earlyInputs'>
+type ExerciseConditions = Pick<InputExerciseGoal, 'minScore' | 'earlyInputs'>
 
 export type InputExercise = {
   id: string
@@ -79,10 +80,12 @@ export type InputExercise = {
   reps?: number
   views?: string[]
   alternatives?: string[]
+  // Omitting choices accepts every valid input.
+  choices?: string[]
   cancelledMove?: { id: string; name: string } & CancelledMove
 } & Pick<InputExerciseGoal, 'stages'>
-  & Pick<InputExerciseGameModeDefinition, 'gradeFirstHold'>
   & Pick<MoveInputCommandOptions, 'stageGaps' | 'holdDurations' | 'chargeDurations' | 'regions' | 'rotation'>
+  & GradingRule
 
 export type InputScheme = {
   id: SchemeId

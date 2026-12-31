@@ -347,6 +347,10 @@ msgid "inputTrainer.diagnosis.cause.chordSpread"
 msgstr "Большой разброс между кнопками"
 
 #: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.closeCall"
+msgstr "Тайминг на пределе"
+
+#: src/features/input-trainer/diagnosis-text.ts
 msgid "inputTrainer.diagnosis.cause.doubleTapHoldTooLong"
 msgstr "Первое нажатие удерживалось слишком долго"
 
@@ -369,6 +373,10 @@ msgstr "Второе нажатие пришло слишком рано"
 #: src/features/input-trainer/diagnosis-text.ts
 msgid "inputTrainer.diagnosis.cause.earlyTransition"
 msgstr "Слишком ранний переход в движении"
+
+#: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.cause.extraButtons"
+msgstr "Лишние нажатия кнопок"
 
 #: src/features/input-trainer/diagnosis-text.ts
 msgid "inputTrainer.diagnosis.cause.followUpTooLate"
@@ -507,6 +515,10 @@ msgid "inputTrainer.diagnosis.otherCauses"
 msgstr "Другие причины"
 
 #: src/features/input-trainer/diagnosis-text.ts
+msgid "inputTrainer.diagnosis.recurringCloseCall"
+msgstr "Тайминг был на пределе в {count} из {total} повторений."
+
+#: src/features/input-trainer/diagnosis-text.ts
 msgid "inputTrainer.diagnosis.recurringMissCause"
 msgstr "{cause} — причина {count} из {total} промахов."
 
@@ -529,6 +541,10 @@ msgstr "Кнопка Start на геймпаде"
 #: src/features/input-trainer/components/drill-runner.tsx
 msgid "inputTrainer.drill.inputDelay"
 msgstr "Задержка ввода {frameCount}F"
+
+#: src/features/input-trainer/components/drill-runner.tsx
+msgid "inputTrainer.drill.minScore"
+msgstr "Минимальный балл {score}"
 
 #: src/features/input-trainer/components/drill-runner.tsx
 msgid "inputTrainer.drill.retry"
@@ -612,16 +628,72 @@ msgid "inputTrainer.feedback.buttonTooLateForGoal"
 msgstr "Кнопка нажата на {duration} позже, чем нужно для {goal}."
 
 #: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.cameOutAfterRetries"
-msgstr "{goal} получился с {number}-й попытки."
-
-#: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.chargeHeldShort"
 msgstr "Вы держали {direction} {duration}."
 
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.chordSpread"
 msgstr "{buttons} нажаты с разницей в {duration}."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.closeCall.button"
+msgstr "Кнопка пришлась на последний допустимый кадр."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.closeCall.buttonAfterCharge"
+msgstr "Кнопка пришлась на последний допустимый кадр после чарджа."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.closeCall.cancel"
+msgstr "Отмена пришлась на последний допустимый кадр."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.closeCall.chord"
+msgstr "{buttons} нажаты с разницей в {duration} — это предел."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.closeCall.doubleTapHold"
+msgstr "Первое нажатие длилось {duration} — это предел."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.closeCall.doubleTapNeutral"
+msgstr "Нейтрал между нажатиями длился {duration} — это предел."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.closeCall.followUp"
+msgstr "Продолжение пришлось на последний допустимый кадр."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.closeCall.holdDuration"
+msgstr "Удержание {input} длилось {duration} — это предел."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.closeCall.motionStep"
+msgstr "Переход от {from} к {to} занял {duration} — это предел."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.closeCall.namedButtonRelease"
+msgstr "Отпускание {buttons} пришлось на последний допустимый кадр."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.closeCall.namedButtons"
+msgstr "{buttons}: на последнем допустимом кадре."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.closeCall.namedButtonsAfterCharge"
+msgstr "{buttons}: на последнем допустимом кадре после чарджа."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.closeCall.secondTap"
+msgstr "Второе нажатие пришлось на последний допустимый кадр."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.closeCall.tapsApart"
+msgstr "Пауза между нажатиями — {duration}, это предел."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.closeCall.turnDuration"
+msgstr "После первого направления движение заняло {duration} — это предел."
 
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.completeMotion"
@@ -708,6 +780,10 @@ msgid "inputTrainer.feedback.cuePressButtonSooner"
 msgstr "Нажмите кнопку раньше."
 
 #: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.cuePressNoButtons"
+msgstr "Вводите {goal} без нажатия кнопок."
+
+#: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.cuePressOnlyGoal"
 msgstr "Нажимайте только кнопки для {goal}."
 
@@ -776,6 +852,14 @@ msgid "inputTrainer.feedback.earlyPressFrames"
 msgstr "Пропущенные ранние нажатия (на сколько кадров раньше): {frames}."
 
 #: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.extraButtonPressed"
+msgstr "Лишнее нажатие {button}."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.extraButtonsPressed"
+msgstr "Лишних нажатий кнопок: {count} ({buttons})."
+
+#: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.failedTry"
 msgstr "Попытка {number}: {text}"
 
@@ -792,6 +876,10 @@ msgid "inputTrainer.feedback.followUpTooLate"
 msgstr "Продолжение введено на {duration} позже, чем нужно."
 
 #: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.framePerfect"
+msgstr "Кадр в кадр! Вы точно не робот?"
+
+#: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.gotNamedMove"
 msgstr "Вышел приём {move}"
 
@@ -801,7 +889,7 @@ msgstr "Вышел другой приём"
 
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.grade.fair"
-msgstr "Неплохо"
+msgstr "Средне"
 
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.grade.good"
@@ -816,12 +904,8 @@ msgid "inputTrainer.feedback.grade.perfect"
 msgstr "Идеально"
 
 #: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.gradeTooLow"
-msgstr "Приём вышел с оценкой «{grade}»."
-
-#: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.gradeTooLowWithReason"
-msgstr "{goal} вышел с оценкой «{grade}». {reason}"
+msgid "inputTrainer.feedback.grade.sloppy"
+msgstr "Неряшливо"
 
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.holdMissed"
@@ -908,20 +992,16 @@ msgid "inputTrainer.feedback.noInput"
 msgstr "Ввода не было"
 
 #: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.notCleanEnough"
-msgstr "Недостаточно чисто"
-
-#: src/features/input-trainer/drill-feedback.ts
-msgid "inputTrainer.feedback.notFirstTry"
-msgstr "Не с первого раза"
-
-#: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.notRequiredInput"
 msgstr "Не тот ввод"
 
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.onlyNeutralBetweenTaps"
 msgstr "До нажатий и между ними допускается только нейтрал."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.openHold"
+msgstr "Удержание {input}: {duration}."
 
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.otherMoveHasPriority"
@@ -974,6 +1054,14 @@ msgstr "Вы нажали {input} всего на {duration}, и игра это
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.releaseMissed"
 msgstr "Вы отпустили {input} всего на {duration}, и игра увидела одно долгое нажатие."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.scored"
+msgstr "{goal}: {score} из 100."
+
+#: src/features/input-trainer/drill-feedback.ts
+msgid "inputTrainer.feedback.scoreTooLow"
+msgstr "Ниже минимального балла"
 
 #: src/features/input-trainer/drill-feedback.ts
 msgid "inputTrainer.feedback.secondPressWorked"
@@ -1088,6 +1176,10 @@ msgid "inputTrainer.inspector.nothingEntered"
 msgstr "Ввода не было."
 
 #: src/features/input-trainer/components/attempt-inspector.tsx
+msgid "inputTrainer.inspector.score"
+msgstr "Баллы: {score}"
+
+#: src/features/input-trainer/components/attempt-inspector.tsx
 msgid "inputTrainer.inspector.stageCompleted"
 msgstr "Выполнено"
 
@@ -1173,18 +1265,13 @@ msgid "inputTrainer.options.customizeDrill"
 msgstr "Настройка упражнения"
 
 #: src/features/input-trainer/components/drill-options-panel.tsx
-#: src/features/input-trainer/components/drill-runner.tsx
-msgid "inputTrainer.options.firstTryOnly"
-msgstr "Только с первого раза"
-
-#: src/features/input-trainer/components/drill-options-panel.tsx
-msgid "inputTrainer.options.firstTryOnlyHelp"
-msgstr "Попытка не засчитывается, если приём вышел не с первого раза."
-
-#: src/features/input-trainer/components/drill-options-panel.tsx
 #: src/features/input-trainer/components/trainer-settings-panel.tsx
 msgid "inputTrainer.options.inputDelay"
 msgstr "Задержка ввода (кадры)"
+
+#: src/features/input-trainer/components/drill-options-panel.tsx
+msgid "inputTrainer.options.minScore"
+msgstr "Минимальный балл для зачёта"
 
 #: src/features/input-trainer/components/drill-options-panel.tsx
 msgid "inputTrainer.options.moveTime"
@@ -1401,6 +1488,10 @@ msgid "inputTrainer.stage.moveCanceledLate"
 msgstr "{input}: активно на {duration} дольше, чем нужно"
 
 #: src/features/input-trainer/stage-details.ts
+msgid "inputTrainer.stage.openHold"
+msgstr "Удержание {input}: {duration} (не влияет на оценку)"
+
+#: src/features/input-trainer/stage-details.ts
 msgid "inputTrainer.stage.secondTapEarly"
 msgstr "Второе {input}: на {duration} раньше"
 
@@ -1505,12 +1596,16 @@ msgid "inputTrainer.status.waitForNext"
 msgstr "Ждите следующей попытки"
 
 #: src/features/input-trainer/components/drill-summary.tsx
+msgid "inputTrainer.summary.averageHit"
+msgstr "Средний балл с приёмом"
+
+#: src/features/input-trainer/components/drill-summary.tsx
 msgid "inputTrainer.summary.averageLength"
 msgstr "Средняя длина"
 
 #: src/features/input-trainer/components/drill-summary.tsx
-msgid "inputTrainer.summary.averageScore"
-msgstr "Средний балл"
+msgid "inputTrainer.summary.averageMiss"
+msgstr "Средний балл без приёма"
 
 #: src/features/input-trainer/components/drill-summary.tsx
 msgid "inputTrainer.summary.bestStreak"
@@ -1519,6 +1614,18 @@ msgstr "Лучшая серия"
 #: src/features/input-trainer/components/drill-summary.tsx
 msgid "inputTrainer.summary.fastest"
 msgstr "Самая быстрая попытка"
+
+#: src/features/input-trainer/components/drill-summary.tsx
+msgid "inputTrainer.summary.lengthNote"
+msgstr "Длина учитывает только успешные повторения."
+
+#: src/features/input-trainer/components/drill-summary.tsx
+msgid "inputTrainer.summary.score"
+msgstr "Общий балл"
+
+#: src/features/input-trainer/components/drill-summary.tsx
+msgid "inputTrainer.summary.scoreNote"
+msgstr "Общий балл учитывает все попытки, а попытка без ввода даёт 0."
 
 #: src/features/input-trainer/components/drill-summary.tsx
 msgid "inputTrainer.summary.statistics"
@@ -1531,10 +1638,6 @@ msgstr "Остановлено"
 #: src/features/input-trainer/components/drill-summary.tsx
 msgid "inputTrainer.summary.successCount"
 msgstr "{successes} из {attempts}"
-
-#: src/features/input-trainer/components/drill-summary.tsx
-msgid "inputTrainer.summary.successOnlyNote"
-msgstr "Баллы и длина учитывают только успешные повторения."
 
 #: src/features/input-trainer/components/drill-summary.tsx
 msgid "inputTrainer.summary.title"

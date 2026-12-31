@@ -10,54 +10,38 @@ import {
   type InputReadRange,
   type PlayerState,
 } from '@/engine'
+import { getGrade, INPUT_GRADE, NO_INPUT_SCORE, scoreFlaws, type InputGrade } from './graders'
 import type { StageTiming, TargetAnalysis, TargetAnalyzer } from './input-analysis'
 import {
   getBreakFrames,
   getFirstHold,
   getInputMoment,
   getMotionStartTick,
+  getOpenHold,
   getStageInputs,
   measureStage,
   type InputPart,
+  type OpenHold,
   type StageInputs,
 } from './input-quality-parts'
 import { findUnseenInputs, getDurationMs, type ControlDescriber, type UnseenInput } from './input-real-time'
 
-export const INPUT_GRADE = {
-  PERFECT: 'perfect',
-  NEAR_PERFECT: 'near-perfect',
-  GOOD: 'good',
-  FAIR: 'fair',
-} as const
-
-type InputGrade = typeof INPUT_GRADE[keyof typeof INPUT_GRADE]
-
-const GRADES_BEST_FIRST: readonly InputGrade[] = Object.values(INPUT_GRADE)
-const PERFECT_GRADE_RANK = 0
-
-export type GradeThresholds = {
-  nearPerfectOffsetFrames: number
-  goodOffsetFrames: number
-}
-
-const DEFAULT_GRADE_THRESHOLDS: GradeThresholds = { nearPerfectOffsetFrames: 1, goodOffsetFrames: 3 }
-
-const MAX_SCORE = 100
-const OFFSET_FRAME_PENALTY = 5
-const RETRY_PENALTY = 15
-const RETRIES_BEFORE_EXTRA_DOWNGRADE = 1
 const HELD_INPUT_LOOKBACK_FRAMES = 1
 
 export const GRADE_DRIVER = {
   PART: 'part',
   EARLY_INPUT: 'early-input',
   RETRY: 'retry',
+  EXTRA_BUTTON: 'extra-button',
 } as const
 
 export type GradeDriver =
   | { kind: typeof GRADE_DRIVER.PART; stage: number; part: InputPart }
   | { kind: typeof GRADE_DRIVER.EARLY_INPUT }
   | { kind: typeof GRADE_DRIVER.RETRY }
+  | { kind: typeof GRADE_DRIVER.EXTRA_BUTTON }
+
+type ExtraButton = { button: string; tick: number }
 
 type StrayDirection = { step: string; tick: number; frames: number }
 
@@ -69,6 +53,7 @@ type StageQuality = {
   motionFrames?: number
   durationMs?: number
   firstHold?: { step: string; frames: number }
+  openHold?: OpenHold
   gapFromPrevious?: number
   gapMarginFrames?: number
   strayDirections: StrayDirection[]
@@ -83,7 +68,7 @@ export type InputQualityReport = {
   failedTries: number
   stages: StageQuality[]
   leadInFrames: number
-  extraButtons: { button: string; tick: number }[]
+  extraButtons: ExtraButton[]
   durationFrames?: number
   durationMs?: number
   unseenInputs: UnseenInput[]
@@ -93,61 +78,52 @@ type InputQualityOptions<TPlayer extends PlayerState<unknown>> = {
   analyze: TargetAnalyzer<TPlayer>
   describeDirection: NonNullable<InputReaderMetadata<TPlayer['facing']>['describeDirection']>
   describeControls: ControlDescriber<TPlayer['facing']>
-  thresholds?: Partial<GradeThresholds>
 }
 
 type InputInspection = {
   hasEarlyInputs: () => boolean
-  assess: (options?: { gradeFirstHold?: boolean }) => InputQualityReport
+  assess: () => InputQualityReport
 }
 
 type InputQualityAnalyzer<TPlayer extends PlayerState<unknown>> = {
-  grades: readonly InputGrade[]
+  addLaterPresses: (report: InputQualityReport, player: TPlayer, laterRange: Required<InputReadRange>) => InputQualityReport
   inspect: (target: CommandDefinition, reader: InputReaderDefinition, player: TPlayer, range: InputReadRange) => InputInspection
 }
 
-function getOffsetGrade(largestOffset: number, { nearPerfectOffsetFrames, goodOffsetFrames }: GradeThresholds): InputGrade {
-  if (largestOffset === 0) return INPUT_GRADE.PERFECT
-  if (largestOffset <= nearPerfectOffsetFrames) return INPUT_GRADE.NEAR_PERFECT
-  return largestOffset <= goodOffsetFrames ? INPUT_GRADE.GOOD : INPUT_GRADE.FAIR
-}
+type StagePart = { stage: number; part: InputPart }
 
 function pickGradeDriver(
-  offsetRank: number,
-  flawRank: number,
-  worstPart: { stage: number; part: InputPart } | undefined,
+  flawScore: number,
+  worstPart: StagePart | undefined,
   { earlyInputs = [], earlierTries = [] }: TargetAnalysis,
+  extraButtons: readonly ExtraButton[],
 ): GradeDriver | undefined {
-  if (worstPart && offsetRank > flawRank) return { kind: GRADE_DRIVER.PART, ...worstPart }
+  if (worstPart && worstPart.part.score < flawScore) return { kind: GRADE_DRIVER.PART, ...worstPart }
   if (earlyInputs.length > 0) return { kind: GRADE_DRIVER.EARLY_INPUT }
-  return earlierTries.length > 0 ? { kind: GRADE_DRIVER.RETRY } : undefined
+  if (earlierTries.length > 0) return { kind: GRADE_DRIVER.RETRY }
+  return extraButtons.length > 0 ? { kind: GRADE_DRIVER.EXTRA_BUTTON } : undefined
 }
 
 function gradeInput(
   stages: readonly StageQuality[],
   analysis: TargetAnalysis,
-  thresholds: GradeThresholds,
+  extraButtons: readonly ExtraButton[],
 ): { grade: InputGrade; gradeDriver?: GradeDriver; score: number } {
   const { earlyInputs = [], earlierTries = [] } = analysis
   const stageParts = stages.flatMap(({ stage, parts }) => parts.map((part) => ({ stage, part })))
-  const offsets = stageParts.map(({ part }) => Math.abs(part.offsetFrames))
-  const worstPart = stageParts.reduce<{ stage: number; part: InputPart } | undefined>((worst, candidate) => {
-    const offset = Math.abs(candidate.part.offsetFrames)
-    if (offset === 0) return worst
-    return !worst || offset > Math.abs(worst.part.offsetFrames) ? candidate : worst
-  }, undefined)
-  const retries = earlyInputs.length + earlierTries.length
-  const extraDowngrades = Math.max(0, retries - RETRIES_BEFORE_EXTRA_DOWNGRADE)
-  const flawRank = retries > 0 ? GRADES_BEST_FIRST.indexOf(INPUT_GRADE.GOOD) + extraDowngrades : PERFECT_GRADE_RANK
-  const offsetRank = GRADES_BEST_FIRST.indexOf(getOffsetGrade(Math.max(0, ...offsets), thresholds))
-  const rank = Math.max(flawRank, offsetRank)
-  const penalty = offsets.reduce((total, offset) => total + offset, 0) * OFFSET_FRAME_PENALTY
-    + retries * RETRY_PENALTY
-  return {
-    grade: GRADES_BEST_FIRST[rank] ?? INPUT_GRADE.FAIR,
-    gradeDriver: pickGradeDriver(offsetRank, flawRank, worstPart, analysis),
-    score: Math.max(0, MAX_SCORE - penalty),
-  }
+  const worstPart = stageParts.filter(({ part }) => part.offsetFrames !== 0).reduce<StagePart | undefined>((worst, candidate) => (
+    !worst || candidate.part.score < worst.part.score ? candidate : worst
+  ), undefined)
+  const flawScore = scoreFlaws(earlyInputs.length + earlierTries.length + extraButtons.length)
+  const score = Math.min(flawScore, ...stageParts.map(({ part }) => part.score))
+  return { grade: getGrade(score), gradeDriver: pickGradeDriver(flawScore, worstPart, analysis, extraButtons), score }
+}
+
+function addExtraButtons(report: InputQualityReport, presses: readonly ExtraButton[]): InputQualityReport {
+  const added = presses.filter((press) => !includesPress(report.extraButtons, press) && !isChordSpare(press, report.analysis))
+  if (!report.completed || added.length === 0) return report
+  const extraButtons = [...report.extraButtons, ...added].sort((first, second) => first.tick - second.tick)
+  return { ...report, extraButtons, ...gradeInput(report.stages, report.analysis, extraButtons) }
 }
 
 function findStrayDirections<TFacing>(
@@ -171,18 +147,31 @@ function findStrayDirections<TFacing>(
   return strays
 }
 
-function findExtraButtons(samples: readonly InputHistorySample[], { matched, earlyInputs = [] }: TargetAnalysis) {
-  const presses = samples.flatMap(({ tick, pressed }, index) => pressed
+function isChordSpare({ button, tick }: ExtraButton, { chordSpares = [] }: TargetAnalysis): boolean {
+  return chordSpares.some(({ buttons, startTick, endTick }) => buttons.includes(button) && tick >= startTick && tick <= endTick)
+}
+
+function findButtonPresses(samples: readonly InputHistorySample[]): ExtraButton[] {
+  return samples.flatMap(({ tick, pressed }, index) => pressed
     .filter((button) => !samples[index - 1]?.held.includes(button))
     .map((button) => ({ button, tick })))
-  const known = [...matched, ...earlyInputs.flatMap(({ inputs }) => inputs)]
+}
+
+function findExtraButtons(samples: readonly InputHistorySample[], analysis: TargetAnalysis, firstTick: number) {
+  const { matched, earlyInputs = [], earlierTries = [] } = analysis
+  const presses = findButtonPresses(samples).filter(({ tick }) => tick >= firstTick)
+  const known = [...matched, ...earlyInputs.flatMap(({ inputs }) => inputs), ...earlierTries.flatMap((failedTry) => failedTry.matched)]
   // Release timing includes its press.
   const releasedPresses = known.flatMap((entry) => {
     if (entry.kind !== MATCHED_INPUT_KIND.BUTTON || entry.trigger !== BUTTON_EDGE.RELEASE) return []
     return presses.filter(({ button, tick }) => button === entry.button && tick < entry.tick).slice(-1)
   })
   const knownPresses = [...getPresses(known), ...releasedPresses]
-  return presses.filter((press) => !includesPress(knownPresses, press))
+  return presses.filter((press) => !includesPress(knownPresses, press) && !isChordSpare(press, analysis))
+}
+
+function getHistory<TFacing>({ inputHistory }: PlayerState<TFacing>, { tick: lastTick, minSampleTick }: Required<InputReadRange>): InputHistorySample<TFacing>[] {
+  return inputHistory.filter(({ tick }) => tick >= minSampleTick - HELD_INPUT_LOOKBACK_FRAMES && tick <= lastTick)
 }
 
 function getGapMetrics(stage: number, { gapFromPrevious, minGapFromPrevious, maxGapFromPrevious }: Partial<StageTiming>) {
@@ -192,27 +181,26 @@ function getGapMetrics(stage: number, { gapFromPrevious, minGapFromPrevious, max
 }
 
 export function createInputQualityAnalyzer<TPlayer extends PlayerState<unknown>>(
-  { analyze, describeDirection, describeControls, thresholds: customThresholds }: InputQualityOptions<TPlayer>,
+  { analyze, describeDirection, describeControls }: InputQualityOptions<TPlayer>,
 ): InputQualityAnalyzer<TPlayer> {
-  const thresholds = { ...DEFAULT_GRADE_THRESHOLDS, ...customThresholds }
-
   const assessStage = (
     stage: number,
     analysis: TargetAnalysis,
     history: readonly InputHistorySample<TPlayer['facing']>[],
-    gradeFirstHold: boolean,
   ): StageQuality => {
     const inputs = getStageInputs(analysis.matched, stage)
     const timing = analysis.stageTimings[stage]
+    const grading = analysis.gradings?.find((candidate) => candidate.stage === stage)
     const motionStartTick = getMotionStartTick(inputs, timing?.inputTick)
     const durationMs = getDurationMs(history, getInputMoment(inputs, motionStartTick), getInputMoment(inputs, timing?.inputTick), describeControls)
     return {
       stage,
       completed: timing !== undefined,
-      parts: measureStage(inputs, stage > 0 ? getStageInputs(analysis.matched, stage - 1) : undefined, timing, gradeFirstHold),
+      parts: measureStage(inputs, stage > 0 ? getStageInputs(analysis.matched, stage - 1) : undefined, timing, grading),
       motionFrames: timing && motionStartTick !== undefined ? timing.inputTick - motionStartTick + 1 : undefined,
       durationMs,
       firstHold: getFirstHold(inputs),
+      openHold: getOpenHold(inputs, grading),
       ...getGapMetrics(stage, timing ?? {}),
       strayDirections: findStrayDirections(history, inputs, ({ direction, facing }) => describeDirection(direction, facing)),
     }
@@ -222,25 +210,25 @@ export function createInputQualityAnalyzer<TPlayer extends PlayerState<unknown>>
     analysis: TargetAnalysis,
     history: readonly InputHistorySample<TPlayer['facing']>[],
     firstTick: number,
-    gradeFirstHold: boolean,
   ): InputQualityReport => {
     const getMoment = (stage: number, tick: number | undefined) => getInputMoment(getStageInputs(analysis.matched, stage), tick)
     const stageCount = Math.max(analysis.stageTimings.length, ...analysis.matched.map(({ stage }) => stage + 1))
-    const stages = Array.from({ length: stageCount }, (_, stage) => assessStage(stage, analysis, history, gradeFirstHold))
+    const stages = Array.from({ length: stageCount }, (_, stage) => assessStage(stage, analysis, history))
     const firstTiming = analysis.stageTimings[0]
     const lastTiming = analysis.stageTimings.at(-1)
     const motionStartTick = getMotionStartTick(getStageInputs(analysis.matched, 0), firstTiming?.inputTick)
     const durationMs = analysis.completed
       ? getDurationMs(history, getMoment(0, motionStartTick), getMoment(analysis.stageTimings.length - 1, lastTiming?.inputTick), describeControls)
       : undefined
+    const extraButtons = findExtraButtons(history, analysis, firstTick)
     return {
       completed: analysis.completed,
       analysis,
       failedTries: analysis.earlierTries?.length ?? 0,
-      ...(analysis.completed ? gradeInput(stages, analysis, thresholds) : {}),
+      ...(analysis.completed ? gradeInput(stages, analysis, extraButtons) : {}),
       stages,
       leadInFrames: firstTiming && analysis.startTick !== undefined ? firstTiming.startTick - analysis.startTick : 0,
-      extraButtons: findExtraButtons(history.filter(({ tick }) => tick >= firstTick), analysis),
+      extraButtons,
       durationFrames: analysis.completed && motionStartTick !== undefined && lastTiming ? lastTiming.inputTick - motionStartTick + 1 : undefined,
       durationMs,
       unseenInputs: findUnseenInputs(history, firstTick, describeControls),
@@ -248,16 +236,18 @@ export function createInputQualityAnalyzer<TPlayer extends PlayerState<unknown>>
   }
 
   return {
-    grades: GRADES_BEST_FIRST,
+    addLaterPresses(report, player, laterRange) {
+      const presses = findButtonPresses(getHistory(player, laterRange)).filter(({ tick }) => tick >= laterRange.minSampleTick)
+      return addExtraButtons(report, presses)
+    },
     inspect(target, reader, player, range) {
       let analysis: TargetAnalysis | undefined
       const getAnalysis = () => (analysis ??= analyze(target, reader, player, range))
       return {
         hasEarlyInputs: () => (getAnalysis().earlyInputs?.length ?? 0) > 0,
-        assess({ gradeFirstHold = false } = {}) {
-          const { tick: lastTick, minSampleTick = 0 } = range
-          const history = player.inputHistory.filter(({ tick }) => tick >= minSampleTick - HELD_INPUT_LOOKBACK_FRAMES && tick <= lastTick)
-          return createReport(getAnalysis(), history, minSampleTick, gradeFirstHold)
+        assess() {
+          const { minSampleTick = 0 } = range
+          return createReport(getAnalysis(), getHistory(player, { tick: range.tick, minSampleTick }), minSampleTick)
         },
       }
     },
@@ -269,7 +259,9 @@ type ExerciseQualitySummary = {
   successes: number
   bestStreak: number
   grades: Record<InputGrade, number>
-  averageScore?: number
+  score?: number
+  averageHit?: number
+  averageMiss?: number
   averageFrames?: number
   fastestFrames?: number
 }
@@ -279,7 +271,7 @@ function average(values: readonly number[]): number | undefined {
 }
 
 export function summarizeExerciseAttempts(
-  attempts: readonly { success: boolean; report?: InputQualityReport }[],
+  attempts: readonly { success: boolean; score: number; report?: InputQualityReport }[],
 ): ExerciseQualitySummary {
   const reports = attempts.flatMap(({ success, report }) => success && report ? [report] : [])
   const grades: ExerciseQualitySummary['grades'] = {
@@ -287,6 +279,7 @@ export function summarizeExerciseAttempts(
     [INPUT_GRADE.NEAR_PERFECT]: 0,
     [INPUT_GRADE.GOOD]: 0,
     [INPUT_GRADE.FAIR]: 0,
+    [INPUT_GRADE.SLOPPY]: 0,
   }
   for (const { grade } of reports) if (grade) grades[grade] += 1
   let streak = 0
@@ -295,14 +288,16 @@ export function summarizeExerciseAttempts(
     streak = success ? streak + 1 : 0
     bestStreak = Math.max(bestStreak, streak)
   }
-  const scores = reports.flatMap(({ score }) => score ?? [])
+  const scores = attempts.map(({ score }) => score)
   const frames = reports.flatMap(({ durationFrames }) => durationFrames ?? [])
   return {
     attempts: attempts.length,
     successes: attempts.filter(({ success }) => success).length,
     bestStreak,
     grades,
-    averageScore: average(scores),
+    score: average(scores),
+    averageHit: average(scores.filter((score) => score > NO_INPUT_SCORE)),
+    averageMiss: average(scores.filter((score) => score < NO_INPUT_SCORE)),
     averageFrames: average(frames),
     fastestFrames: frames.length > 0 ? Math.min(...frames) : undefined,
   }

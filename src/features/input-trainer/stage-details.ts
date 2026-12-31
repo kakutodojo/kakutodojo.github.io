@@ -39,12 +39,13 @@ const PART_DESCRIBERS: Readonly<Record<InputPart, (inputs: readonly string[], du
 }
 
 export function describeStage(stage: StageReport, notation: CommandNotation, i18n: I18n): string[] {
-  const { completed, parts, motionFrames, durationMs, firstHold, gapFromPrevious, gapMarginFrames, strayDirections } = stage
+  const { completed, parts, motionFrames, durationMs, firstHold, openHold, gapFromPrevious, gapMarginFrames, strayDirections } = stage
   const idealText = parts.some(({ part }) => part === INPUT_PART.CANCELLED_MOVE) ? i18n.t('inputTrainer.stage.idealCancel') : i18n.t('inputTrainer.stage.idealInputs')
   const offsets = parts.filter(({ offsetFrames }) => offsetFrames !== 0)
   return [
     ...(motionFrames === undefined ? [] : [i18n.t('inputTrainer.stage.motionLength', { duration: formatDuration(i18n, motionFrames, durationMs) })]),
     ...(firstHold ? [i18n.t('inputTrainer.stage.firstHold', { input: notation.formatPart(firstHold.step), duration: formatFrames(i18n, firstHold.frames) })] : []),
+    ...(openHold && !openHold.isGraded ? [i18n.t('inputTrainer.stage.openHold', { input: notation.formatPart(openHold.step), duration: formatFrames(i18n, openHold.frames) })] : []),
     ...offsets.map(({ part, inputs, offsetFrames }) => PART_DESCRIBERS[part](inputs, formatFrames(i18n, Math.abs(offsetFrames)), offsetFrames > 0, notation, i18n)),
     ...(completed && parts.length > 0 && offsets.length === 0 ? [idealText] : []),
     ...strayDirections.map(({ step, frames }) => i18n.t('inputTrainer.stage.strayDirection', { input: notation.formatPart(step), duration: formatFrames(i18n, frames) })),

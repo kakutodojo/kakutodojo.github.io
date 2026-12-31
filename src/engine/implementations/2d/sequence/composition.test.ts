@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   AXIS_NEGATIVE,
   AXIS_POSITIVE,
+  BUTTON_EDGE,
   createExtensionRegistry,
   createPlayerState,
   updateInput,
@@ -19,6 +20,7 @@ import {
   type DirectionPatternMap,
   type SequenceCommand,
 } from './command'
+import { SEQUENCE_CHECK } from './checks'
 import {
   createSequenceInputReader,
   registerSequenceInputReader,
@@ -140,6 +142,94 @@ describe('sequence reader button window analysis', () => {
     for (const frames of ['5*2 2 3 6 5', '5+LP 5 2 3 6 5', '5*2 2 3 6+LP 5']) {
       const { completed, buttonWindows } = analyze(frames, cancelCommand)
       expect({ completed, buttonWindows }, frames).toEqual({ completed: false, buttonWindows: [heldCancelWindow] })
+    }
+  })
+
+  it('reports passing upper-bound limits for motion steps, buttons, chords, charges, cancels, holds, double taps, rotations, and stage gaps', () => {
+    const buttons = ['LP', 'MP', 'HP'].map((button) => ({ button, edge: BUTTON_EDGE.PRESS }))
+    const qcfLimits = analyze(`2 3 6*3 6${punchPresses}`).limits
+    expect(qcfLimits).toEqual([
+      { check: SEQUENCE_CHECK.DIRECTION_STEP_GAP, stage: firstStage, tick: 2, actual: 1, allowed: TEST_READER_CONFIG.directionStepGapFrames, tightest: 1, inputs: { direction: DIRECTION_STEP.DOWN, nextDirection: DIRECTION_STEP.DOWN_FORWARD }, span: { startTick: 2, endTick: 2 } },
+      { check: SEQUENCE_CHECK.DIRECTION_STEP_GAP, stage: firstStage, tick: 3, actual: 1, allowed: TEST_READER_CONFIG.directionStepGapFrames, tightest: 1, inputs: { direction: DIRECTION_STEP.DOWN_FORWARD, nextDirection: DIRECTION_STEP.FORWARD }, span: { startTick: 3, endTick: 3 } },
+      { check: SEQUENCE_CHECK.BUTTON_WINDOW, stage: firstStage, tick: 6, actual: 3, allowed: TEST_READER_CONFIG.lateButtonFrames, tightest: 0, inputs: { buttons, direction: DIRECTION_STEP.FORWARD, directionTick: 3 }, span: { startTick: 6, endTick: 6 } },
+      { check: SEQUENCE_CHECK.CHORD_WINDOW, stage: firstStage, tick: 6, actual: 0, allowed: TEST_READER_CONFIG.simultaneousButtonWindow, tightest: 0, inputs: { buttons }, span: { startTick: 6, endTick: 6 } },
+    ])
+
+    const cancelLimits = analyze(`5${punchPresses} 5 2 3 6`, cancelCommand).limits
+    expect(cancelLimits).toContainEqual(expect.objectContaining({ check: SEQUENCE_CHECK.CANCEL_WINDOW, stage: firstStage, tick: 5, actual: 4, allowed: 4 }))
+
+    const zeroWindowCommand: SequenceCommand = { ...QCF_PUNCH, stages: [{ ...QCF_PUNCH.stages[firstStage], lateButtonFrames: 0 }] }
+    const zeroWindowLimits = createSequenceHarness({ commands: [zeroWindowCommand], config: { ...TEST_READER_CONFIG, simultaneousButtonWindow: 0 } }).run(parseFrames(`2 3 6${punchPresses}`)).at(-1)!.analysis.limits
+    expect(zeroWindowLimits?.filter(({ allowed, tightest }) => allowed === tightest).map(({ check }) => check)).toEqual([SEQUENCE_CHECK.BUTTON_WINDOW, SEQUENCE_CHECK.CHORD_WINDOW])
+
+    const chargeCommand: SequenceCommand = {
+      ...QCF_PUNCH,
+      stages: [{
+        ...LONG_CHARGE.stages[firstStage],
+        directions: { kind: DIRECTION_PATTERN_KIND.SEQUENCE, steps: [{ accepts: DIRECTION_REGION.BACK, minHoldFrames: 3 }, { accepts: [DIRECTION_STEP.FORWARD] }] },
+        buttons: [{ groups: [['LP']], trigger: { kind: BUTTON_TRIGGER_KIND.PRESS } }],
+        chargeToButtonFrames: 3,
+      }],
+    }
+    expect(analyze('4*3 5 6 6+LP', chargeCommand).limits).toContainEqual(expect.objectContaining({ check: SEQUENCE_CHECK.CHARGE_TO_BUTTON, stage: firstStage, tick: 6, actual: 3, allowed: 3 }))
+
+    const doubleTapCommand: SequenceCommand = {
+      id: 'dash',
+      kind: SEQUENCE_COMMAND_KIND,
+      stages: [
+        { directions: { kind: DIRECTION_PATTERN_KIND.TAP, step: DIRECTION_STEP.FORWARD } },
+        { directions: { kind: DIRECTION_PATTERN_KIND.TAP, step: DIRECTION_STEP.FORWARD }, doubleTapFrames: 4 },
+      ],
+    }
+    expect(analyze('6*4 5*4 6', doubleTapCommand).limits).toEqual([
+      { check: SEQUENCE_CHECK.DOUBLE_TAP_HOLD, stage: 1, tick: 4, actual: 4, allowed: 4, tightest: 1, inputs: { direction: DIRECTION_STEP.FORWARD }, span: { startTick: 1, endTick: 4 } },
+      { check: SEQUENCE_CHECK.DOUBLE_TAP_NEUTRAL, stage: 1, tick: 9, actual: 4, allowed: 4, tightest: 1, inputs: { direction: DIRECTION_STEP.FORWARD }, span: { startTick: 9, endTick: 9 } },
+    ])
+
+    const holdCommand: SequenceCommand = {
+      id: 'hold',
+      kind: SEQUENCE_COMMAND_KIND,
+      stages: [{ buttons: [{ groups: [['LP']], trigger: { kind: BUTTON_TRIGGER_KIND.HOLD, minFrames: 2, maxFrames: 4, release: true } }] }],
+    }
+    expect(analyze('5+LP 5*3 5-LP', holdCommand).limits).toEqual([
+      { check: SEQUENCE_CHECK.HOLD_DURATIONS, stage: firstStage, tick: 4, actual: 4, allowed: 4, tightest: 2, inputs: { heldInput: 'LP' }, span: { startTick: 1, endTick: 4 } },
+    ])
+
+    const exactHoldCommand: SequenceCommand = {
+      id: 'exact-hold',
+      kind: SEQUENCE_COMMAND_KIND,
+      stages: [{ buttons: [{ groups: [['LP']], trigger: { kind: BUTTON_TRIGGER_KIND.HOLD, minFrames: 3, maxFrames: 3, release: true } }] }],
+    }
+    expect(analyze('5+LP 5*2 5-LP', exactHoldCommand).limits).toMatchObject([{ check: SEQUENCE_CHECK.HOLD_DURATIONS, allowed: 3, tightest: 3 }])
+
+    const linkFrames = '5+LP 5-LP 5*2 5+MP'
+    const linkCommand: SequenceCommand = {
+      id: 'link',
+      kind: SEQUENCE_COMMAND_KIND,
+      stages: [
+        { buttons: [{ groups: [['LP']], trigger: { kind: BUTTON_TRIGGER_KIND.PRESS } }] },
+        { buttons: [{ groups: [['MP']], trigger: { kind: BUTTON_TRIGGER_KIND.PRESS } }], minGapFromPrevious: 2, maxGapFromPrevious: 4 },
+      ],
+    }
+    expect(analyze(linkFrames, linkCommand).limits).toEqual([
+      { check: SEQUENCE_CHECK.STAGE_GAPS, stage: 1, tick: 5, actual: 4, allowed: 4, tightest: 2, span: { startTick: 5, endTick: 5 } },
+    ])
+
+    const exactLinkCommand: SequenceCommand = {
+      ...linkCommand,
+      stages: [linkCommand.stages[firstStage]!, { ...linkCommand.stages[1]!, minGapFromPrevious: 4, maxGapFromPrevious: 4 }],
+    }
+    expect(analyze(linkFrames, exactLinkCommand).limits).toMatchObject([{ check: SEQUENCE_CHECK.STAGE_GAPS, allowed: 4, tightest: 4 }])
+
+    const rotationCommand: SequenceCommand = {
+      id: 'spin',
+      kind: SEQUENCE_COMMAND_KIND,
+      stages: [{ directions: { kind: DIRECTION_PATTERN_KIND.ROTATION, minDirections: 4, rotations: 1, maxFrames: 6 } }],
+    }
+    for (const frames of ['6 2*4 4 8', '6 3 2 1 4 7 8']) {
+      expect(analyze(frames, rotationCommand).limits, frames).toEqual([
+        { check: SEQUENCE_CHECK.TURN_DURATION, stage: firstStage, tick: 7, actual: 6, allowed: 6, tightest: 3, span: { startTick: 7, endTick: 7 } },
+      ])
     }
   })
 })

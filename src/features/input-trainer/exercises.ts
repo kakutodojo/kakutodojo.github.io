@@ -1,11 +1,11 @@
 import type { I18n } from '@lingui/core'
 import type { Character, CharacterMove, Game, InputExercise, InputScheme } from '@/features/training/types'
 import { formatFrames } from '@/i18n/format'
-import { getInputChoices } from '@/lib/chosen-inputs'
+import { getInputChoices, writeInputChoice } from '@/lib/chosen-inputs'
 import { parseMoveInput } from '@/lib/move-input'
 import type { CommandNotation } from '@/lib/notation-format'
 import { getButtonTokens, type NotationButtons } from '@/lib/notation-profiles'
-import { getReadableMoves, type MoveSource } from './character-moves'
+import { getReadableMotions, getReadableMoves, type MoveSource } from './character-moves'
 
 export type TrainerExercise = InputExercise & { character?: Pick<Character, 'id' | 'name'>; moves?: readonly CharacterMove[] }
 
@@ -25,7 +25,7 @@ function getCharacterExercises({ id, name, moves: movesByScheme }: Character, ga
     return move ? [{
       ...exercise,
       id: `${getCharacterPrefix({ id })}${exercise.id}`,
-      name: move.name ?? exercise.name,
+      name: exercise.choices ? exercise.name : move.name ?? exercise.name,
       chargeDurations: move.chargeDurations ?? exercise.chargeDurations,
       character: { id, name },
       moves,
@@ -33,11 +33,17 @@ function getCharacterExercises({ id, name, moves: movesByScheme }: Character, ga
   })
 }
 
+function hasUsableChoices(exercise: TrainerExercise, game: TrainerGame, scheme: MoveScheme): boolean {
+  if (!exercise.choices) return true
+  return getPickedInputs(exercise, getReadableMotions(exercise.moves, game, scheme), [], scheme.buttonAliases).choices.length > 0
+}
+
 export function getTrainerExercises(game: TrainerGame, characters: readonly Character[], scheme: MoveScheme): TrainerExercise[] {
-  return [
+  const exercises: TrainerExercise[] = [
     ...game.inputExercises ?? [],
     ...[...characters].sort((first, second) => first.name.localeCompare(second.name)).flatMap((character) => getCharacterExercises(character, game, scheme)),
   ]
+  return exercises.filter((exercise) => hasUsableChoices(exercise, game, scheme))
 }
 
 export function getExerciseDescription({ description, chargeDurations, character }: Pick<TrainerExercise, 'description' | 'chargeDurations' | 'character'>, i18n: I18n): string | undefined {
@@ -78,14 +84,26 @@ export function getDrillMessage(exercise: Parameters<typeof getExerciseDescripti
   return description === undefined ? instructions : `${description} ${instructions}`
 }
 
-export function formatExercise({ input, alternatives }: InputExercise, notation: CommandNotation): string {
-  return notation.formatInput(input, alternatives)
+export function getExerciseInput({ input, choices = [] }: Pick<InputExercise, 'input' | 'choices'>): string {
+  const [choice, ...others] = choices
+  return choice === undefined || others.length > 0 ? input : writeInputChoice(input, choice)
 }
 
-export function getChosenInputs({ input }: Pick<InputExercise, 'input'>, motions: Game['inputMotions'], inputs: readonly string[] = [], aliases?: InputScheme['buttonAliases']) {
-  const choices = getInputChoices(input, motions, aliases)
-  const chosen = choices.filter((choice) => inputs.includes(choice))
-  return { chosen, others: choices.filter((choice) => !chosen.includes(choice)) }
+export function formatExercise(exercise: InputExercise, notation: CommandNotation): string {
+  return notation.formatInput(getExerciseInput(exercise), exercise.alternatives)
+}
+
+type ChoiceExercise = Pick<InputExercise, 'input' | 'choices'>
+
+export function getPickedInputs({ input, choices: allowed }: ChoiceExercise, motions: Game['inputMotions'], inputs: readonly string[] = [], aliases?: InputScheme['buttonAliases']) {
+  const choices = getInputChoices(input, motions, aliases).filter((choice) => allowed?.includes(choice) !== false)
+  return { choices, picked: choices.filter((choice) => inputs.includes(choice)) }
+}
+
+export function getChosenInputs(exercise: ChoiceExercise, motions: Game['inputMotions'], inputs?: readonly string[], aliases?: InputScheme['buttonAliases']) {
+  const { choices, picked } = getPickedInputs(exercise, motions, inputs, aliases)
+  const chosen = exercise.choices && picked.length === 0 ? choices : picked
+  return { chosen, others: getInputChoices(exercise.input, motions, aliases).filter((choice) => !chosen.includes(choice)) }
 }
 
 export function getButtonChoices({ input }: Pick<InputExercise, 'input'>, { buttonAliases = {} }: Pick<InputScheme, 'buttonAliases'>): readonly string[] {

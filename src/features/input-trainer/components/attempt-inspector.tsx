@@ -1,12 +1,13 @@
 import { Trans, useLingui } from '@lingui/react'
 import { memo, useState, type ReactNode, type Ref } from 'react'
 import type { InputQualityReport } from '@/engine/observers/input-quality'
+import { formatDecimal } from '@/i18n/format'
 import { CompactInputView } from '@/features/training/components/compact-input-view'
 import { InputGraphView } from '@/features/training/components/input-graph-view'
 import type { ControllerNotation, InputScheme } from '@/features/training/types'
 import { getEarlyPresses } from '../attempt-cause'
 import { getAttemptInputs } from '../attempt-inputs'
-import { getAttemptReview, GRADE_LABELS, type FeedbackContext } from '../drill-feedback'
+import { getAttemptReview, getAttemptTone, GRADE_LABELS, SCORE_DECIMAL_PLACES, type FeedbackContext } from '../drill-feedback'
 import { DRILL_SIDES, type DrillSide } from '../drill-options'
 import { FIRST_ATTEMPT_NUMBER, type DrillAttempt, type DrillResult } from '../drill-session'
 import { getRawInputTimeline } from '../raw-inputs'
@@ -62,12 +63,13 @@ function AttemptDetails({ gameId, scheme, side, attempt, context, stages, contro
   const { groups, items } = getAttemptInputs({ runs, facing, goal, ignoredTicks, ignoredLabel: i18n.t('inputTrainer.inspector.stageIgnored') })
   const view = { gameId, scheme, side: player }
 
-  const { cause, badge, details } = getAttemptReview(result, context)
-  const evidence = getAttemptEvidence(attempt, cause)
+  const { evidenceCause, badge, details } = getAttemptReview(result, context)
+  const evidence = getAttemptEvidence(attempt, evidenceCause)
   const evidenceMarker = evidence && { ...evidence, label: badge.reason ?? badge.cue ?? badge.title }
 
   return <>
     <DrillFeedbackBadge feedback={badge} />
+    <p className="attempt-score">{i18n.t('inputTrainer.inspector.score', { score: formatDecimal(i18n, attempt.score, SCORE_DECIMAL_PLACES) })}</p>
     {details.length > 0 && <ul className="attempt-feedback-details" aria-label={i18n.t('inputTrainer.inspector.details')}>
       {details.map((detail, index) => <li key={index}>{detail}</li>)}
     </ul>}
@@ -119,7 +121,7 @@ export const AttemptInspector = memo(function AttemptInspector({ attempts, selec
             key={index}
             type="button"
             data-success={success}
-            data-grade={grade}
+            data-tone={getAttemptTone(candidate.result, details.context)}
             aria-pressed={candidate === attempt}
             aria-label={ariaLabel}
             onClick={() => onSelectResult(candidate === latest ? undefined : candidate.result)}

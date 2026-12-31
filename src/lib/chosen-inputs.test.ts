@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DirectionPattern } from '@/engine/implementations/2d/sequence/command'
-import { createChosenInputs, getInputChoices, selectButtons } from './chosen-inputs'
+import { createChosenInputs, getInputChoices, selectButtons, writeInputChoice } from './chosen-inputs'
 import { moveInputToCommand, type MoveInputCommandOptions } from './move-input-to-command'
 
 const BUTTON_ALIASES = { P: ['LP', 'MP'], K: ['LK', 'MK'] }
@@ -57,5 +57,10 @@ describe('chosen inputs', () => {
     const command = moveInputToCommand('236P', OPTIONS)
     expect(selectButtons(command, [])).toBe(command)
     expect(selectButtons(command, ['MP']).stages[0]?.buttons).toMatchObject([{ groups: [['MP']] }])
+  })
+
+  it('writes a chosen motion without corrupting button-only inputs', () => {
+    expect(writeInputChoice('6248P', '4268')).toBe('4268P')
+    expect(writeInputChoice('LP', '236')).toBe('LP')
   })
 })

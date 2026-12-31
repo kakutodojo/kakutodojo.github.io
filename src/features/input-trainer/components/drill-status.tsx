@@ -13,6 +13,7 @@ const PHASE_LABELS = {
   [INPUT_EXERCISE_PHASE.COUNTDOWN]: msg({ id: 'inputTrainer.status.waitForGo' }),
   [INPUT_EXERCISE_PHASE.LISTENING]: GO_PROMPT,
   [INPUT_EXERCISE_PHASE.READING]: GO_PROMPT,
+  [INPUT_EXERCISE_PHASE.CLOSING]: GO_PROMPT,
   [INPUT_EXERCISE_PHASE.FEEDBACK]: msg({ id: 'inputTrainer.status.waitForNext' }),
   [INPUT_EXERCISE_PHASE.COMPLETE]: msg({ id: 'inputTrainer.status.complete' }),
 }
@@ -22,6 +23,7 @@ const PHASE_HINTS: Partial<Record<DrillSnapshot['phase'], typeof READY_HINT>> = 
   [INPUT_EXERCISE_PHASE.COUNTDOWN]: msg({ id: 'inputTrainer.status.hintCountdown' }),
   [INPUT_EXERCISE_PHASE.LISTENING]: ACTIVE_HINT,
   [INPUT_EXERCISE_PHASE.READING]: ACTIVE_HINT,
+  [INPUT_EXERCISE_PHASE.CLOSING]: ACTIVE_HINT,
   [INPUT_EXERCISE_PHASE.FEEDBACK]: ACTIVE_HINT,
 }
 
@@ -36,9 +38,13 @@ type DrillStatusProps = {
 }
 
 function countCompletedStages({ endedAttempt, report }: DrillSnapshot, stageCount: number): number {
-  const shown = endedAttempt ? endedAttempt.result.report : report
-  if (!shown) return 0
-  return shown.completed ? stageCount : shown.analysis.stage
+  if (endedAttempt) {
+    const shown = endedAttempt.result.report
+    if (!shown) return 0
+    return shown.completed ? stageCount : shown.analysis.stage
+  }
+  if (!report) return 0
+  return Math.min(report.analysis.stage, Math.max(0, stageCount - 1))
 }
 
 export function DrillStatus({ snapshot, status, stages, reps, configuration, feedback, actions }: DrillStatusProps) {

@@ -2,7 +2,7 @@ import { isIntegerAtLeast, isRecord } from '@/engine'
 import { DIRECTION_STEP, type DirectionStep } from '../directions'
 import { DIRECTION_REGION, type DirectionRegion } from './command'
 
-type RawRecord = { readonly [key: string]: unknown }
+export type RawRecord = { readonly [key: string]: unknown }
 export type RawKinded = RawRecord & { readonly kind: string }
 
 const DIRECTION_STEPS = new Set<string>(Object.values(DIRECTION_STEP))

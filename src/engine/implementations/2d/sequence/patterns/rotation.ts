@@ -1,26 +1,20 @@
 import { MATCHED_INPUT_KIND, type MatchedInput } from '@/engine'
-import { DIRECTION_PATTERN_KIND, INPUT_EDGE_FRAMES, type DirectionPatternMap } from '../command'
-import type { DirectionPatternMatcher, MatchContext, SampleWindow, StageMatch, StageMatchResult, StageMiss } from '../types'
+import { DIRECTION_PATTERN_KIND, INPUT_EDGE_FRAMES, MIN_ROTATION_DIRECTIONS, type RotationPattern, type TurnRoute } from '../command'
+import type { DirectionPatternMatcher, MatchContext, SampleWindow, StageLimit, StageMatch, StageMatchResult, StageMiss } from '../types'
 import { SEQUENCE_CHECK } from '../checks'
+import { toLimit, toTurnLimits } from '../limits'
 import { DIRECTION_STEP, type DirectionStep } from '../../directions'
 import {
   getContiguousRunEndIndex,
   getDirectionStep,
   getRelativeStepIndex,
   HALF_RING,
-  RELATIVE_STEP_RING,
 } from '../samples'
+import { CARDINALS_PER_ROTATION, CLOCKWISE, COUNTER_CLOCKWISE, countCardinals, getSignedRingDelta, RING_STEPS_PER_CARDINAL } from '../ring'
+import { countsAsSameDirection, readTurn, type DirectionSet } from '../route-marks'
 import { isDirectionStep, readFrames, readOptionalFrames } from '../validation'
 
-type RotationPattern = DirectionPatternMap[typeof DIRECTION_PATTERN_KIND.ROTATION]
-
-const MIN_ROTATION_COUNT = 1
-const MIN_ROTATION_DIRECTIONS = 1
 const NO_DIRECTION_SIGN = 0
-const CLOCKWISE = 1
-const COUNTER_CLOCKWISE = -1
-const CARDINALS_PER_ROTATION = 4
-const RING_STEPS_PER_CARDINAL = 2
 // A half turn makes the rotation direction ambiguous.
 const MAX_RING_STEPS_PER_SAMPLE = HALF_RING - 1
 
@@ -35,12 +29,13 @@ type RotationAttempt = {
   nextOpeningTick?: number
 }
 
-function getSignedDelta(ringDelta: number): number {
-  return ringDelta < HALF_RING ? ringDelta : ringDelta - RELATIVE_STEP_RING.length
-}
-
-function countCardinals(firstPosition: number, progress: number): number {
-  return Math.floor((firstPosition + progress) / RING_STEPS_PER_CARDINAL) - Math.ceil(firstPosition / RING_STEPS_PER_CARDINAL) + 1
+function countShortestDirections({ minDirections, rotations, directionSets, lastTurnDirections }: RotationPattern): number {
+  if (directionSets) {
+    const turnDirections = Math.min(...directionSets.map((set) => set.length))
+    return (rotations - 1) * turnDirections + (lastTurnDirections ?? turnDirections)
+  }
+  const ringSteps = (rotations * CARDINALS_PER_ROTATION - 1) * RING_STEPS_PER_CARDINAL
+  return Math.max(minDirections, Math.ceil(ringSteps / MAX_RING_STEPS_PER_SAMPLE) + 1)
 }
 
 function toMatchedEntries(stage: number, ringEntries: readonly RotationRingEntry[]): MatchedInput[] {
@@ -64,6 +59,7 @@ function matchRotationFrom(
   openingTick: number,
 ): RotationAttempt {
   const ringEntries: RotationRingEntry[] = []
+  const stepLimits: StageLimit[] = []
   const matches: StageMatch[] = []
   let directionSign = NO_DIRECTION_SIGN
   let totalProgress = 0
@@ -73,6 +69,8 @@ function matchRotationFrom(
   let stepGapOriginTick: number | undefined
   let nextOpeningTick: number | undefined
   let openingEndTick: number | undefined
+  // Later steps cannot invalidate a completed turn.
+  let limits: StageLimit[] | undefined
 
   for (let index = 0; index < window.samples.length; index += 1) {
     const sample = window.samples[index]
@@ -93,12 +91,11 @@ function matchRotationFrom(
     const ringIndex = getRelativeStepIndex(step)
     if (ringIndex === undefined) continue
     if (previousRingIndex !== undefined) {
-      const ringDelta = (ringIndex - previousRingIndex + RELATIVE_STEP_RING.length) % RELATIVE_STEP_RING.length
-      if (ringDelta === HALF_RING) {
+      const signedDelta = getSignedRingDelta(previousRingIndex, ringIndex)
+      if (signedDelta === HALF_RING) {
         nextOpeningTick = sample.tick
         break
       }
-      const signedDelta = getSignedDelta(ringDelta)
       if (signedDelta === 0) continue
       if (directionSign === NO_DIRECTION_SIGN) {
         directionSign = signedDelta > 0 ? CLOCKWISE : COUNTER_CLOCKWISE
@@ -112,6 +109,15 @@ function matchRotationFrom(
       getDirectionStep(entry.direction, entry.facing) === step
     ))
     const runEndTick = window.samples[runEndIndex]?.tick ?? sample.tick
+    if (pattern.maxFrames === undefined && stepGapOriginTick !== undefined) {
+      stepLimits.push(toLimit({
+        check: SEQUENCE_CHECK.DIRECTION_STEP_GAP,
+        tick: sample.tick,
+        actual: sample.tick - stepGapOriginTick,
+        allowed: context.config.directionStepGapFrames,
+        inputs: { direction: previousStep, nextDirection: step },
+      }, INPUT_EDGE_FRAMES))
+    }
     ringEntries.push({
       step,
       onsetTick: sample.tick,
@@ -124,11 +130,15 @@ function matchRotationFrom(
     firstRingIndex ??= ringIndex
     const cardinals = countCardinals(firstRingIndex * directionSign, totalProgress)
     if (ringEntries.length >= pattern.minDirections && cardinals >= pattern.rotations * CARDINALS_PER_ROTATION) {
+      limits ??= pattern.maxFrames === undefined
+        ? [...stepLimits]
+        : toTurnLimits(pattern.maxFrames, { minDirections: countShortestDirections(pattern), frames: sample.tick - openingEndTick, endTick: sample.tick })
       // Keep later steps so the button can match the closest one.
       matches.unshift({
         matched: toMatchedEntries(context.stageIndex, ringEntries),
         startTick: ringEntries[0]?.onsetTick ?? openingTick,
         endTick: sample.tick,
+        limits,
         readerData: {
           patternKind: DIRECTION_PATTERN_KIND.ROTATION,
           rotationDirection: directionSign,
@@ -153,8 +163,6 @@ function matchRotationFrom(
   }
 }
 
-type DirectionSet = NonNullable<RotationPattern['directionSets']>[number]
-
 function getRingEntries({ samples }: SampleWindow, { fromTick, currentTick }: MatchContext): RotationRingEntry[] {
   const entries: RotationRingEntry[] = []
   let previousStep: DirectionStep | undefined
@@ -177,11 +185,6 @@ function findTurnStarts(entries: readonly RotationRingEntry[], set: DirectionSet
     latest[group] = index
     return latest.filter((start) => start !== undefined).sort((first, second) => second - first)[directionCount - 1]
   })
-}
-
-function countsAsSameDirection(first: RotationRingEntry | undefined, second: RotationRingEntry | undefined, set: DirectionSet): boolean {
-  if (!first || !second) return false
-  return first.step === second.step || set.some((steps) => steps.includes(first.step) && steps.includes(second.step))
 }
 
 function findRotationStarts(entries: readonly RotationRingEntry[], sets: readonly DirectionSet[], rotations: number, lastTurnDirections?: number): (number | undefined)[] {
@@ -223,6 +226,7 @@ function matchDirectionSets(sets: readonly DirectionSet[], pattern: RotationPatt
   const { rotations, lastTurnDirections, maxFrames = Number.POSITIVE_INFINITY } = pattern
   const entries = getRingEntries(window, context)
   const readerData = { patternKind: DIRECTION_PATTERN_KIND.ROTATION }
+  const turnRoute: TurnRoute = { ...pattern, directionSets: [...sets] }
   const matches: StageMatch[] = []
   const misses: StageMiss[] = []
   const starts = findRotationStarts(entries, sets, rotations, lastTurnDirections)
@@ -232,8 +236,10 @@ function matchDirectionSets(sets: readonly DirectionSet[], pattern: RotationPatt
     if (!first) continue
     const matched = toMatchedEntries(context.stageIndex, entries.slice(startIndex, endIndex + 1))
     const frames = getFramesAfter(first, last.onsetTick)
-    if (frames <= maxFrames) matches.push({ matched, startTick: first.onsetTick, endTick: last.onsetTick, readerData })
-    else misses.push({ check: SEQUENCE_CHECK.TURN_DURATION, tick: last.onsetTick, actual: frames, allowed: maxFrames, matched, readerData })
+    if (frames <= maxFrames) {
+      const limits = toTurnLimits(pattern.maxFrames, { minDirections: countShortestDirections(pattern), frames, endTick: last.onsetTick })
+      matches.push({ matched, startTick: first.onsetTick, endTick: last.onsetTick, limits, readerData, turnRoute })
+    } else misses.push({ check: SEQUENCE_CHECK.TURN_DURATION, tick: last.onsetTick, actual: frames, allowed: maxFrames, matched, readerData, turnRoute })
   }
   const lastMatchTick = matches.at(-1)?.endTick ?? -Infinity
   const getEntriesBefore = (tick: number) => entries.filter((entry) => entry.onsetTick > lastMatchTick && getFramesAfter(entry, tick) <= maxFrames)
@@ -265,24 +271,14 @@ function readExampleSteps(value: unknown, commandId: string): DirectionStep[] | 
   return value
 }
 
-function readDirectionSets(value: unknown, commandId: string): DirectionSet[] | undefined {
-  if (value === undefined) return undefined
-  const isFilledArray = (list: unknown): list is unknown[] => Array.isArray(list) && list.length > 0
-  const isDirectionSet = (set: unknown): set is DirectionSet => isFilledArray(set) && set.every((steps) => isFilledArray(steps) && steps.every(isDirectionStep))
-  if (!isFilledArray(value) || !value.every(isDirectionSet)) throw new Error(`Command “${commandId}” has invalid rotation directionSets.`)
-  return value
-}
-
 export const rotationPatternMatcher: DirectionPatternMatcher<RotationPattern> = {
   kind: DIRECTION_PATTERN_KIND.ROTATION,
   validate(pattern, commandId) {
     return {
       kind: DIRECTION_PATTERN_KIND.ROTATION,
       minDirections: readFrames(pattern, 'minDirections', MIN_ROTATION_DIRECTIONS, commandId, 'rotation minDirections'),
-      rotations: readFrames(pattern, 'rotations', MIN_ROTATION_COUNT, commandId, 'rotation count'),
       maxFrames: readOptionalFrames(pattern, 'maxFrames', INPUT_EDGE_FRAMES, commandId, 'rotation maxFrames'),
-      directionSets: readDirectionSets(pattern.directionSets, commandId),
-      lastTurnDirections: readOptionalFrames(pattern, 'lastTurnDirections', MIN_ROTATION_DIRECTIONS, commandId, 'rotation lastTurnDirections'),
+      ...readTurn(pattern, commandId),
       exampleSteps: readExampleSteps(pattern.exampleSteps, commandId),
     }
   },
@@ -297,12 +293,5 @@ export const rotationPatternMatcher: DirectionPatternMatcher<RotationPattern> = 
   requiredHistoryFrames() {
     return 0
   },
-  idealFrames({ minDirections, rotations, directionSets, lastTurnDirections }) {
-    if (directionSets) {
-      const turnDirections = Math.min(...directionSets.map((set) => set.length))
-      return (rotations - 1) * turnDirections + (lastTurnDirections ?? turnDirections)
-    }
-    const ringSteps = (rotations * CARDINALS_PER_ROTATION - 1) * RING_STEPS_PER_CARDINAL
-    return Math.max(minDirections, Math.ceil(ringSteps / MAX_RING_STEPS_PER_SAMPLE) + 1)
-  },
+  idealFrames: countShortestDirections,
 }

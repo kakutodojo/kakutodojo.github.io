@@ -1,13 +1,13 @@
 import { BUTTON_EDGE, getMatchedInputName, getPresses, INPUT_EDGE_KIND, MATCHED_INPUT_KIND, type ButtonEdge, type CommandDescription, type DirectionDescription, type MatchedInput } from '@/engine'
 import { SEQUENCE_CHECK, type SequenceCheck } from '@/engine/implementations/2d/sequence/checks'
-import { BUTTON_TRIGGER_EDGES, BUTTON_TRIGGER_KIND, DIRECTION_PATTERN_KIND } from '@/engine/implementations/2d/sequence/command'
+import { DIRECTION_PATTERN_KIND, getTriggerEdges } from '@/engine/implementations/2d/sequence/command'
 import { getHoldSpan, getMatchedEntryTick, measureButtons } from '@/engine/implementations/2d/sequence/matched-inputs'
 import { isStepInRegion } from '@/engine/implementations/2d/sequence/samples'
 import { isDirectionRegion } from '@/engine/implementations/2d/sequence/validation'
 import { ATTEMPT_END_REASON } from '@/engine/implementations/game-modes/input-exercise'
 import { toTickSpan, type FailedTry, type MeasuredButton, type MissedCheck, type TickSpan } from '@/engine/observers/input-analysis'
 import { GRADE_DRIVER, type GradeDriver, type InputQualityReport } from '@/engine/observers/input-quality'
-import { INPUT_PART, MIN_CHORD_BUTTONS, type InputPart } from '@/engine/observers/input-quality-parts'
+import { getRequiredDirections, getStageInputs, INPUT_PART, MIN_CHORD_BUTTONS, type InputPart, type OpenHold } from '@/engine/observers/input-quality-parts'
 import type { UnseenInput } from '@/engine/observers/input-real-time'
 import type { Drill, DrillResult, InputBeforeGo } from './drill-session'
 import { countEventButtons, getMotionOptions, type ButtonEvents, type MotionSteps } from './input-timing'
@@ -15,9 +15,9 @@ import { countEventButtons, getMotionOptions, type ButtonEvents, type MotionStep
 export type CauseDrillContext = Pick<Drill, 'goal' | 'moves' | 'cancelledMoveName' | 'buttons'>
 
 const FIRST_STAGE_INDEX = 0
+const MIN_INHUMAN_TRANSITIONS = 2
+const MIN_NOTED_HOLD_FRAMES = 2
 const UNKNOWN_INPUT = ''
-const TRIGGER_EDGES: Readonly<Record<string, readonly ButtonEdge[]>> = BUTTON_TRIGGER_EDGES
-const DEFAULT_TRIGGER_EDGES = BUTTON_TRIGGER_EDGES[BUTTON_TRIGGER_KIND.PRESS]
 
 export const MISS_SUBJECT = { BUTTON: 'button', MOVE: 'move' } as const
 type MissSubject = typeof MISS_SUBJECT[keyof typeof MISS_SUBJECT]
@@ -41,10 +41,10 @@ export const ATTEMPT_CAUSE_KIND = {
   LATE_CANCEL: 'late-cancel',
   IGNORED_EARLY_PRESS: 'ignored-early-press',
   SUCCEEDED_AFTER_RETRY: 'succeeded-after-retry',
+  EXTRA_BUTTONS: 'extra-buttons',
   WRONG_CHOSEN_INPUT: 'wrong-chosen-input',
   RULE_REQUIRED_INPUT: 'rule-required-input',
-  RULE_NOT_FIRST_TRY: 'rule-not-first-try',
-  RULE_GRADE_TOO_LOW: 'rule-grade-too-low',
+  RULE_SCORE_TOO_LOW: 'rule-score-too-low',
   MOVE_PRIORITY_CLASH: 'move-priority-clash',
   BUTTON_TOO_LATE: 'button-too-late',
   BUTTON_TOO_EARLY: 'button-too-early',
@@ -71,8 +71,6 @@ export const ATTEMPT_CAUSE_KIND = {
   INPUT_NOT_COMPLETED: 'input-not-completed',
 } as const
 
-type InputGrade = NonNullable<InputQualityReport['grade']>
-
 export type NeededButtons = { pressed?: ButtonEvents; released?: ButtonEvents }
 
 type ButtonMiss = {
@@ -86,7 +84,7 @@ type ButtonMiss = {
 }
 
 export type AttemptCause = { evidence?: TickSpan } & (
-  | { kind: typeof ATTEMPT_CAUSE_KIND.PERFECT; cancelledMoveFrames?: number }
+  | { kind: typeof ATTEMPT_CAUSE_KIND.PERFECT; cancelledMoveFrames?: number; isInhuman?: boolean; openHold?: OpenHold }
   | { kind: typeof ATTEMPT_CAUSE_KIND.SLOW_TRANSITION; from: string; to: string; offsetFrames: number }
   | { kind: typeof ATTEMPT_CAUSE_KIND.LATE_REPEATED_TAP; step: string; offsetFrames: number }
   | { kind: typeof ATTEMPT_CAUSE_KIND.BUTTON_TIMING; button: string; cueButtons: readonly string[]; isRelease: boolean; direction: string; offsetFrames: number }
@@ -96,15 +94,15 @@ export type AttemptCause = { evidence?: TickSpan } & (
   | { kind: typeof ATTEMPT_CAUSE_KIND.LATE_CANCEL; buttons: readonly string[]; frames: number; minFrames: number }
   | { kind: typeof ATTEMPT_CAUSE_KIND.IGNORED_EARLY_PRESS; inputs: readonly string[]; framesEarly: readonly number[] }
   | { kind: typeof ATTEMPT_CAUSE_KIND.SUCCEEDED_AFTER_RETRY; failedTries: number; firstTryCause?: AttemptCause }
+  | { kind: typeof ATTEMPT_CAUSE_KIND.EXTRA_BUTTONS; buttons: readonly string[]; count: number }
   | { kind: typeof ATTEMPT_CAUSE_KIND.WRONG_CHOSEN_INPUT; usedInputId: string; isButton: boolean }
   | { kind: typeof ATTEMPT_CAUSE_KIND.RULE_REQUIRED_INPUT; underlyingCause?: AttemptCause }
-  | { kind: typeof ATTEMPT_CAUSE_KIND.RULE_NOT_FIRST_TRY; failedTries: number; firstTryCause?: AttemptCause }
-  | { kind: typeof ATTEMPT_CAUSE_KIND.RULE_GRADE_TOO_LOW; grade: InputGrade; gradeCause?: AttemptCause }
+  | { kind: typeof ATTEMPT_CAUSE_KIND.RULE_SCORE_TOO_LOW; score: number; scoreCause?: AttemptCause }
   | { kind: typeof ATTEMPT_CAUSE_KIND.MOVE_PRIORITY_CLASH; moveCommandId?: string; hasExtraButtons: boolean }
   | ButtonMiss & { kind: typeof ATTEMPT_CAUSE_KIND.BUTTON_TOO_LATE }
   | ButtonMiss & { kind: typeof ATTEMPT_CAUSE_KIND.BUTTON_TOO_EARLY }
   | { kind: typeof ATTEMPT_CAUSE_KIND.CANCEL_TOO_LATE; actual: number; allowed: number }
-  | { kind: typeof ATTEMPT_CAUSE_KIND.CHARGE_TO_BUTTON_LATE; actual: number; allowed: number }
+  | { kind: typeof ATTEMPT_CAUSE_KIND.CHARGE_TO_BUTTON_LATE; actual: number; allowed: number; buttons: readonly string[] }
   | { kind: typeof ATTEMPT_CAUSE_KIND.CHORD_TOO_WIDE; actual: number; allowed: number; buttons: readonly string[]; chord: ButtonEvents; hasRelease: boolean }
   | { kind: typeof ATTEMPT_CAUSE_KIND.MOTION_STEP_TOO_SLOW; actual: number; allowed: number; from: string; to: string }
   | { kind: typeof ATTEMPT_CAUSE_KIND.DOUBLE_TAP_HOLD_TOO_LONG; actual: number; allowed: number; step: string }
@@ -163,8 +161,7 @@ function getLastGoalDirection(description: DirectionDescription | undefined): st
 }
 
 function getStageDirection(matched: readonly MatchedInput[], stage: number, goal: CommandDescription): string | undefined {
-  const fromMatched = matched.filter((entry) => entry.stage === stage && isDirectionEntry(entry)).at(-1)
-  return fromMatched ? getMatchedInputName(fromMatched) : getLastGoalDirection(goal.stages[stage]?.directions)
+  return getRequiredDirections(getStageInputs(matched, stage)).at(-1)?.step ?? getLastGoalDirection(goal.stages[stage]?.directions)
 }
 
 export function isTapStage(goal: CommandDescription, stage: number): boolean {
@@ -189,7 +186,7 @@ function countCommandButtons(description: CommandDescription | undefined): numbe
 }
 
 function selectEdgeEvents(events: ButtonEvents, edge: ButtonEdge): ButtonEvents {
-  return events.filter(({ trigger }) => (TRIGGER_EDGES[trigger] ?? DEFAULT_TRIGGER_EDGES).includes(edge))
+  return events.filter(({ trigger }) => getTriggerEdges(trigger).includes(edge))
 }
 
 function getNeededEvents(measured: readonly MeasuredButton[], events: ButtonEvents, edge: ButtonEdge): ButtonEvents | undefined {
@@ -255,11 +252,15 @@ function getStageButtons({ goal }: CauseDrillContext, stage: number): ButtonEven
   return goal.stages[stage]?.buttons ?? []
 }
 
+export function reachesLimit({ actual, allowed }: Pick<MissedCheck, 'actual' | 'allowed'>): boolean {
+  return actual >= allowed
+}
+
 const MISS_CAUSE_BUILDERS: Readonly<Record<string, MissCauseBuilder>> = {
   [SEQUENCE_CHECK.BUTTON_WINDOW]: ({ stage, actual, allowed, inputs: { buttons = [], direction } = {} }, { drill, subject }) => {
     const events = getStageButtons(drill, stage)
     return {
-      kind: actual > allowed ? ATTEMPT_CAUSE_KIND.BUTTON_TOO_LATE : ATTEMPT_CAUSE_KIND.BUTTON_TOO_EARLY,
+      kind: reachesLimit({ actual, allowed }) ? ATTEMPT_CAUSE_KIND.BUTTON_TOO_LATE : ATTEMPT_CAUSE_KIND.BUTTON_TOO_EARLY,
       actual,
       allowed,
       subject,
@@ -270,7 +271,9 @@ const MISS_CAUSE_BUILDERS: Readonly<Record<string, MissCauseBuilder>> = {
     }
   },
   [SEQUENCE_CHECK.CANCEL_WINDOW]: ({ actual, allowed }) => ({ kind: ATTEMPT_CAUSE_KIND.CANCEL_TOO_LATE, actual, allowed }),
-  [SEQUENCE_CHECK.CHARGE_TO_BUTTON]: ({ actual, allowed }) => ({ kind: ATTEMPT_CAUSE_KIND.CHARGE_TO_BUTTON_LATE, actual, allowed }),
+  [SEQUENCE_CHECK.CHARGE_TO_BUTTON]: ({ actual, allowed, inputs: { buttons = [] } = {} }) => (
+    { kind: ATTEMPT_CAUSE_KIND.CHARGE_TO_BUTTON_LATE, actual, allowed, buttons: getButtonNames(buttons) }
+  ),
   [SEQUENCE_CHECK.CHORD_WINDOW]: ({ stage, actual, allowed, inputs: { buttons = [] } = {} }, { drill }) => ({
     kind: ATTEMPT_CAUSE_KIND.CHORD_TOO_WIDE,
     actual,
@@ -399,6 +402,16 @@ function getPartCause(part: InputPart, stage: number, report: InputQualityReport
   }
 }
 
+export function getExtraButtonsCause({ extraButtons }: Pick<InputQualityReport, 'extraButtons'>): AttemptCause {
+  const [first, last] = [extraButtons[0], extraButtons.at(-1)]
+  return {
+    kind: ATTEMPT_CAUSE_KIND.EXTRA_BUTTONS,
+    buttons: [...new Set(extraButtons.map(({ button }) => button))],
+    count: extraButtons.length,
+    evidence: first && last ? { startTick: first.tick, endTick: last.tick } : undefined,
+  }
+}
+
 function getDriverCause(driver: GradeDriver, report: InputQualityReport, drill: CauseDrillContext): AttemptCause {
   switch (driver.kind) {
     case GRADE_DRIVER.PART:
@@ -415,12 +428,18 @@ function getDriverCause(driver: GradeDriver, report: InputQualityReport, drill: 
     }
     case GRADE_DRIVER.RETRY:
       return { kind: ATTEMPT_CAUSE_KIND.SUCCEEDED_AFTER_RETRY, failedTries: report.failedTries, ...getRetryDetails(report, drill) }
+    case GRADE_DRIVER.EXTRA_BUTTON:
+      return getExtraButtonsCause(report)
   }
 }
 
 function getSuccessCause({ report }: DrillResult, drill: CauseDrillContext): AttemptCause {
   if (report?.gradeDriver) return getDriverCause(report.gradeDriver, report, drill)
-  return { kind: ATTEMPT_CAUSE_KIND.PERFECT, cancelledMoveFrames: report?.analysis.stageTimings.at(-1)?.cancelledMove?.frames }
+  // Short inputs can be frame-perfect by chance.
+  const isInhuman = report?.stages.some(({ parts }) => parts.filter(({ part }) => part === INPUT_PART.DIRECTION).length >= MIN_INHUMAN_TRANSITIONS)
+  const openHold = report?.stages.map((stage) => stage.openHold).find((hold) => hold !== undefined && hold.frames >= MIN_NOTED_HOLD_FRAMES)
+  const cancelledMoveFrames = report?.analysis.stageTimings.find(({ cancelledMove }) => cancelledMove !== undefined)?.cancelledMove?.frames
+  return { kind: ATTEMPT_CAUSE_KIND.PERFECT, cancelledMoveFrames, isInhuman, openHold }
 }
 
 export function toEarlyPressCause({ tick, inputs, framesEarly }: EarlyPress): AttemptCause {
@@ -488,17 +507,11 @@ function getRawAttemptCause(result: DrillResult, drill: CauseDrillContext): Atte
       const underlyingCause = getFailureReportCause(result, drill)
       return { kind: ATTEMPT_CAUSE_KIND.RULE_REQUIRED_INPUT, underlyingCause, evidence: underlyingCause.evidence }
     }
-    case ATTEMPT_END_REASON.NOT_FIRST_TRY:
-      return {
-        kind: ATTEMPT_CAUSE_KIND.RULE_NOT_FIRST_TRY,
-        failedTries: result.report?.failedTries ?? 0,
-        ...getRetryDetails(result.report, drill),
-      }
-    case ATTEMPT_END_REASON.GRADE_TOO_LOW: {
+    case ATTEMPT_END_REASON.SCORE_TOO_LOW: {
       const { report } = result
-      if (!report?.grade) return { kind: ATTEMPT_CAUSE_KIND.INPUT_NOT_COMPLETED, evidence: getLastInputSpan(result) }
-      const gradeCause = report.gradeDriver && getDriverCause(report.gradeDriver, report, drill)
-      return { kind: ATTEMPT_CAUSE_KIND.RULE_GRADE_TOO_LOW, grade: report.grade, gradeCause, evidence: gradeCause?.evidence }
+      if (report?.score === undefined) return { kind: ATTEMPT_CAUSE_KIND.INPUT_NOT_COMPLETED, evidence: getLastInputSpan(result) }
+      const scoreCause = report.gradeDriver && getDriverCause(report.gradeDriver, report, drill)
+      return { kind: ATTEMPT_CAUSE_KIND.RULE_SCORE_TOO_LOW, score: report.score, scoreCause, evidence: scoreCause?.evidence }
     }
     case ATTEMPT_END_REASON.EARLY_INPUT: {
       const early = result.report && getEarlyPresses(result.report).at(-1)

@@ -4,7 +4,8 @@ import { BUTTON_EDGE, INPUT_EDGE_KIND, MATCHED_INPUT_KIND } from '@/engine'
 import { NUMPAD_DIRECTION_BY_STEP } from '@/engine/implementations/2d/directions'
 import { BUTTON_TRIGGER_KIND } from '@/engine/implementations/2d/sequence/command'
 import { ATTEMPT_END_REASON } from '@/engine/implementations/game-modes/input-exercise'
-import { INPUT_GRADE, type InputQualityReport } from '@/engine/observers/input-quality'
+import { INPUT_GRADE } from '@/engine/observers/graders'
+import type { InputQualityReport } from '@/engine/observers/input-quality'
 import { MIN_CHORD_BUTTONS } from '@/engine/observers/input-quality-parts'
 import type { UnseenInput } from '@/engine/observers/input-real-time'
 import { DETAIL_SEPARATOR, formatDuration, formatFrames, formatList, formatMilliseconds } from '@/i18n/format'
@@ -16,13 +17,16 @@ import {
   getAttemptCause,
   getEarlierTryCauses,
   getEarlyPresses,
+  getExtraButtonsCause,
   getMissCause,
   hasOnlyDirections,
   MISS_SUBJECT,
+  reachesLimit,
   toEarlyPressCause,
   type AttemptCause,
   type NeededButtons,
 } from './attempt-cause'
+import { findBadgeCloseCall, getCloseCalls, isCloseCallWarning, type CloseCall } from './close-calls'
 import type { Drill, DrillResult } from './drill-session'
 import { formatChosenButtons, formatChosenInputs } from './exercises'
 import type { ButtonEvents } from './input-timing'
@@ -39,9 +43,12 @@ const FIRST_TRY_CUE = msg({ id: 'inputTrainer.feedback.cueFirstTry' })
 const COMPLETE_MOTION_FASTER_CUE = msg({ id: 'inputTrainer.feedback.cueCompleteMotionFaster' })
 const CANCEL_SOONER_CUE = msg({ id: 'inputTrainer.feedback.cueCancelSooner' })
 const pressWithDirectionCue = (i18n: I18n, button: string, direction: string) => i18n.t('inputTrainer.feedback.cuePressWithDirection', { button, direction })
+const pressTogetherCue = (i18n: I18n, buttons: string) => i18n.t('inputTrainer.feedback.cuePressTogether', { buttons })
+const moveSoonerCue = (i18n: I18n, from: string, to: string) => i18n.t('inputTrainer.feedback.cueMoveSooner', { from, to })
 const releaseSoonerCue = (i18n: I18n, input: string) => i18n.t('inputTrainer.feedback.cueReleaseSooner', { input })
 const holdLongerCue = (i18n: I18n, input: string) => i18n.t('inputTrainer.feedback.cueHoldLonger', { input })
 const tapAgainSoonerCue = (i18n: I18n, direction: string) => i18n.t('inputTrainer.feedback.cueTapAgainSooner', { direction })
+export const SCORE_DECIMAL_PLACES = 0
 const FIRST_TRY_NUMBER = 1
 const EARLY_PRESS_OFFSET_SEPARATOR = ', '
 const TRY_SUMMARY_SEPARATOR = ' '
@@ -56,6 +63,7 @@ export type DrillFeedback = {
 
 type AttemptReview = {
   cause: AttemptCause
+  evidenceCause: AttemptCause
   badge: DrillFeedback
   details: string[]
 }
@@ -72,7 +80,10 @@ export const GRADE_LABELS = {
   [INPUT_GRADE.NEAR_PERFECT]: msg({ id: 'inputTrainer.feedback.grade.nearPerfect' }),
   [INPUT_GRADE.GOOD]: msg({ id: 'inputTrainer.feedback.grade.good' }),
   [INPUT_GRADE.FAIR]: msg({ id: 'inputTrainer.feedback.grade.fair' }),
+  [INPUT_GRADE.SLOPPY]: msg({ id: 'inputTrainer.feedback.grade.sloppy' }),
 }
+
+const WARNING_GRADES: ReadonlySet<string> = new Set([INPUT_GRADE.FAIR, INPUT_GRADE.SLOPPY])
 
 type CauseMessage = { reason?: string; cue?: string }
 
@@ -180,6 +191,8 @@ export function formatCause(cause: AttemptCause, context: FeedbackContext): Caus
   const { i18n, notation, drill } = context
   switch (cause.kind) {
     case ATTEMPT_CAUSE_KIND.PERFECT: {
+      if (cause.openHold) return { reason: i18n.t('inputTrainer.feedback.openHold', { input: notation.formatPart(cause.openHold.step), duration: formatFrames(i18n, cause.openHold.frames) }) }
+      if (cause.isInhuman) return { reason: i18n.t('inputTrainer.feedback.framePerfect') }
       if (cause.cancelledMoveFrames === undefined || drill.cancelledMoveName === undefined) return {}
       return { reason: i18n.t('inputTrainer.feedback.shortestLength', { move: drill.cancelledMoveName, duration: formatFrames(i18n, cause.cancelledMoveFrames) }) }
     }
@@ -199,7 +212,7 @@ export function formatCause(cause: AttemptCause, context: FeedbackContext): Caus
           ? i18n.t('inputTrainer.feedback.transitionSlow', { from, to, duration })
           : i18n.t('inputTrainer.feedback.transitionEarly', { from, to, duration }),
         cue: isSlow
-          ? i18n.t('inputTrainer.feedback.cueMoveSooner', { from, to })
+          ? moveSoonerCue(i18n, from, to)
           : i18n.t('inputTrainer.feedback.cueMoveLater', { from, to }),
       }
     }
@@ -242,7 +255,7 @@ export function formatCause(cause: AttemptCause, context: FeedbackContext): Caus
       const duration = formatFrames(i18n, Math.abs(cause.offsetFrames))
       return {
         reason: i18n.t('inputTrainer.feedback.chordSpread', { buttons, duration }),
-        cue: i18n.t('inputTrainer.feedback.cuePressTogether', { buttons }),
+        cue: pressTogetherCue(i18n, buttons),
       }
     }
     case ATTEMPT_CAUSE_KIND.HOLD_LENGTH: {
@@ -283,6 +296,17 @@ export function formatCause(cause: AttemptCause, context: FeedbackContext): Caus
         cue: getFirstTryCue(cause.firstTryCause, context),
       }
     }
+    case ATTEMPT_CAUSE_KIND.EXTRA_BUTTONS: {
+      const buttons = listButtons(cause.buttons, context)
+      return {
+        reason: cause.count === 1
+          ? i18n.t('inputTrainer.feedback.extraButtonPressed', { button: buttons })
+          : i18n.t('inputTrainer.feedback.extraButtonsPressed', { buttons, count: cause.count }),
+        cue: hasOnlyDirections(drill.goal)
+          ? i18n.t('inputTrainer.feedback.cuePressNoButtons', { goal: formatGoal(context) })
+          : i18n.t('inputTrainer.feedback.cuePressOnlyGoal', { goal: formatGoal(context) }),
+      }
+    }
     case ATTEMPT_CAUSE_KIND.WRONG_CHOSEN_INPUT: {
       const used = cause.isButton ? notation.formatPart(cause.usedInputId) : notation.formatInput(cause.usedInputId)
       const counted = cause.isButton ? formatChosenButtons(drill.chosenButtons, notation, i18n) : formatChosenInputs(drill.chosenInputs, notation, i18n)
@@ -298,20 +322,11 @@ export function formatCause(cause: AttemptCause, context: FeedbackContext): Caus
         cue: underlying?.cue ?? getFollowGoalCue(context),
       }
     }
-    case ATTEMPT_CAUSE_KIND.RULE_NOT_FIRST_TRY: {
-      const number = cause.failedTries + FIRST_TRY_NUMBER
+    case ATTEMPT_CAUSE_KIND.RULE_SCORE_TOO_LOW: {
+      const scored = i18n.t('inputTrainer.feedback.scored', { goal: formatGoal(context), score: cause.score })
+      const underlying = cause.scoreCause && formatCause(cause.scoreCause, context)
       return {
-        reason: i18n.t('inputTrainer.feedback.cameOutAfterRetries', { goal: formatGoal(context), number }),
-        cue: getFirstTryCue(cause.firstTryCause, context),
-      }
-    }
-    case ATTEMPT_CAUSE_KIND.RULE_GRADE_TOO_LOW: {
-      const grade = i18n.t(GRADE_LABELS[cause.grade])
-      const underlying = cause.gradeCause && formatCause(cause.gradeCause, context)
-      return {
-        reason: underlying?.reason
-          ? i18n.t('inputTrainer.feedback.gradeTooLowWithReason', { goal: formatGoal(context), grade, reason: underlying.reason })
-          : i18n.t('inputTrainer.feedback.gradeTooLow', { grade }),
+        reason: underlying?.reason ? [scored, underlying.reason].join(TRY_SUMMARY_SEPARATOR) : scored,
         cue: underlying?.cue ?? getFollowGoalCue(context),
       }
     }
@@ -346,7 +361,7 @@ export function formatCause(cause: AttemptCause, context: FeedbackContext): Caus
         reason: i18n.t('inputTrainer.feedback.namedButtonsApart', { buttons: listButtons(cause.buttons, context), duration, allowed: cause.allowed }),
         cue: cause.hasRelease
           ? i18n.t('inputTrainer.feedback.cueEnterTogether', { buttons: notation.formatCommand({ stages: [{ buttons: cause.chord }] }) })
-          : i18n.t('inputTrainer.feedback.cuePressTogether', { buttons: formatButtonNames(cause.chord, context) }),
+          : pressTogetherCue(i18n, formatButtonNames(cause.chord, context)),
       }
     }
     case ATTEMPT_CAUSE_KIND.MOTION_STEP_TOO_SLOW: {
@@ -360,7 +375,7 @@ export function formatCause(cause: AttemptCause, context: FeedbackContext): Caus
       const to = notation.formatPart(cause.to)
       return {
         reason: i18n.t('inputTrainer.feedback.motionTransitionTooSlow', { from, to, duration: formatFrames(i18n, cause.actual), allowed: cause.allowed }),
-        cue: i18n.t('inputTrainer.feedback.cueMoveSooner', { from, to }),
+        cue: moveSoonerCue(i18n, from, to),
       }
     }
     case ATTEMPT_CAUSE_KIND.DOUBLE_TAP_HOLD_TOO_LONG:
@@ -386,7 +401,7 @@ export function formatCause(cause: AttemptCause, context: FeedbackContext): Caus
     case ATTEMPT_CAUSE_KIND.HOLD_DURATION_MISSED: {
       const duration = formatFrames(i18n, cause.actual)
       const difference = formatOffset(cause.actual, cause.allowed, i18n)
-      const isLong = cause.actual > cause.allowed
+      const isLong = reachesLimit(cause)
       const input = notation.formatPart(cause.input)
       return {
         reason: isLong
@@ -407,7 +422,7 @@ export function formatCause(cause: AttemptCause, context: FeedbackContext): Caus
           cue: i18n.t('inputTrainer.feedback.cueSecondTapSooner'),
         }
       }
-      return formatFollowUp(cause.actual > cause.allowed, formatOffset(cause.actual, cause.allowed, i18n), i18n)
+      return formatFollowUp(reachesLimit(cause), formatOffset(cause.actual, cause.allowed, i18n), i18n)
     }
     case ATTEMPT_CAUSE_KIND.CHARGE_TOO_SHORT: {
       const direction = formatDirectionRef(cause.input, context)
@@ -524,10 +539,8 @@ function getTitle(result: DrillResult, context: FeedbackContext): string {
     }
     case ATTEMPT_END_REASON.INPUT_NOT_COMPLETED:
       return i18n.t('inputTrainer.feedback.notRequiredInput')
-    case ATTEMPT_END_REASON.NOT_FIRST_TRY:
-      return i18n.t('inputTrainer.feedback.notFirstTry')
-    case ATTEMPT_END_REASON.GRADE_TOO_LOW:
-      return i18n.t('inputTrainer.feedback.notCleanEnough')
+    case ATTEMPT_END_REASON.SCORE_TOO_LOW:
+      return i18n.t('inputTrainer.feedback.scoreTooLow')
     case ATTEMPT_END_REASON.EARLY_INPUT:
       return i18n.t(EARLY_INPUT_TITLE)
     case ATTEMPT_END_REASON.INCOMPLETE:
@@ -540,8 +553,7 @@ function getTitle(result: DrillResult, context: FeedbackContext): string {
 function getMeta(result: DrillResult, cause: AttemptCause, context: FeedbackContext): string | undefined {
   const failedTries = result.report?.failedTries ?? 0
   const isNamedElsewhere = cause.kind === ATTEMPT_CAUSE_KIND.SUCCEEDED_AFTER_RETRY
-    || cause.kind === ATTEMPT_CAUSE_KIND.RULE_NOT_FIRST_TRY
-    || (cause.kind === ATTEMPT_CAUSE_KIND.RULE_GRADE_TOO_LOW && cause.gradeCause?.kind === ATTEMPT_CAUSE_KIND.SUCCEEDED_AFTER_RETRY)
+    || (cause.kind === ATTEMPT_CAUSE_KIND.RULE_SCORE_TOO_LOW && cause.scoreCause?.kind === ATTEMPT_CAUSE_KIND.SUCCEEDED_AFTER_RETRY)
   const parts = [
     ...(result.reason === ATTEMPT_END_REASON.SUCCESS ? [describeDuration(result, context)] : []),
     ...(failedTries > 0 && !isNamedElsewhere ? [context.i18n.t('inputTrainer.feedback.tryNumber', { number: failedTries + FIRST_TRY_NUMBER })] : []),
@@ -549,20 +561,76 @@ function getMeta(result: DrillResult, cause: AttemptCause, context: FeedbackCont
   return parts.length > 0 ? parts.join(DETAIL_SEPARATOR) : undefined
 }
 
-function getInspectorDetails(result: DrillResult, cause: AttemptCause, earlierCauses: readonly AttemptCause[], context: FeedbackContext): string[] {
-  const { i18n } = context
+function formatCloseCallReason({ cause }: CloseCall, context: FeedbackContext): string | undefined {
+  const { i18n, notation } = context
+  switch (cause.kind) {
+    case ATTEMPT_CAUSE_KIND.BUTTON_TOO_LATE: {
+      if (cause.buttons.length === 0) return i18n.t('inputTrainer.feedback.closeCall.button')
+      const buttons = listButtons(cause.buttons, context)
+      return cause.needed.pressed === undefined
+        ? i18n.t('inputTrainer.feedback.closeCall.namedButtonRelease', { buttons })
+        : i18n.t('inputTrainer.feedback.closeCall.namedButtons', { buttons })
+    }
+    case ATTEMPT_CAUSE_KIND.CHARGE_TO_BUTTON_LATE:
+      return cause.buttons.length > 0
+        ? i18n.t('inputTrainer.feedback.closeCall.namedButtonsAfterCharge', { buttons: listButtons(cause.buttons, context) })
+        : i18n.t('inputTrainer.feedback.closeCall.buttonAfterCharge')
+    case ATTEMPT_CAUSE_KIND.CANCEL_TOO_LATE:
+      return i18n.t('inputTrainer.feedback.closeCall.cancel')
+    case ATTEMPT_CAUSE_KIND.CHORD_TOO_WIDE:
+      return i18n.t('inputTrainer.feedback.closeCall.chord', { buttons: listButtons(cause.buttons, context), duration: formatFrames(i18n, cause.actual) })
+    case ATTEMPT_CAUSE_KIND.MOTION_STEP_TOO_SLOW: {
+      const duration = formatFrames(i18n, cause.actual)
+      return cause.from && cause.from === cause.to
+        ? i18n.t('inputTrainer.feedback.closeCall.tapsApart', { duration })
+        : i18n.t('inputTrainer.feedback.closeCall.motionStep', { from: notation.formatPart(cause.from), to: notation.formatPart(cause.to), duration })
+    }
+    case ATTEMPT_CAUSE_KIND.DOUBLE_TAP_HOLD_TOO_LONG:
+      return i18n.t('inputTrainer.feedback.closeCall.doubleTapHold', { duration: formatFrames(i18n, cause.actual) })
+    case ATTEMPT_CAUSE_KIND.DOUBLE_TAP_NEUTRAL_TOO_LONG:
+      return i18n.t('inputTrainer.feedback.closeCall.doubleTapNeutral', { duration: formatFrames(i18n, cause.actual) })
+    case ATTEMPT_CAUSE_KIND.HOLD_DURATION_MISSED:
+      return i18n.t('inputTrainer.feedback.closeCall.holdDuration', { input: notation.formatPart(cause.input), duration: formatFrames(i18n, cause.actual) })
+    case ATTEMPT_CAUSE_KIND.FOLLOW_UP_MISSED:
+      return cause.isDash ? i18n.t('inputTrainer.feedback.closeCall.secondTap') : i18n.t('inputTrainer.feedback.closeCall.followUp')
+    case ATTEMPT_CAUSE_KIND.TURN_TOO_SLOW:
+      return i18n.t('inputTrainer.feedback.closeCall.turnDuration', { duration: formatFrames(i18n, cause.actual) })
+    default:
+      return undefined
+  }
+}
+
+type AttemptFindings = { cause: AttemptCause; closeCalls: readonly CloseCall[]; badgeCloseCall?: CloseCall }
+
+function getFindings(result: DrillResult, { drill }: FeedbackContext): AttemptFindings {
+  const cause = getAttemptCause(result, drill)
+  const closeCalls = getCloseCalls(result, drill)
+  return { cause, closeCalls, badgeCloseCall: findBadgeCloseCall(cause, closeCalls, result.report) }
+}
+
+function getInspectorDetails(
+  result: DrillResult,
+  { cause, closeCalls, badgeCloseCall }: AttemptFindings,
+  context: FeedbackContext,
+): string[] {
+  const { i18n, drill } = context
+  const earlierCauses = getEarlierTryCauses(result, drill)
   const details: string[] = []
   if (cause.kind === ATTEMPT_CAUSE_KIND.STARTED_BEFORE_GO && cause.underlyingCause) {
     const summary = formatTrySummary(cause.underlyingCause, context)
     if (summary) details.push(summary)
   }
   if (result.beforeGo && cause.kind !== ATTEMPT_CAUSE_KIND.STARTED_BEFORE_GO) details.push(i18n.t('inputTrainer.feedback.startedBeforeGo'))
+  for (const closeCall of closeCalls) {
+    if (closeCall === badgeCloseCall) continue
+    const summary = formatCloseCallReason(closeCall, context)
+    if (summary) details.push(summary)
+  }
   const earlyPresses = result.report ? getEarlyPresses(result.report) : []
-  const badgeNamesEarlyPress = cause.kind === ATTEMPT_CAUSE_KIND.IGNORED_EARLY_PRESS
-    || (cause.kind === ATTEMPT_CAUSE_KIND.RULE_GRADE_TOO_LOW && cause.gradeCause?.kind === ATTEMPT_CAUSE_KIND.IGNORED_EARLY_PRESS)
+  const badgeCauseKind = cause.kind === ATTEMPT_CAUSE_KIND.RULE_SCORE_TOO_LOW ? cause.scoreCause?.kind : cause.kind
   if (earlyPresses.length > 0) {
     const framesEarly = earlyPresses.map(({ framesEarly: frames }) => frames)
-    if (result.report?.analysis.completed === true && !badgeNamesEarlyPress) {
+    if (result.report?.analysis.completed === true && badgeCauseKind !== ATTEMPT_CAUSE_KIND.IGNORED_EARLY_PRESS) {
       const summary = formatCause({
         kind: ATTEMPT_CAUSE_KIND.IGNORED_EARLY_PRESS,
         inputs: earlyPresses.at(-1)?.inputs ?? [],
@@ -574,19 +642,21 @@ function getInspectorDetails(result: DrillResult, cause: AttemptCause, earlierCa
       details.push(i18n.t('inputTrainer.feedback.earlyPressFrames', { frames: framesEarly.join(EARLY_PRESS_OFFSET_SEPARATOR) }))
     }
   }
+  const moveCameOut = result.reason === ATTEMPT_END_REASON.SUCCESS || result.reason === ATTEMPT_END_REASON.SCORE_TOO_LOW
   if (earlierCauses.length > 0) {
     earlierCauses.forEach((earlierCause, index) => {
       details.push(i18n.t('inputTrainer.feedback.failedTry', { number: index + FIRST_TRY_NUMBER, text: formatTrySummary(earlierCause, context) }))
     })
     const number = earlierCauses.length + FIRST_TRY_NUMBER
-    const finalSucceeded = result.reason === ATTEMPT_END_REASON.SUCCESS
-      || result.reason === ATTEMPT_END_REASON.NOT_FIRST_TRY
-      || result.reason === ATTEMPT_END_REASON.GRADE_TOO_LOW
-    if (finalSucceeded) {
+    if (moveCameOut) {
       details.push(i18n.t('inputTrainer.feedback.successfulTry', { number, text: describeDuration(result, context) }))
     } else {
       details.push(i18n.t('inputTrainer.feedback.failedTry', { number, text: formatTrySummary(cause, context) }))
     }
+  }
+  if (moveCameOut && result.report && result.report.extraButtons.length > 0 && badgeCauseKind !== ATTEMPT_CAUSE_KIND.EXTRA_BUTTONS) {
+    const summary = formatCause(getExtraButtonsCause(result.report), context).reason
+    if (summary) details.push(summary)
   }
   const shownUnseen = cause.kind === ATTEMPT_CAUSE_KIND.INPUT_TOO_SHORT ? cause.unseen : undefined
   for (const unseen of result.report?.unseenInputs ?? []) {
@@ -595,23 +665,45 @@ function getInspectorDetails(result: DrillResult, cause: AttemptCause, earlierCa
   return details
 }
 
-function getBadge(result: DrillResult, cause: AttemptCause, context: FeedbackContext): DrillFeedback {
-  const isSuccess = result.reason === ATTEMPT_END_REASON.SUCCESS
-  const hasEarlyWarning = isSuccess && (result.report?.analysis.earlyInputs?.length ?? 0) > 0
-  let tone: DrillFeedback['tone'] = FEEDBACK_TONE.SUCCESS
-  if (!isSuccess) tone = FEEDBACK_TONE.FAILURE
-  else if (hasEarlyWarning) tone = FEEDBACK_TONE.WARNING
-  return { tone, title: getTitle(result, context), meta: getMeta(result, cause, context), ...formatCause(cause, context) }
+function hasSuccessWarning(result: DrillResult, closeCalls: readonly CloseCall[]): boolean {
+  const { report } = result
+  if (!report) return false
+  return (report.grade !== undefined && WARNING_GRADES.has(report.grade))
+    || (report.analysis.earlyInputs?.length ?? 0) > 0
+    || report.failedTries > 0
+    || report.extraButtons.length > 0
+    || closeCalls.some((closeCall) => isCloseCallWarning(closeCall))
+}
+
+function getTone(result: DrillResult, closeCalls: readonly CloseCall[]): DrillFeedback['tone'] {
+  if (result.reason !== ATTEMPT_END_REASON.SUCCESS) return FEEDBACK_TONE.FAILURE
+  return hasSuccessWarning(result, closeCalls) ? FEEDBACK_TONE.WARNING : FEEDBACK_TONE.SUCCESS
+}
+
+export function getAttemptTone(result: DrillResult, { drill }: Pick<FeedbackContext, 'drill'>): DrillFeedback['tone'] {
+  return getTone(result, getCloseCalls(result, drill))
+}
+
+function getBadge(result: DrillResult, { cause, closeCalls, badgeCloseCall }: AttemptFindings, context: FeedbackContext): DrillFeedback {
+  const causeMessage = formatCause(cause, context)
+  const message = badgeCloseCall
+    ? { reason: formatCloseCallReason(badgeCloseCall, context), cue: causeMessage.cue ?? formatCause(badgeCloseCall.cause, context).cue }
+    : causeMessage
+  return { tone: getTone(result, closeCalls), title: getTitle(result, context), meta: getMeta(result, cause, context), ...message }
 }
 
 export function getAttemptReview(result: DrillResult, context: FeedbackContext): AttemptReview {
-  const cause = getAttemptCause(result, context.drill)
-  const earlierCauses = getEarlierTryCauses(result, context.drill)
-  return { cause, badge: getBadge(result, cause, context), details: getInspectorDetails(result, cause, earlierCauses, context) }
+  const findings = getFindings(result, context)
+  return {
+    cause: findings.cause,
+    evidenceCause: findings.badgeCloseCall?.cause ?? findings.cause,
+    badge: getBadge(result, findings, context),
+    details: getInspectorDetails(result, findings, context),
+  }
 }
 
 export function getAttemptFeedback(result: DrillResult, context: FeedbackContext): DrillFeedback {
-  return getBadge(result, getAttemptCause(result, context.drill), context)
+  return getBadge(result, getFindings(result, context), context)
 }
 
 export function getLiveFeedback(report: InputQualityReport | undefined, context: FeedbackContext): DrillFeedback | undefined {

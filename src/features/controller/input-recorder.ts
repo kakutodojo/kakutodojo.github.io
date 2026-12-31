@@ -9,6 +9,14 @@ export type LiveInput = {
 
 export type InputRuns = PlayerState['inputRuns']
 
+export function clipRuns(runs: InputRuns, fromTick: number, toTick: number): InputRuns {
+  return runs.flatMap((run) => {
+    const startTick = Math.max(run.startTick, fromTick)
+    const frames = Math.min(run.startTick + run.frames - 1, toTick) - startTick + 1
+    return frames > 0 ? [{ ...run, startTick, frames }] : []
+  })
+}
+
 type EdgeSource = InputEdge['source']
 
 export type InputRecorder = {

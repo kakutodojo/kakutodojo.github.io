@@ -4,14 +4,13 @@ import { DIRECTION_STEP } from '@/engine/implementations/2d/directions'
 import { SEQUENCE_CHECK } from '@/engine/implementations/2d/sequence/checks'
 import { ATTEMPT_END_REASON } from '@/engine/implementations/game-modes/input-exercise'
 import { DEFAULT_COUNTDOWN_FRAMES } from '@/engine/implementations/game-modes/input-exercise-goal'
-import { INPUT_GRADE } from '@/engine/observers/input-quality'
 import type { InputExercise, InputScheme } from '@/features/training/types'
 import { ATTEMPT_CAUSE_KIND, getAttemptCause, getMissCause, MISS_SUBJECT } from './attempt-cause'
-import { getAttemptReview } from './drill-feedback'
+import { FEEDBACK_TONE, getAttemptReview } from './drill-feedback'
 import { resolveDrillOptions } from './drill-options'
 import type { DrillGame } from './drill-session'
 import { resolveTrainerSettings } from './trainer-settings'
-import { COUNTDOWN, ONE_FRAME_BEFORE_GO, startTestDrill, WAIT_FOR_TIMEOUT } from '@tests/drill'
+import { COUNTDOWN, ONE_FRAME_BEFORE_GO, startTestDrill, WAIT_FOR_GRADING, WAIT_FOR_TIMEOUT } from '@tests/drill'
 import { getPracticeGame, SF6_GAME_ID, TEST_INPUT_READER } from '@tests/games'
 
 const SF6 = getPracticeGame(SF6_GAME_ID)
@@ -65,7 +64,7 @@ describe('attempt causes and feedback', () => {
     const review = runExercise(QUARTER_CIRCLE_FORWARD, '2 3 6+LP 5*20')
     expect(review.cause.kind).toBe(ATTEMPT_CAUSE_KIND.PERFECT)
     expect(review.badge.title).toBe('Perfect')
-    expect(review.badge.reason).toBeUndefined()
+    expect(review.badge.reason).toBe('Frame-perfect! Are you sure you’re not a robot?')
     expect(review.badge.cue).toBeUndefined()
   })
 
@@ -129,9 +128,13 @@ describe('attempt causes and feedback', () => {
     expect(lateButton.cause.kind).toBe(ATTEMPT_CAUSE_KIND.BUTTON_TIMING)
     expect(lateButton.badge).toMatchObject({ reason: 'LP was 1 frame late.', cue: 'Press LP as you reach 6.' })
 
-    const holdLong = runExercise({ id: 'charge', name: 'Charge', input: '[4]6P', chargeDurations: 45 }, '4*47 6+LP 5*20', PLAIN_GAME)
+    const holdLong = runExercise({ id: 'hold', name: 'Hold', input: '236[LP]', holdDurations: 4 }, `2 3 6+LP 6*5 6-LP ${WAIT_FOR_GRADING}`, PLAIN_GAME)
     expect(holdLong.cause.kind).toBe(ATTEMPT_CAUSE_KIND.HOLD_LENGTH)
-    expect(holdLong.badge).toMatchObject({ reason: 'Hold of 4 was 2 frames longer than needed.', cue: 'Release 4 sooner.' })
+    expect(holdLong.badge).toMatchObject({ reason: 'Hold of LP was 2 frames longer than needed.', cue: 'Release LP sooner.' })
+
+    const longCharge = runExercise({ id: 'charge', name: 'Charge', input: '[4]6P', chargeDurations: 45 }, `4*60 6+LP ${WAIT_FOR_GRADING}`, PLAIN_GAME)
+    expect(longCharge.cause.kind).toBe(ATTEMPT_CAUSE_KIND.PERFECT)
+    expect(longCharge.badge.reason).toBeUndefined()
 
     const followUp = runExercise({ id: 'chain', name: 'Chain', input: 'MP > LK', stageGaps: { min: 4, max: 12 } }, '5+MP 5-MP 5*5 5+LK 5*20', PLAIN_GAME)
     expect(followUp.cause.kind).toBe(ATTEMPT_CAUSE_KIND.FOLLOW_UP_TIMING)
@@ -205,7 +208,6 @@ describe('attempt causes and feedback', () => {
     ['the whole short charge', { id: 'charge', name: 'Charge', input: '[4]6P', chargeDurations: 45 }, `4*20 6+LP 5*20 ${WAIT_FOR_TIMEOUT}`, 1, 20],
     ['the last input before a missing one', QUARTER_CIRCLE_FORWARD, `2 3 ${WAIT_FOR_TIMEOUT}`, 2, 2],
     ['the press before the last direction, not the timeout', { id: 'hold', name: 'Hold', input: '236[LP]', holdDurations: 4 }, `2 3+LP 3*8 3-LP ${WAIT_FOR_TIMEOUT}`, 2, 2],
-    ['the whole first tap that lowered the grade', { id: 'dash', name: 'Dash', input: '66', gradeFirstHold: true }, '6*6 5 6 5*20', 1, 6],
     ['the slow step of a completed motion', QUARTER_CIRCLE_FORWARD, '2 3*5 6+LP 5*20', 7, 7],
   ])('records %s as evidence', (_, exercise, frames, start, end) => {
     const { evidence } = runExercise(exercise, frames, PLAIN_GAME).cause
@@ -290,7 +292,7 @@ describe('attempt causes and feedback', () => {
   it('collapses multiple earlier tries into a count in the badge and lists them in details', () => {
     const review = runExercise(QUARTER_CIRCLE_FORWARD, '2 6 5*20 2 3 5*20 2 3 6+LP 5*20')
     expect(review.cause).toMatchObject({ kind: ATTEMPT_CAUSE_KIND.SUCCEEDED_AFTER_RETRY, failedTries: 2 })
-    expect(review.badge).toMatchObject({ tone: 'success', title: 'Fair', meta: '3 frames', reason: 'It took 3 tries.' })
+    expect(review.badge).toMatchObject({ tone: FEEDBACK_TONE.WARNING, title: 'Fair', meta: '3 frames', reason: 'It took 3 tries.' })
     expect(review.details).toHaveLength(3)
     expect(review.details[0]).toContain('Try 1:')
     expect(review.details[1]).toContain('Try 2:')
@@ -298,15 +300,17 @@ describe('attempt causes and feedback', () => {
   })
 
   it('explains rule rejections with both the move that came out and the failed rule', () => {
-    const gradeTooLow = runExercise({ ...QUARTER_CIRCLE_FORWARD, conditions: { minGrade: INPUT_GRADE.PERFECT } }, '2 3*3 6+LP 5*20', PLAIN_GAME)
-    expect(gradeTooLow.cause).toMatchObject({ kind: ATTEMPT_CAUSE_KIND.RULE_GRADE_TOO_LOW, grade: INPUT_GRADE.GOOD })
-    expect(gradeTooLow.badge.reason).toBe('236P came out as “Good”. 3 to 6 was 2 frames slow.')
-    expect(gradeTooLow.badge.cue).toBe(SLOW_TRANSITION_CUE)
+    const strictFireball = { ...QUARTER_CIRCLE_FORWARD, conditions: { minScore: 90 } }
+    const scoreTooLow = runExercise(strictFireball, `2 3*3 6+LP ${WAIT_FOR_GRADING}`, PLAIN_GAME)
+    expect(scoreTooLow.cause).toMatchObject({ kind: ATTEMPT_CAUSE_KIND.RULE_SCORE_TOO_LOW, score: 83 })
+    expect(scoreTooLow.badge).toMatchObject({ title: 'Below the minimum score', reason: '236P scored 83. 3 to 6 was 2 frames slow.' })
+    expect(scoreTooLow.badge.cue).toBe(SLOW_TRANSITION_CUE)
 
-    const gradeAfterRetry = runExercise({ ...QUARTER_CIRCLE_FORWARD, conditions: { minGrade: INPUT_GRADE.PERFECT } }, '2 3 5*20 2 3 6+LP 5*20', PLAIN_GAME)
-    expect(gradeAfterRetry.badge.meta).toBeUndefined()
-    expect(gradeAfterRetry.badge.cue).toBe('On try 1: Continue with forward (6).')
-    expect(gradeAfterRetry.details).toEqual(['Try 1: Continue with forward (6).', 'Try 2 worked: 3 frames'])
+    const scoreAfterRetry = runExercise(strictFireball, `2 3 5*20 2 3 6+LP ${WAIT_FOR_GRADING}`, PLAIN_GAME)
+    expect(scoreAfterRetry.badge.reason).toBe('236P scored 80. It took 2 tries.')
+    expect(scoreAfterRetry.badge.meta).toBeUndefined()
+    expect(scoreAfterRetry.badge.cue).toBe('On try 1: Continue with forward (6).')
+    expect(scoreAfterRetry.details).toEqual(['Try 1: Continue with forward (6).', 'Try 2 worked: 3 frames'])
   })
 
   it('keeps non-driving ignored early presses in inspector details and clarifies multiple offsets', () => {
@@ -325,15 +329,7 @@ describe('attempt causes and feedback', () => {
     expect(multipleEarly.details).toEqual(['Ignored early presses (frames too early): 5, 1.'])
   })
 
-  it('handles gradeFirstHold on double taps and rolled DP motions accurately', () => {
-    const firstTapHold = runExercise({ id: 'dash', name: 'Dash', input: '66', gradeFirstHold: true }, '6*6 5 6 5*20', PLAIN_GAME)
-    expect(firstTapHold.cause).toMatchObject({ kind: ATTEMPT_CAUSE_KIND.HOLD_LENGTH, input: DIRECTION_STEP.FORWARD, offsetFrames: 5 })
-    expect(firstTapHold.badge).toMatchObject({
-      title: 'Fair',
-      reason: 'Hold of 6 was 5 frames longer than needed.',
-      cue: 'Release 6 sooner.',
-    })
-
+  it('grades rolled DP motions', () => {
     const rolledDp = runExercise(DRAGON_PUNCH, '6 3 2 3+LP 5*20')
     expect(rolledDp.cause.kind).toBe(ATTEMPT_CAUSE_KIND.PERFECT)
 

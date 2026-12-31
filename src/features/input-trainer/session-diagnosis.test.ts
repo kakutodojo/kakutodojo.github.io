@@ -5,7 +5,6 @@ import { DEFAULT_COUNTDOWN_FRAMES } from '@/engine/implementations/game-modes/in
 import type { InputExercise } from '@/features/training/types'
 import { COUNTDOWN, startTestDrill, WAIT_FOR_TIMEOUT } from '@tests/drill'
 import { getPracticeGame, SF6_GAME_ID } from '@tests/games'
-import { INPUT_GRADE } from '@/engine/observers/input-quality'
 import { ATTEMPT_CAUSE_KIND, getAttemptCause, MISS_SUBJECT } from './attempt-cause'
 import { describeSessionDiagnosis } from './diagnosis-text'
 import { FEEDBACK_TONE } from './drill-feedback'
@@ -24,8 +23,8 @@ import { resolveTrainerSettings } from './trainer-settings'
 
 const SF6 = getPracticeGame(SF6_GAME_ID)
 const CLASSIC = SF6.inputSchemes!.find(({ id }) => id === 'classic')!
-const RESET_GAP_FRAMES = 130
-const SETTLE_FRAMES = 10
+const RESET_GAP_FRAMES = 150
+const SETTLE_FRAMES = 20
 const FIREBALL = SF6.inputExercises!.find(({ id }) => id === 'qcf-p')!
 const OVERDRIVE_FIREBALL = SF6.inputExercises!.find(({ id }) => id === 'qcf-pp')!
 const CHARGE_BACK = SF6.inputExercises!.find(({ id }) => id === 'charge-back-p')!
@@ -62,9 +61,9 @@ describe('session diagnosis', () => {
       needed: {},
     })).toBe(DIAGNOSIS_CAUSE_GROUP.LATE_BUTTON)
     expect(getAttemptCauseGroup({
-      kind: ATTEMPT_CAUSE_KIND.RULE_GRADE_TOO_LOW,
-      grade: INPUT_GRADE.GOOD,
-      gradeCause: { kind: ATTEMPT_CAUSE_KIND.CHORD_SPREAD, buttons: ['LP', 'MP'], offsetFrames: 1 },
+      kind: ATTEMPT_CAUSE_KIND.RULE_SCORE_TOO_LOW,
+      score: 80,
+      scoreCause: { kind: ATTEMPT_CAUSE_KIND.CHORD_SPREAD, buttons: ['LP', 'MP'], offsetFrames: 1 },
     })).toBe(DIAGNOSIS_CAUSE_GROUP.CHORD_SPREAD)
   })
 
@@ -277,5 +276,35 @@ describe('session diagnosis', () => {
     expect(evidence!.startTick).toBeGreaterThanOrEqual(attempt.times.goTick)
     expect(evidence!.endTick).toBeLessThanOrEqual(attempt.times.endTick)
     expect(evidence!.tone).toBe(FEEDBACK_TONE.FAILURE)
+  })
+
+  it('names recurring close calls that kept a perfect grade', () => {
+    const { attempts, drill, context } = runAttempts(FORWARD_DASH, ['6*8 5 6', '6*8 5 6'])
+    const diagnosis = getSessionDiagnosis(attempts, drill)!
+    expect(diagnosis.primaryCause).toMatchObject({ group: DIAGNOSIS_CAUSE_GROUP.CLOSE_CALL, count: 2 })
+    expect(describeSessionDiagnosis(diagnosis, context)).toMatchObject({
+      headline: 'Timing was at the limit on 2 of 2 reps.',
+      cue: 'Release forward (6) sooner.',
+    })
+  })
+
+  it('groups recurring extra button presses and marks post-move press evidence', () => {
+    const { attempts, drill, context } = runAttempts(FIREBALL, [
+      '2 3 6+MP 5-MP 5 5+HP 5-HP',
+      '2 3 6+MP 5-MP 5 5+HK 5-HK',
+    ])
+    const diagnosis = getSessionDiagnosis(attempts, drill)!
+    expect(diagnosis.scope).toBe(DIAGNOSIS_SCOPE.SUCCESSES)
+    expect(diagnosis.primaryCause).toMatchObject({ group: DIAGNOSIS_CAUSE_GROUP.EXTRA_BUTTONS, count: 2 })
+    expect(describeSessionDiagnosis(diagnosis, context).headline).toBe('Extra button presses lowered the grade on 2 of 2 reps.')
+
+    const attempt = attempts[1]!
+    const cause = getAttemptCause(attempt.result, drill)
+    const evidence = getAttemptEvidence(attempt, cause)
+    expect(evidence).toEqual({
+      startTick: attempt.result.tick + 3,
+      endTick: attempt.result.tick + 3,
+      tone: FEEDBACK_TONE.WARNING,
+    })
   })
 })

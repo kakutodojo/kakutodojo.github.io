@@ -41,6 +41,10 @@ describe('invalid commands', () => {
     ['unknown example directions', withRotation({ exampleSteps: ['sideways'] }), 'invalid rotation exampleSteps'],
     ['empty direction sets', withRotation({ directionSets: [] }), 'invalid rotation directionSets'],
     ['a direction set with an unknown direction', withRotation({ directionSets: [[['sideways']]] }), 'invalid rotation directionSets'],
+    ['a grading of an unknown direction', withRotation({ gradings: [{ route: ['sideways'] }] }), 'invalid rotation gradings'],
+    ['a grading without the length to reach', withRotation({ gradings: [{ route: [DIRECTION_STEP.DOWN], motion: {} }] }), 'invalid rotation gradings'],
+    ['a turn that is not an object', withSteps([DOWN], { turn: true }), 'invalid turn'],
+    ['a turn with an invalid grading', withSteps([DOWN], { turn: { gradings: [{ route: ['sideways'] }] } }), 'invalid rotation gradings'],
   ])('rejects %s', (_problem, run, message) => {
     expect(run).toThrow(message)
   })

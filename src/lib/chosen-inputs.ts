@@ -17,8 +17,13 @@ export function getInputChoices(input: string, motions: Motions, buttonAliases?:
   return findWrittenMotion(input, motions, buttonAliases)?.rule.choices ?? []
 }
 
-function toRotationPattern(pattern: SequencePattern, rule: MotionRule): SequencePattern | undefined {
-  const rotation = getRuleRotation(rule)
+export function writeInputChoice(input: string, choice: string): string {
+  const { written } = findWrittenMotion(input, undefined) ?? {}
+  return written ? input.replace(written, () => choice) : input
+}
+
+function toRotationPattern(pattern: SequencePattern, rule: MotionRule, options: MoveInputCommandOptions): SequencePattern | undefined {
+  const rotation = getRuleRotation(rule, options)
   if (!rotation) return undefined
   const writtenSteps = pattern.steps.map(({ accepts }) => accepts[0])
   const isInSet = (directions: readonly (readonly string[])[]) => writtenSteps.every((written) => directions.some((group) => group.some((direction) => direction === written)))
@@ -32,7 +37,8 @@ function toRotationPattern(pattern: SequencePattern, rule: MotionRule): Sequence
       maxGapFrames: index === 0 ? undefined : rotation.maxFrames ?? Number.MAX_SAFE_INTEGER,
     }
   })
-  return { ...pattern, steps, maxFrames: rotation.maxFrames }
+  const { directionSets, gradings, maxFrames } = rotation
+  return { ...pattern, steps, maxFrames, turn: directionSets && { gradings } }
 }
 
 function alignSteps(written: readonly string[], shortcut: readonly string[], offset = 0): (number | undefined)[] {
@@ -79,7 +85,7 @@ function createPattern(motion: string, input: string, options: MoveInputCommandO
   const chargeDurations = getStageOption(options.chargeDurations, stageIndex)
   const directions = moveInputToCommand(motion, { motions: { [motion]: rule }, chargeDurations, exact: true }).stages[0]?.directions
   if (directions?.kind !== DIRECTION_PATTERN_KIND.SEQUENCE) throw new Error(`A drill cannot ask for “${motion}”.`)
-  const rotation = toRotationPattern(directions, rule)
+  const rotation = toRotationPattern(directions, rule, options)
   if (rotation) return rotation
   const isCharge = directions.steps.some(({ minHoldFrames }) => minHoldFrames !== undefined)
   if (isCharge) return directions

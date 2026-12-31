@@ -65,6 +65,13 @@ describe('getAttemptTiming', () => {
     expect(getTiming('623P', holds, { analysis: { stage: 1, completed: true, matched, stageTimings: [] } }).buttonDelayMs).toBe(5)
   })
 
+  it('times the button from the last direction that the motion needed', () => {
+    const matched = ([['back', 1], ['down', 2], ['forward', 3], ['up-forward', 4]] as const).map(([step, tick]) => ({ kind: MATCHED_INPUT_KIND.DIRECTION, stage: 0, step, tick, durationFrames: 1 }))
+    const optional = { kind: MATCHED_INPUT_KIND.DIRECTION, stage: 0, step: 'up', tick: 5, durationFrames: 1, optional: true as const }
+    const holds: [string, number, number?][] = [['left', 10, 20], ['down', 25, 35], ['right', 40, 128], ['up', 60, 140], ['LP', 128]]
+    expect(getTiming('6248P', holds, { analysis: { stage: 1, completed: true, matched: [...matched, optional], stageTimings: [] } }).buttonDelayMs).toBe(68)
+  })
+
   it('leaves the motion of an earlier stage out of the last one', () => {
     const attempt = { ...ATTEMPT, endTick: 6, frames: [1, 2, 3, 4, 5, 6].map((tick) => ({ tick, endMs: tick * 50 })) }
     const holds: [string, number, number?][] = [['down', 10, 60], ['right', 40, 80], ['LP', 70, 90], ['down', 160, 210], ['right', 200, 290], ['LP', 220]]

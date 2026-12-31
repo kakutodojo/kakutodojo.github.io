@@ -2,7 +2,7 @@ import { MATCHED_INPUT_KIND, type CommandDescription, type DirectionDescription 
 import { SEQUENCE_CHECK } from '@/engine/implementations/2d/sequence/checks'
 import { DIRECTION_PATTERN_KIND, INPUT_EDGE_FRAMES } from '@/engine/implementations/2d/sequence/command'
 import { toTickSpan, type TickSpan } from '@/engine/observers/input-analysis'
-import { getStageInputs, MIN_CHORD_BUTTONS } from '@/engine/observers/input-quality-parts'
+import { getRequiredDirections, getStageInputs, MIN_CHORD_BUTTONS } from '@/engine/observers/input-quality-parts'
 import {
   ATTEMPT_CAUSE_KIND,
   DIRECTION_PROGRESS,
@@ -11,8 +11,9 @@ import {
   type AttemptCause,
   type CauseDrillContext,
 } from './attempt-cause'
+import { getCloseCalls, isCloseCallWarning } from './close-calls'
 import { FEEDBACK_TONE } from './drill-feedback'
-import type { DrillAttempt } from './drill-session'
+import { getLastTick, type DrillAttempt } from './drill-session'
 import { countEventButtons, getButtonStageIndex, getMotionOptions, type ButtonEvents } from './input-timing'
 import { measureValues, type ValueStats } from './value-stats'
 
@@ -42,6 +43,8 @@ export const DIAGNOSIS_CAUSE_GROUP = {
   MOVE_PRIORITY_CLASH: 'move-priority-clash',
   WRONG_CHOSEN_INPUT: 'wrong-chosen-input',
   NEEDED_RETRY: 'needed-retry',
+  EXTRA_BUTTONS: 'extra-buttons',
+  CLOSE_CALL: 'close-call',
   STARTED_BEFORE_GO: 'started-before-go',
   NO_INPUT: 'no-input',
   INPUT_NOT_COMPLETED: 'input-not-completed',
@@ -94,8 +97,8 @@ export function getAttemptCauseGroup(cause: AttemptCause): DiagnosisCauseGroup |
       return undefined
     case ATTEMPT_CAUSE_KIND.RULE_REQUIRED_INPUT:
       return cause.underlyingCause ? getAttemptCauseGroup(cause.underlyingCause) : DIAGNOSIS_CAUSE_GROUP.INPUT_NOT_COMPLETED
-    case ATTEMPT_CAUSE_KIND.RULE_GRADE_TOO_LOW:
-      return cause.gradeCause ? getAttemptCauseGroup(cause.gradeCause) : DIAGNOSIS_CAUSE_GROUP.INPUT_NOT_COMPLETED
+    case ATTEMPT_CAUSE_KIND.RULE_SCORE_TOO_LOW:
+      return cause.scoreCause ? getAttemptCauseGroup(cause.scoreCause) : DIAGNOSIS_CAUSE_GROUP.INPUT_NOT_COMPLETED
     case ATTEMPT_CAUSE_KIND.BUTTON_TOO_LATE:
     case ATTEMPT_CAUSE_KIND.CHARGE_TO_BUTTON_LATE:
       return DIAGNOSIS_CAUSE_GROUP.LATE_BUTTON
@@ -121,7 +124,7 @@ export function getAttemptCauseGroup(cause: AttemptCause): DiagnosisCauseGroup |
     case ATTEMPT_CAUSE_KIND.CHARGE_TOO_SHORT:
       return DIAGNOSIS_CAUSE_GROUP.HOLD_TOO_SHORT
     case ATTEMPT_CAUSE_KIND.HOLD_DURATION_MISSED:
-      return cause.actual > cause.allowed ? DIAGNOSIS_CAUSE_GROUP.HOLD_TOO_LONG : DIAGNOSIS_CAUSE_GROUP.HOLD_TOO_SHORT
+      return cause.actual >= cause.allowed ? DIAGNOSIS_CAUSE_GROUP.HOLD_TOO_LONG : DIAGNOSIS_CAUSE_GROUP.HOLD_TOO_SHORT
     case ATTEMPT_CAUSE_KIND.HOLD_LENGTH:
       return cause.offsetFrames < 0 ? DIAGNOSIS_CAUSE_GROUP.HOLD_TOO_SHORT : DIAGNOSIS_CAUSE_GROUP.HOLD_TOO_LONG
     case ATTEMPT_CAUSE_KIND.BUTTON_RELEASED_TOO_EARLY:
@@ -139,7 +142,7 @@ export function getAttemptCauseGroup(cause: AttemptCause): DiagnosisCauseGroup |
       return DIAGNOSIS_CAUSE_GROUP.DOUBLE_TAP_STRAY_DIRECTION
     case ATTEMPT_CAUSE_KIND.FOLLOW_UP_MISSED:
       if (cause.isDash) return DIAGNOSIS_CAUSE_GROUP.LATE_SECOND_TAP
-      return cause.actual > cause.allowed ? DIAGNOSIS_CAUSE_GROUP.FOLLOW_UP_TOO_LATE : DIAGNOSIS_CAUSE_GROUP.EARLY_PRESS
+      return cause.actual >= cause.allowed ? DIAGNOSIS_CAUSE_GROUP.FOLLOW_UP_TOO_LATE : DIAGNOSIS_CAUSE_GROUP.EARLY_PRESS
     case ATTEMPT_CAUSE_KIND.FOLLOW_UP_TIMING:
       return cause.offsetFrames < 0 ? DIAGNOSIS_CAUSE_GROUP.EARLY_PRESS : DIAGNOSIS_CAUSE_GROUP.FOLLOW_UP_TOO_LATE
     case ATTEMPT_CAUSE_KIND.EARLY_PRESS_FAILED:
@@ -152,8 +155,9 @@ export function getAttemptCauseGroup(cause: AttemptCause): DiagnosisCauseGroup |
     case ATTEMPT_CAUSE_KIND.WRONG_CHOSEN_INPUT:
       return DIAGNOSIS_CAUSE_GROUP.WRONG_CHOSEN_INPUT
     case ATTEMPT_CAUSE_KIND.SUCCEEDED_AFTER_RETRY:
-    case ATTEMPT_CAUSE_KIND.RULE_NOT_FIRST_TRY:
       return DIAGNOSIS_CAUSE_GROUP.NEEDED_RETRY
+    case ATTEMPT_CAUSE_KIND.EXTRA_BUTTONS:
+      return DIAGNOSIS_CAUSE_GROUP.EXTRA_BUTTONS
     case ATTEMPT_CAUSE_KIND.STARTED_BEFORE_GO:
       return DIAGNOSIS_CAUSE_GROUP.STARTED_BEFORE_GO
     case ATTEMPT_CAUSE_KIND.NO_INPUT:
@@ -167,10 +171,11 @@ export function getAttemptEvidence(attempt: DrillAttempt, cause: AttemptCause): 
   const { goTick, endTick, inputDelayFrames } = attempt.times
   const span = cause.kind === ATTEMPT_CAUSE_KIND.STARTED_BEFORE_GO ? toTickSpan(goTick + inputDelayFrames) : cause.evidence
   if (!span) return undefined
-  if (span.endTick < goTick || span.startTick > endTick) return undefined
+  const maxTick = Math.max(endTick, getLastTick(attempt.runs))
+  if (span.endTick < goTick || span.startTick > maxTick) return undefined
   return {
     startTick: Math.max(goTick, span.startTick),
-    endTick: Math.min(endTick, span.endTick),
+    endTick: Math.min(maxTick, span.endTick),
     tone: attempt.result.success ? FEEDBACK_TONE.WARNING : FEEDBACK_TONE.FAILURE,
   }
 }
@@ -245,8 +250,9 @@ type ButtonOffset = { offset: number; direction?: string }
 function getButtonOffset(attempt: DrillAttempt, stageIndex: number): ButtonOffset | undefined {
   const { report } = attempt.result
   if (report?.stages[stageIndex]?.completed) {
-    const { directions, buttons } = getStageInputs(report.analysis.matched, stageIndex)
-    const last = directions.at(-1)
+    const inputs = getStageInputs(report.analysis.matched, stageIndex)
+    const { buttons } = inputs
+    const last = getRequiredDirections(inputs).at(-1)
     if (!last || buttons.length === 0) return undefined
     const directionTick = last.isHold ? last.endTick : last.startTick
     return { offset: Math.min(...buttons.map(({ tick }) => tick)) - directionTick, direction: last.step }
@@ -316,8 +322,12 @@ export function getSessionDiagnosis(attempts: readonly DrillAttempt[], drill: Ca
 
   const groups = new Map<DiagnosisCauseGroup, GroupedAttempt[]>()
   for (const { attempt, index } of scoped) {
-    const cause = getAttemptCause(attempt.result, drill)
-    const group = getAttemptCauseGroup(cause)
+    const attemptCause = getAttemptCause(attempt.result, drill)
+    const closeCall = attemptCause.kind === ATTEMPT_CAUSE_KIND.PERFECT
+      ? getCloseCalls(attempt.result, drill).find((candidate) => isCloseCallWarning(candidate))
+      : undefined
+    const cause = closeCall?.cause ?? attemptCause
+    const group = closeCall ? DIAGNOSIS_CAUSE_GROUP.CLOSE_CALL : getAttemptCauseGroup(cause)
     if (!group) continue
     const grouped = groups.get(group) ?? []
     grouped.push({ index, cause, hasEvidence: getAttemptEvidence(attempt, cause) !== undefined })

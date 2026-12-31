@@ -40,6 +40,9 @@ inputMotions:
   "6248":
     priority: 4
     choices: ["6248", "4268", "2486", "2684"]
+    grading:
+      # Holding forward closes the distance.
+      - { choice: "4268", length: { "6": { grader: none } } }
     lateButtonFrames: 20
     rotation: { maxFrames: 20, directionSets: &turnDirections ["2 4 6 789", "1 3 7 9"] }
   "62486248":
@@ -111,6 +114,8 @@ inputMoves:
   - { input: 66MP+MK, isShared: true, cancelledMove: &driveRushParry { id: parry, minFrames: 3, activeFrames: 12, maxFrames: 30 } }
   - { input: "66", isShared: true }
   - { input: "44", isShared: true }
+graders:
+  long-turn: { count: frames, short: { near-perfect: 3, good: 8, fair: 12 } }
 inputExercises:
   - { id: qcf-p, input: 236P }
   - { id: qcb-p, input: 214P }
@@ -125,6 +130,7 @@ inputExercises:
   - { id: double-qcb-p, input: 214214P, reps: 5 }
   - { id: down-down-p, input: 22P }
   - { id: rotation-p, input: 6248P, rotation: true, reps: 5 }
+  - { id: long-rotation-p, input: 6248P, choices: ["4268"], reps: 5, motion: { perfect: 20, grader: long-turn } }
   - { id: double-rotation-p, input: 62486248P, rotation: true, reps: 5 }
   - { id: dash, input: "66" }
   - { id: back-dash, input: "44" }

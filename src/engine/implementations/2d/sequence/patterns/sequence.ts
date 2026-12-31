@@ -1,13 +1,16 @@
 import { getMatchedInputName, isRecord, MATCHED_INPUT_KIND, type InputHistorySample, type MatchedInput } from '@/engine'
 import { SEQUENCE_CHECK } from '../checks'
-import { DEFAULT_PRIORITY, DIRECTION_PATTERN_KIND, INPUT_EDGE_FRAMES, MIN_HOLD_FRAMES, REPEAT_INPUT_RELEASE_FRAMES, type DirectionPatternMap, type DirectionRegion, type DirectionStepMatch } from '../command'
+import { DEFAULT_PRIORITY, DIRECTION_PATTERN_KIND, INPUT_EDGE_FRAMES, MIN_HOLD_FRAMES, REPEAT_INPUT_RELEASE_FRAMES, type DirectionPatternMap, type DirectionRegion, type DirectionStepMatch, type OrderedTurnRoute } from '../command'
 import { makeHoldEntry, makeHoldRule, type HoldRule } from '../hold-rules'
+import { toLimit, toTurnLimits } from '../limits'
 import { MIN_TRY_DIRECTIONS } from '../matched-inputs'
 import { mergePartials } from '../partials'
+import { readOrderedTurn } from '../route-marks'
 import type {
   DirectionPatternMatcher,
   MatchContext,
   SampleWindow,
+  StageLimit,
   StageMatch,
   StageMatchResult,
   StageMiss,
@@ -20,7 +23,9 @@ import {
   getContiguousRunEndIndex,
   getContiguousRunStartIndex,
   getDirectionStep,
+  isStepInRegion,
   matchesStepAcceptance,
+  RELATIVE_STEP_RING,
 } from '../samples'
 import {
   assertBoundsOrder,
@@ -41,6 +46,7 @@ type SequenceRun = {
   window: SampleWindow
   context: MatchContext
   maxFrames?: number
+  turnRoute?: OrderedTurnRoute
   indices: Map<DirectionStepMatch, { held: number[]; fresh: number[] }>
 }
 
@@ -49,6 +55,7 @@ type Walk = {
   cursorTick: number
   matched: MatchedInput[]
   holdRules: HoldRule[]
+  limits: StageLimit[]
   startTick?: number
   lastMatchedTick?: number
   stepGapOriginTick?: number
@@ -148,16 +155,19 @@ function pushPartial(run: SequenceRun, walk: Walk, attempt: Attempt, hold?: { en
 function pushMatch(run: SequenceRun, walk: Walk, attempt: Attempt, startTick: number, endTick: number, extra: Partial<StageMatch>) {
   const frames = endTick - (walk.openingEndTick ?? startTick)
   if (run.maxFrames !== undefined && frames > run.maxFrames) {
-    attempt.misses.push({ check: SEQUENCE_CHECK.TURN_DURATION, tick: endTick, actual: frames, allowed: run.maxFrames, matched: walk.matched })
+    attempt.misses.push({ check: SEQUENCE_CHECK.TURN_DURATION, tick: endTick, actual: frames, allowed: run.maxFrames, matched: walk.matched, turnRoute: run.turnRoute })
     attempt.deadTick = Math.max(attempt.deadTick, endTick)
     return
   }
+  const turnLimits = toTurnLimits(run.maxFrames, { minDirections: run.steps.length, frames, endTick })
   attempt.deadTick = Number.POSITIVE_INFINITY
   attempt.matches.push({
     matched: walk.matched,
     startTick,
     endTick,
     holdRules: walk.holdRules,
+    limits: [...walk.limits, ...turnLimits],
+    turnRoute: run.turnRoute,
     readerData: { patternKind: DIRECTION_PATTERN_KIND.SEQUENCE },
     ...extra,
   })
@@ -364,6 +374,21 @@ function walkPlainStep(run: SequenceRun, step: DirectionStepMatch, walk: Walk, a
   for (const entryIndex of [index, ...findReentries(run, step, walk, index, staleTick)]) enterStep(run, step, walk, attempt, entryIndex)
 }
 
+function measureStepGap(run: SequenceRun, step: DirectionStepMatch, walk: Walk, sample: InputHistorySample<SignFacing>): StageLimit[] {
+  if (walk.stepGapOriginTick === undefined) return []
+  const previousEntry = walk.matched.at(-1)
+  return [toLimit({
+    check: SEQUENCE_CHECK.DIRECTION_STEP_GAP,
+    tick: sample.tick,
+    actual: sample.tick - walk.stepGapOriginTick,
+    allowed: getStepGapFrames(run, walk),
+    inputs: {
+      direction: previousEntry && getMatchedInputName(previousEntry),
+      nextDirection: getMatchedDirectionStep(sample, step),
+    },
+  }, MIN_HOLD_FRAMES + (step.fresh ? REPEAT_INPUT_RELEASE_FRAMES : 0))]
+}
+
 function enterStep(run: SequenceRun, step: DirectionStepMatch, walk: Walk, attempt: Attempt, index: number) {
   const sample = run.window.samples[index]
   if (!sample) return
@@ -374,6 +399,7 @@ function enterStep(run: SequenceRun, step: DirectionStepMatch, walk: Walk, attem
     stepIndex: walk.stepIndex + 1,
     cursorTick: sample.tick + 1,
     matched: [...walk.matched, entry],
+    limits: [...walk.limits, ...measureStepGap(run, step, walk, sample)],
     startTick: walk.startTick ?? sample.tick,
     lastMatchedTick: sample.tick,
     // Walking or crouching can supply the opening direction.
@@ -524,10 +550,16 @@ function matchSequencePattern(
 ): StageMatchResult {
   const [opening] = pattern.steps
   if (!opening) return { matches: [] }
-  const run: SequenceRun = { steps: pattern.steps, direct: pattern.direct === true, maxFrames: pattern.maxFrames, window, context, indices: new Map() }
+  const turnRoute = pattern.turn && {
+    ...pattern.turn,
+    steps: pattern.steps.map(({ accepts }) => typeof accepts === 'string'
+      ? RELATIVE_STEP_RING.filter((step) => isStepInRegion(step, accepts))
+      : accepts),
+  }
+  const run: SequenceRun = { steps: pattern.steps, direct: pattern.direct === true, maxFrames: pattern.maxFrames, turnRoute, window, context, indices: new Map() }
   const attempts = findOpeningTicks(opening, window).map((openingTick) => {
     const attempt: Attempt = { openingTick, matches: [], partials: [], misses: [], overshoots: [], deadTick: UNSET_EXPIRY_TICK }
-    walkSteps(run, { stepIndex: 0, cursorTick: openingTick, matched: [], holdRules: [], heldAtStepStart: false }, attempt)
+    walkSteps(run, { stepIndex: 0, cursorTick: openingTick, matched: [], holdRules: [], limits: [], heldAtStepStart: false }, attempt)
     return attempt
   })
   const matches = attempts.flatMap((attempt) => attempt.matches).map((match) => ({ ...match, priority: pattern.priority }))
@@ -598,6 +630,7 @@ export const sequencePatternMatcher: DirectionPatternMatcher<SequencePattern> = 
       priority: readOptionalFrames(pattern, 'priority', DEFAULT_PRIORITY, commandId, 'direction sequence priority'),
       maxFrames: readOptionalFrames(pattern, 'maxFrames', INPUT_EDGE_FRAMES, commandId, 'direction sequence maxFrames'),
       direct: pattern.direct === undefined ? undefined : readBoolean(pattern, 'direct', commandId, 'direction sequence direct flag'),
+      turn: readOrderedTurn(pattern.turn, commandId),
     }
   },
   match: matchSequencePattern,

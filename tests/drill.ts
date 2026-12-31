@@ -10,6 +10,7 @@ import { NOTATION_PROFILES } from '@/lib/notation-profiles'
 
 export const COUNTDOWN = `${NEUTRAL_NUMPAD_DIRECTION}*${DEFAULT_COUNTDOWN_FRAMES} `
 export const ONE_FRAME_BEFORE_GO = `${NEUTRAL_NUMPAD_DIRECTION}*${DEFAULT_COUNTDOWN_FRAMES - 1}`
+export const WAIT_FOR_GRADING = `${NEUTRAL_NUMPAD_DIRECTION}*20`
 export const WAIT_FOR_TIMEOUT = `${NEUTRAL_NUMPAD_DIRECTION}*${DEFAULT_TIMEOUT_FRAMES + 1}`
 
 type TestDrillOptions = Parameters<typeof createDrill>[0] & Pick<FeedbackContext, 'directionNotation'> & { seed?: number }

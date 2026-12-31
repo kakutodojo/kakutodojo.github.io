@@ -25,9 +25,8 @@ export type InputExerciseGoal = {
   // These forms override a match on `input`.
   excludedInputs?: readonly CommandDefinition[]
   requiredButtons?: readonly string[]
-  minGrade?: string
+  minScore?: number
   earlyInputs?: typeof EARLY_INPUTS[keyof typeof EARLY_INPUTS]
-  firstTryOnly?: boolean
 }
 
 export type InputExerciseGameModeDefinition = GameModeDefinition & {
@@ -37,8 +36,10 @@ export type InputExerciseGameModeDefinition = GameModeDefinition & {
   reps?: number
   countdownFrames?: number
   timeoutFrames?: number
-  gradeFirstHold?: boolean
+  closingFrames?: ClosingFrames
 }
+
+type ClosingFrames = { quiet: number; max: number }
 
 export type InputExerciseReader = Required<Pick<
   InputReaderMetadata,
@@ -69,6 +70,7 @@ export type ResolvedInputExercise = {
   // Allows the goal to cancel an already recognized move.
   failureReplacementFrames: number
   cancelFrames: number
+  closingFrames: ClosingFrames
   requiredButtons: readonly string[]
 }
 
@@ -80,12 +82,14 @@ export class InputExerciseTimeoutError extends Error {
 
 export const MIN_REPS = 1
 export const DEFAULT_REPS = 10
+export const PASSING_SCORE = { MIN: 0, MAX: 100, DEFAULT: 0 } as const
 export const DEFAULT_COUNTDOWN_FRAMES = 60
 export const DEFAULT_TIMEOUT_FRAMES = 300
+const MIN_CLOSING_FRAMES = 0
 const TRACKING_PRIORITY = { HOLD: -1, PRESS: 0, RELEASE: 1 } as const
 const BUTTON_GROUP_SEPARATOR = '+'
 
-function readCount(value: number | undefined, fallback: number, name: string, minimum: number): number {
+function readCount(value: number | undefined, fallback: number, name: string, minimum = fallback): number {
   const count = value ?? fallback
   if (!isIntegerAtLeast(count, minimum)) throw new Error(`Input exercise “${name}” must be an integer of at least ${minimum}.`)
   return count
@@ -214,6 +218,10 @@ export function resolveInputExercise(
   const buttonEvents = stages.flatMap(({ buttons = [] }) => buttons)
   const replacementFrames = reader.getReplacementFrames(inputReader)
   const cancelFrames = reader.getCancelFrames(move)
+  const { quiet, max } = gameMode.closingFrames ?? {}
+  const closingQuiet = readCount(quiet, MIN_CLOSING_FRAMES, 'closingFrames.quiet')
+  const closingMax = readCount(max, MIN_CLOSING_FRAMES, 'closingFrames.max')
+  if (closingQuiet > closingMax) throw new Error('Input exercise “closingFrames.quiet” must not exceed “closingFrames.max”.')
   return {
     inputReader: { ...inputReader, commands: moveList },
     target,
@@ -228,6 +236,7 @@ export function resolveInputExercise(
     replacementFrames,
     failureReplacementFrames: Math.max(replacementFrames, cancelFrames),
     cancelFrames,
+    closingFrames: { quiet: closingQuiet, max: closingMax },
     requiredButtons: goal.requiredButtons ?? [],
   }
 }

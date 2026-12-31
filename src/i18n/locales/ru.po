@@ -400,7 +400,7 @@ msgstr "Незавершённый ввод"
 
 #: src/features/input-trainer/diagnosis-text.ts
 msgid "inputTrainer.diagnosis.cause.inputTooShort"
-msgstr "Слишком короткое нажатие"
+msgstr "Слишком короткий ввод"
 
 #: src/features/input-trainer/diagnosis-text.ts
 msgid "inputTrainer.diagnosis.cause.lateButton"

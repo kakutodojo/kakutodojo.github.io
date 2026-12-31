@@ -483,11 +483,11 @@ export function formatCause(cause: AttemptCause, context: FeedbackContext): Caus
         }
     }
     case ATTEMPT_CAUSE_KIND.INPUT_TOO_SHORT: {
-      const input = notation.formatPart(cause.unseen.input)
-      const isRelease = cause.unseen.inputKind === INPUT_EDGE_KIND.BUTTON && cause.unseen.change === BUTTON_EDGE.RELEASE
+      const { unseen } = cause
+      const input = notation.formatPart(unseen.input)
       return {
-        reason: describeUnseenInput(cause.unseen, context),
-        cue: isRelease ? i18n.t('inputTrainer.feedback.cueReleaseLonger', { input }) : holdLongerCue(i18n, input),
+        reason: describeUnseenInput(unseen, context, input),
+        cue: unseen.change === BUTTON_EDGE.RELEASE ? i18n.t('inputTrainer.feedback.cueReleaseLonger', { input }) : holdLongerCue(i18n, input),
       }
     }
     case ATTEMPT_CAUSE_KIND.EARLY_PRESS_FAILED: {
@@ -513,13 +513,12 @@ export function formatCause(cause: AttemptCause, context: FeedbackContext): Caus
   }
 }
 
-function describeUnseenInput(unseen: UnseenInput, { notation, i18n }: FeedbackContext): string {
-  const input = notation.formatPart(unseen.input)
+function describeUnseenInput(unseen: UnseenInput, { notation, i18n }: FeedbackContext, input = notation.formatPart(unseen.input)): string {
   const duration = formatMilliseconds(i18n, unseen.durationMs)
-  if (unseen.inputKind === INPUT_EDGE_KIND.CONTROL) return i18n.t('inputTrainer.feedback.holdMissed', { input, duration })
-  return unseen.change === BUTTON_EDGE.PRESS
-    ? i18n.t('inputTrainer.feedback.pressMissed', { input, duration })
-    : i18n.t('inputTrainer.feedback.releaseMissed', { input, duration })
+  if (unseen.change === BUTTON_EDGE.RELEASE) return i18n.t('inputTrainer.feedback.releaseMissed', { input, duration })
+  return unseen.inputKind === INPUT_EDGE_KIND.CONTROL
+    ? i18n.t('inputTrainer.feedback.holdMissed', { input, duration })
+    : i18n.t('inputTrainer.feedback.pressMissed', { input, duration })
 }
 
 function getMissedTap({ unseenInputs, analysis }: InputQualityReport): UnseenInput | undefined {

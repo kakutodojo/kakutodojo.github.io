@@ -255,6 +255,15 @@ describe('attempt causes and feedback', () => {
     })
   })
 
+  it('keeps the direction cue when the matching unseen input was a release', () => {
+    const { result, context } = playExercise(QUARTER_CIRCLE_FORWARD, `2 3 ${WAIT_FOR_TIMEOUT}`, PLAIN_GAME)
+    const releaseDurationMs = 1
+    const unseenInputs = [{ input: DIRECTION_STEP.FORWARD, inputKind: INPUT_EDGE_KIND.CONTROL, change: BUTTON_EDGE.RELEASE, tick: result.tick - 1, durationMs: releaseDurationMs }]
+    const review = getAttemptReview({ ...result, report: { ...result.report!, unseenInputs } }, context)
+    expect(review.cause).toMatchObject({ kind: ATTEMPT_CAUSE_KIND.MISSING_DIRECTION, step: DIRECTION_STEP.FORWARD })
+    expect(review.badge.cue).toBe(CONTINUE_FORWARD_CUE)
+  })
+
   it('asks for the whole chord when the motion was incomplete', () => {
     const rotation = { ...SF6.inputExercises!.find(({ id }) => id === 'rotation-p')!, id: 'rotation-pp', input: '6248PP' }
     expect(runExercise(rotation, '6 3 2 1+LP 5*20').badge.cue).toBe('Complete the 6248 motion before pressing PP.')

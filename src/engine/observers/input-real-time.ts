@@ -1,11 +1,11 @@
-import { BUTTON_EDGE, INPUT_EDGE_KIND, type InputEdge, type InputHistorySample } from '@/engine'
+import { BUTTON_EDGE, INPUT_EDGE_KIND, type InputEdge, type InputHistorySample, type InputReaderMetadata } from '@/engine'
 
 export type UnseenInput = {
   input: string
   tick: number
   durationMs: number
 } & (
-  | { inputKind: typeof INPUT_EDGE_KIND.CONTROL }
+  | { inputKind: typeof INPUT_EDGE_KIND.CONTROL; change?: typeof BUTTON_EDGE.RELEASE }
   | { inputKind: typeof INPUT_EDGE_KIND.BUTTON; change: InputEdge['change'] }
 )
 
@@ -16,30 +16,33 @@ export type InputMoment = {
 }
 
 export type ControlDescriber<TFacing> = (heldControls: readonly string[], facing: TFacing) => string | undefined
+type DirectionDescriber<TFacing> = NonNullable<InputReaderMetadata<TFacing>['describeDirection']>
 
-function getEdges({ timing }: InputHistorySample, kind: InputEdge['inputKind']): InputEdge[] {
-  return (timing?.edges ?? []).filter(({ inputKind }) => inputKind === kind).sort((first, second) => first.timeMs - second.timeMs)
+function getEdges(sample: InputHistorySample | undefined, kind: InputEdge['inputKind']): InputEdge[] {
+  return (sample?.timing?.edges ?? []).filter(({ inputKind }) => inputKind === kind).sort((first, second) => first.timeMs - second.timeMs)
 }
 
-// A release can change the direction within a frame.
-function getControlsAtEnd(sample: InputHistorySample | undefined): string[] {
-  if (!sample) return []
-  const edges = getEdges(sample, INPUT_EDGE_KIND.CONTROL)
-  return (sample.directionalButtons?.held ?? []).filter((control) => (
-    edges.filter(({ input }) => input === control).at(-1)?.change !== BUTTON_EDGE.RELEASE
-  ))
+// Samples can still list released controls.
+function getControlsAtEnd(sample: InputHistorySample | undefined, edges: readonly InputEdge[]): string[] {
+  const released = new Set<string>()
+  for (const { input, change } of edges) {
+    if (change === BUTTON_EDGE.RELEASE) released.add(input)
+    else released.delete(input)
+  }
+  return (sample?.directionalButtons?.held ?? []).filter((control) => !released.has(control))
 }
 
 function replayControls<TFacing>(
-  sample: InputHistorySample<TFacing>,
-  previous: InputHistorySample<TFacing> | undefined,
+  edges: readonly InputEdge[],
+  previousControls: readonly string[],
+  facing: TFacing,
   describeControls: ControlDescriber<TFacing>,
-): { step: string | undefined; timeMs: number }[] {
-  const held = new Set(getControlsAtEnd(previous))
-  return getEdges(sample, INPUT_EDGE_KIND.CONTROL).map(({ input, change, timeMs }) => {
+) {
+  const held = new Set(previousControls)
+  return edges.map(({ input, change, timeMs }) => {
     if (change === BUTTON_EDGE.PRESS) held.add(input)
     else held.delete(input)
-    return { step: describeControls([...held], sample.facing), timeMs }
+    return { step: describeControls([...held], facing), timeMs, hasControls: held.size > 0 }
   })
 }
 
@@ -53,7 +56,8 @@ function getInputTimes<TFacing>(
     if (inputKind === INPUT_EDGE_KIND.BUTTON) {
       return getEdges(sample, inputKind).filter((edge) => edge.input === input && edge.change === change).slice(-1).map(({ timeMs }) => timeMs)
     }
-    const steps = replayControls(sample, previous, describeControls)
+    const previousControls = getControlsAtEnd(previous, getEdges(previous, INPUT_EDGE_KIND.CONTROL))
+    const steps = replayControls(getEdges(sample, inputKind), previousControls, sample.facing, describeControls)
     return steps.filter(({ step }, index) => step === input && steps[index - 1]?.step !== input).slice(-1).map(({ timeMs }) => timeMs)
   })
 }
@@ -81,22 +85,44 @@ function findUnseenDirections<TFacing>(
   sample: InputHistorySample<TFacing>,
   previous: InputHistorySample<TFacing> | undefined,
   describeControls: ControlDescriber<TFacing>,
+  describeDirection: DirectionDescriber<TFacing>,
 ): UnseenInput[] {
-  const changes = replayControls(sample, previous, describeControls)
-  if (changes.length === 0) return []
-  const lastChange = previous && getEdges(previous, INPUT_EDGE_KIND.CONTROL).at(-1)
+  const edges = getEdges(sample, INPUT_EDGE_KIND.CONTROL)
+  const firstEdge = edges[0]
+  if (!firstEdge) return []
+  const previousEdges = getEdges(previous, INPUT_EDGE_KIND.CONTROL)
+  const lastPreviousEdge = previousEdges.at(-1)
+  const previousControls = getControlsAtEnd(previous, previousEdges)
+  const changes = replayControls(edges, previousControls, sample.facing, describeControls)
   const steps = [
-    ...(lastChange ? [{ step: describeControls(getControlsAtEnd(previous), sample.facing), timeMs: lastChange.timeMs }] : []),
-    ...changes,
+    {
+      step: describeControls(previousControls, sample.facing),
+      timeMs: lastPreviousEdge?.timeMs ?? firstEdge.timeMs,
+      hasControls: previousControls.length > 0,
+    },
+    ...changes.filter(({ timeMs }, index) => timeMs !== changes[index + 1]?.timeMs),
   ]
-  const seen = [previous, sample].map((entry) => describeControls(entry?.directionalButtons?.held ?? [], sample.facing))
-  return steps.flatMap(({ step, timeMs }, index) => {
-    const durationMs = (steps[index + 1]?.timeMs ?? timeMs) - timeMs
-    return durationMs <= 0 || step === undefined || seen.includes(step) ? [] : [{ input: step, inputKind: INPUT_EDGE_KIND.CONTROL, tick: sample.tick, durationMs }]
-  })
+  const neutral = describeControls([], sample.facing)
+  const previousStep = previous ? describeDirection(previous.direction, previous.facing) : neutral
+  const sampledStep = describeDirection(sample.direction, sample.facing)
+  const unseen: UnseenInput[] = []
+  for (const [index, { step, timeMs, hasControls }] of steps.entries()) {
+    const next = steps[index + 1]
+    if (!next || next.timeMs <= timeMs || step === previousStep || step === sampledStep) continue
+    const span = { inputKind: INPUT_EDGE_KIND.CONTROL, tick: sample.tick, durationMs: next.timeMs - timeMs } as const
+    if (step !== undefined && step !== neutral) {
+      unseen.push({ ...span, input: step })
+      continue
+    }
+    if (step !== neutral || hasControls) continue
+    const released = index === 0 && lastPreviousEdge?.change === BUTTON_EDGE.RELEASE ? previousStep : steps[index - 1]?.step
+    if (released !== undefined && released === previousStep && released === sampledStep && released === next.step) {
+      unseen.push({ ...span, input: released, change: BUTTON_EDGE.RELEASE })
+    }
+  }
+  return unseen
 }
 
-// Sampling can hide taps and gaps in a hold.
 function findUnseenButtons(sample: InputHistorySample, previous: InputHistorySample | undefined): UnseenInput[] {
   const edges = getEdges(sample, INPUT_EDGE_KIND.BUTTON)
   return edges.flatMap(({ input, change, timeMs }) => {
@@ -108,14 +134,15 @@ function findUnseenButtons(sample: InputHistorySample, previous: InputHistorySam
   })
 }
 
-// Earlier samples provide held state at the start.
+// Earlier samples seed the held state.
 export function findUnseenInputs<TFacing>(
   history: readonly InputHistorySample<TFacing>[],
   firstTick: number,
   describeControls: ControlDescriber<TFacing>,
+  describeDirection: DirectionDescriber<TFacing>,
 ): UnseenInput[] {
   return history.flatMap((sample, index) => sample.tick < firstTick || !sample.timing?.edges.length ? [] : [
-    ...findUnseenDirections(sample, history[index - 1], describeControls),
+    ...findUnseenDirections(sample, history[index - 1], describeControls, describeDirection),
     ...findUnseenButtons(sample, history[index - 1]),
   ])
 }

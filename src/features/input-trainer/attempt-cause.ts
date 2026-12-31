@@ -446,16 +446,26 @@ export function toEarlyPressCause({ tick, inputs, framesEarly }: EarlyPress): At
   return { kind: ATTEMPT_CAUSE_KIND.EARLY_PRESS_FAILED, inputs, framesEarly, evidence: toTickSpan(tick) }
 }
 
-function findMatchingUnseenInput(cause: AttemptCause, unseenInputs: readonly UnseenInput[]): UnseenInput | undefined {
-  if (unseenInputs.length === 0) return undefined
+function findMatchingUnseenInput(cause: AttemptCause, { analysis, unseenInputs }: InputQualityReport, goal: CommandDescription): UnseenInput | undefined {
   switch (cause.kind) {
     case ATTEMPT_CAUSE_KIND.MISSING_BUTTON:
       return unseenInputs.filter((unseen) => unseen.inputKind === INPUT_EDGE_KIND.BUTTON && (
         selectEdgeEvents(cause.events, unseen.change).some(({ groups }) => groups.flat().includes(unseen.input))
       )).at(-1)
     case ATTEMPT_CAUSE_KIND.MISSING_DIRECTION:
-    case ATTEMPT_CAUSE_KIND.BUTTON_BEFORE_DIRECTION:
-      return unseenInputs.filter((unseen) => unseen.inputKind === INPUT_EDGE_KIND.CONTROL && unseen.input === cause.step).at(-1)
+    case ATTEMPT_CAUSE_KIND.BUTTON_BEFORE_DIRECTION: {
+      const acceptsRelease = cause.kind === ATTEMPT_CAUSE_KIND.MISSING_DIRECTION && cause.progress === DIRECTION_PROGRESS.REPEAT
+      const tapStage = isTapStage(goal, analysis.stage) ? analysis.stage - 1 : analysis.stage
+      const tap = acceptsRelease ? getRequiredDirections(getStageInputs(analysis.matched, tapStage)).at(-1) : undefined
+      for (let index = unseenInputs.length - 1; index >= 0; index -= 1) {
+        const unseen = unseenInputs[index]
+        if (unseen?.inputKind !== INPUT_EDGE_KIND.CONTROL || unseen.input !== cause.step) continue
+        if (unseen.change !== BUTTON_EDGE.RELEASE || (
+          tap?.step === unseen.input && tap.startTick < unseen.tick && unseen.tick <= tap.endTick
+        )) return unseen
+      }
+      return undefined
+    }
     case ATTEMPT_CAUSE_KIND.NO_INPUT:
     case ATTEMPT_CAUSE_KIND.INPUT_NOT_COMPLETED:
       return unseenInputs.at(-1)
@@ -476,9 +486,8 @@ function getFailureReportCause(result: DrillResult, drill: CauseDrillContext, is
   if (early) return toEarlyPressCause(early)
   const subject = isWrongMove && failedTries === 0 ? MISS_SUBJECT.MOVE : MISS_SUBJECT.BUTTON
   const cause = getTryCause(analysis, drill, { subject, isWrongMove, command: isWrongMove ? command : undefined })
-  const unseen = findMatchingUnseenInput(cause, report.unseenInputs)
+  const unseen = findMatchingUnseenInput(cause, report, drill.goal)
   if (unseen) return toUnseenInputCause(unseen)
-  // Missing inputs have no tick.
   return { ...cause, evidence: cause.evidence ?? getLastInputSpan(result) }
 }
 

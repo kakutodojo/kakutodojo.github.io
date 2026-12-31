@@ -3,8 +3,9 @@ import { DEFAULT_I18N } from '@/i18n/messages'
 import { createFrameInputSource, parseFrames } from '@/engine/implementations/2d/sequence/test-harness'
 import { ATTEMPT_END_REASON, INPUT_EXERCISE_PHASE } from '@/engine/implementations/game-modes/input-exercise'
 import { INPUT_GRADE } from '@/engine/observers/graders'
-import { BUTTON_EDGE, INPUT_EDGE_KIND, INPUT_EDGE_SOURCE } from '@/engine'
-import type { SignFacing } from '@/engine/implementations/2d/directions'
+import { BUTTON_EDGE, INPUT_EDGE_KIND, INPUT_EDGE_SOURCE, type InputEdge } from '@/engine'
+import { DIRECTION_STEP, type SignFacing } from '@/engine/implementations/2d/directions'
+import { STICK_CONTROL } from '@/engine/implementations/controllers/stick'
 import { createInputRecorder, type InputRuns } from '@/features/controller/input-recorder'
 import { FRAME_MILLISECONDS } from '@/features/controller/frame-clock'
 import { DEFAULT_FRAMES_PER_SECOND } from '@/features/training/constants'
@@ -39,6 +40,17 @@ const RELEASE_OFFSET_MS = 4
 const NEUTRAL_FRAME = '5'
 const PRESS_LP_FRAME = '5+LP'
 const RELEASE_LP_FRAME = '5-LP'
+const FORWARD_DASH_INPUT = '66'
+const TAP_FORWARD_AGAIN_CUE = 'Tap 6 again.'
+const SAMPLE_INTERVAL_MS = 16
+const SHORT_TIMEOUT_SECONDS = 1
+const SHORT_TIMEOUT_FRAME_LIMIT = SHORT_TIMEOUT_SECONDS * DEFAULT_FRAMES_PER_SECOND + 1
+const RELEASE_BEFORE_REPRESS_MS = 37
+const SHORT_RELEASE_DURATION_MS = 1
+const REPRESS_AT_MS = RELEASE_BEFORE_REPRESS_MS + SHORT_RELEASE_DURATION_MS
+const FINAL_DIRECTION_RELEASE_MS = 90
+const PUNCH_PRESS_MS = 60
+const PUNCH_RELEASE_MS = 100
 
 function createExercise(input: string): InputExercise {
   return { id: 'test', name: 'Test', input }
@@ -87,6 +99,25 @@ function startRecordedDrill(search?: DrillSearch) {
   }
   recorded.stepUntilListening()
   return { ...recorded, listeningAtMs: getTimeMs(0) }
+}
+
+function startTimedDrill(goal: string, search?: DrillSearch) {
+  const { session, run, getReview } = startDrill(goal, search)
+  run(COUNTDOWN)
+  const recorder = createInputRecorder()
+  return {
+    getReview,
+    press(input: string, inputKind: InputEdge['inputKind'], timeMs: number) {
+      recorder.press(input, [{ input, inputKind }], timeMs, INPUT_EDGE_SOURCE.EVENT)
+    },
+    release(input: string, timeMs: number) {
+      recorder.release(input, timeMs, INPUT_EDGE_SOURCE.EVENT)
+    },
+    finish(maxFrames: number) {
+      for (let frame = 1; frame <= maxFrames && !session.isFinished(); frame += 1) session.step(recorder.sample(frame * SAMPLE_INTERVAL_MS))
+      return session.getSnapshot().attempts[0]?.result
+    },
+  }
 }
 
 function getFirstBar({ times, holds, runs }: DrillAttempt) {
@@ -376,30 +407,100 @@ describe('createDrill', () => {
   })
 
   it('sees a 4 ms diagonal only when the game reads it', () => {
+    const diagonalDurationMs = 4
+    const sampledDiagonalAtMs = 46
+    const unseenDiagonalAtMs = 38
+    const gradingFrameLimit = 30
     const enter = (rightMs: number) => {
-      const { session, run, getReview } = startDrill('236P')
-      run(COUNTDOWN)
-      const recorder = createInputRecorder()
-      const press = (key: string, inputKind: typeof INPUT_EDGE_KIND.CONTROL | typeof INPUT_EDGE_KIND.BUTTON, timeMs: number) => (
-        recorder.press(key, [{ input: key, inputKind }], timeMs, INPUT_EDGE_SOURCE.EVENT)
-      )
-      const release = (key: string, timeMs: number) => recorder.release(key, timeMs, INPUT_EDGE_SOURCE.EVENT)
-      press('down', INPUT_EDGE_KIND.CONTROL, 5)
-      press('right', INPUT_EDGE_KIND.CONTROL, rightMs)
-      release('down', rightMs + 4)
-      press('LP', INPUT_EDGE_KIND.BUTTON, 60)
-      release('LP', 100)
-      release('right', 100)
-      for (let frame = 1; frame <= 30 && !session.isFinished(); frame += 1) session.step(recorder.sample(frame * 16))
-      return { result: session.getSnapshot().attempts[0]!.result, review: getReview() }
+      const { press, release, finish, getReview } = startTimedDrill(FIREBALL_INPUT)
+      press(STICK_CONTROL.DOWN, INPUT_EDGE_KIND.CONTROL, PRESS_OFFSET_MS)
+      press(STICK_CONTROL.RIGHT, INPUT_EDGE_KIND.CONTROL, rightMs)
+      release(STICK_CONTROL.DOWN, rightMs + diagonalDurationMs)
+      press(RECORDED_BUTTON, INPUT_EDGE_KIND.BUTTON, PUNCH_PRESS_MS)
+      release(RECORDED_BUTTON, PUNCH_RELEASE_MS)
+      release(STICK_CONTROL.RIGHT, PUNCH_RELEASE_MS)
+      return { result: finish(gradingFrameLimit), review: getReview() }
     }
-    expect(enter(46).result).toMatchObject({ success: true, report: { unseenInputs: [] } })
-    const missed = enter(38)
-    expect(missed.result.success).toBe(false)
+    expect(enter(sampledDiagonalAtMs).result).toMatchObject({ success: true, report: { unseenInputs: [] } })
+    const missed = enter(unseenDiagonalAtMs)
+    expect(missed.result).toMatchObject({ success: false })
     expect(missed.review).toMatchObject({
-      badge: { reason: 'You held 3 for only 4 ms, so the game missed it.', cue: 'Hold 3 longer.' },
+      badge: { reason: `You held 3 for only ${diagonalDurationMs} ms, so the game missed it.`, cue: 'Hold 3 longer.' },
       details: [],
     })
+  })
+
+  it.each([
+    { goal: FIREBALL_INPUT, first: STICK_CONTROL.DOWN, second: STICK_CONTROL.RIGHT, overlaps: false, button: true, badge: { reason: 'The motion was missing 3.' } },
+    { goal: FORWARD_DASH_INPUT, first: STICK_CONTROL.RIGHT, second: STICK_CONTROL.RIGHT, overlaps: false, button: false, missedRelease: DIRECTION_STEP.FORWARD, notation: '6' },
+    { goal: FORWARD_DASH_INPUT, first: STICK_CONTROL.RIGHT, second: STICK_CONTROL.LEFT, overlaps: true, button: false, badge: { cue: TAP_FORWARD_AGAIN_CUE } },
+    { goal: '22P', first: STICK_CONTROL.DOWN, second: STICK_CONTROL.DOWN, overlaps: false, button: true, missedRelease: DIRECTION_STEP.DOWN, notation: '2' },
+  ])('explains a 1 ms gap in $goal ($first to $second)', ({ goal, first, second, overlaps, button, badge, missedRelease, notation }) => {
+    const { press, release, finish, getReview } = startTimedDrill(goal, { timeout: SHORT_TIMEOUT_SECONDS })
+    press(first, INPUT_EDGE_KIND.CONTROL, PRESS_OFFSET_MS)
+    if (!overlaps) release(first, RELEASE_BEFORE_REPRESS_MS)
+    press(second, INPUT_EDGE_KIND.CONTROL, overlaps ? RELEASE_BEFORE_REPRESS_MS : REPRESS_AT_MS)
+    release(second, overlaps ? REPRESS_AT_MS : FINAL_DIRECTION_RELEASE_MS)
+    if (overlaps) release(first, FINAL_DIRECTION_RELEASE_MS)
+    if (button) {
+      press(RECORDED_BUTTON, INPUT_EDGE_KIND.BUTTON, PUNCH_PRESS_MS)
+      release(RECORDED_BUTTON, PUNCH_RELEASE_MS)
+    }
+    const unseenInputs = missedRelease ? [
+      { input: missedRelease, inputKind: INPUT_EDGE_KIND.CONTROL, change: BUTTON_EDGE.RELEASE, durationMs: SHORT_RELEASE_DURATION_MS },
+    ] : []
+    expect(finish(SHORT_TIMEOUT_FRAME_LIMIT)).toMatchObject({ success: false, report: { unseenInputs } })
+    expect(getReview()).toMatchObject({
+      badge: badge ?? {
+        reason: `You let go of ${notation} for only ${SHORT_RELEASE_DURATION_MS} ms, so the game saw one long press.`,
+        cue: `Release ${notation} slightly longer.`,
+      },
+      details: [],
+    })
+  })
+
+  it('does not report a missed forward release when both samples are down-forward', () => {
+    const downOffsetMs = 2
+    const { press, release, finish, getReview } = startTimedDrill(FORWARD_DASH_INPUT, { timeout: SHORT_TIMEOUT_SECONDS })
+    press(STICK_CONTROL.RIGHT, INPUT_EDGE_KIND.CONTROL, PRESS_OFFSET_MS)
+    press(STICK_CONTROL.DOWN, INPUT_EDGE_KIND.CONTROL, PRESS_OFFSET_MS + downOffsetMs)
+    release(STICK_CONTROL.DOWN, RELEASE_BEFORE_REPRESS_MS - downOffsetMs)
+    release(STICK_CONTROL.RIGHT, RELEASE_BEFORE_REPRESS_MS)
+    press(STICK_CONTROL.RIGHT, INPUT_EDGE_KIND.CONTROL, REPRESS_AT_MS)
+    press(STICK_CONTROL.DOWN, INPUT_EDGE_KIND.CONTROL, REPRESS_AT_MS + downOffsetMs)
+    release(STICK_CONTROL.RIGHT, FINAL_DIRECTION_RELEASE_MS)
+    release(STICK_CONTROL.DOWN, FINAL_DIRECTION_RELEASE_MS)
+    const result = finish(SHORT_TIMEOUT_FRAME_LIMIT)
+    expect(result?.report?.unseenInputs).not.toContainEqual(expect.objectContaining({ change: BUTTON_EDGE.RELEASE }))
+    expect(getReview().details).not.toContainEqual(expect.stringContaining('one long press'))
+  })
+
+  it.each([
+    { gapAfterLP: false, cue: TAP_FORWARD_AGAIN_CUE },
+    { gapAfterLP: true, cue: 'Release 6 slightly longer.' },
+  ])('gives the cue "$cue" when a missed release preceded LP > 66', ({ gapAfterLP, cue }) => {
+    const releaseBeforePunchMs = 50
+    const releasePunchMs = 65
+    const dashPressMs = 70
+    const dashReleaseMs = 84
+    const finalReleaseMs = 110
+    const chainFrameLimit = 400
+    const { press, release, finish, getReview } = startTimedDrill(`${RECORDED_BUTTON} > ${FORWARD_DASH_INPUT}`, { timeout: SHORT_TIMEOUT_SECONDS })
+    press(STICK_CONTROL.RIGHT, INPUT_EDGE_KIND.CONTROL, PRESS_OFFSET_MS)
+    release(STICK_CONTROL.RIGHT, RELEASE_BEFORE_REPRESS_MS)
+    press(STICK_CONTROL.RIGHT, INPUT_EDGE_KIND.CONTROL, REPRESS_AT_MS)
+    release(STICK_CONTROL.RIGHT, releaseBeforePunchMs)
+    press(RECORDED_BUTTON, INPUT_EDGE_KIND.BUTTON, PUNCH_PRESS_MS)
+    release(RECORDED_BUTTON, releasePunchMs)
+    press(STICK_CONTROL.RIGHT, INPUT_EDGE_KIND.CONTROL, dashPressMs)
+    if (gapAfterLP) {
+      release(STICK_CONTROL.RIGHT, dashReleaseMs)
+      press(STICK_CONTROL.RIGHT, INPUT_EDGE_KIND.CONTROL, dashReleaseMs + SHORT_RELEASE_DURATION_MS)
+    }
+    release(STICK_CONTROL.RIGHT, finalReleaseMs)
+    const releases = finish(chainFrameLimit)?.report?.unseenInputs.filter(({ change }) => change === BUTTON_EDGE.RELEASE)
+    expect(releases).toHaveLength(gapAfterLP ? 2 : 1)
+    expect(getReview().badge.cue).toBe(cue)
   })
 
   it('explains a button tap that the game missed', () => {

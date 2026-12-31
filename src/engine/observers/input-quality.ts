@@ -231,7 +231,7 @@ export function createInputQualityAnalyzer<TPlayer extends PlayerState<unknown>>
       extraButtons,
       durationFrames: analysis.completed && motionStartTick !== undefined && lastTiming ? lastTiming.inputTick - motionStartTick + 1 : undefined,
       durationMs,
-      unseenInputs: findUnseenInputs(history, firstTick, describeControls),
+      unseenInputs: findUnseenInputs(history, firstTick, describeControls, describeDirection),
     }
   }
 

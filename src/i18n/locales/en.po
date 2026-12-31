@@ -400,7 +400,7 @@ msgstr "Unfinished input"
 
 #: src/features/input-trainer/diagnosis-text.ts
 msgid "inputTrainer.diagnosis.cause.inputTooShort"
-msgstr "Press too brief to register"
+msgstr "Input too brief to register"
 
 #: src/features/input-trainer/diagnosis-text.ts
 msgid "inputTrainer.diagnosis.cause.lateButton"
